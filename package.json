@@ -35,7 +35,7 @@
     "@types/node": "^25.9.1",
     "@vitejs/plugin-vue": "^6.0.7",
     "eslint": "^10.15.0",
-    "eslint-plugin-vue": "^10.9.1",
+    "eslint-plugin-vue": "^10.12.1",
     "globals": "^16.5.0",
     "material-design-icons-iconfont": "^6.7.0",
     "sass": "^1.99.0",
