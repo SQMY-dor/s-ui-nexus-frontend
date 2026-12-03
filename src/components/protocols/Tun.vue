@@ -63,6 +63,7 @@
 </template>
 
 <script lang="ts">
+import { formatDuration, parseDuration } from '../helpers'
 
 export default {
   props: ['data'],
@@ -73,25 +74,32 @@ export default {
   },
   computed: {
     addrs: {
-      get() { return this.$props.data.address?.join(',') },
+      get() { return this.$props.data?.address?.join(',') ?? '' },
       set(v:string) { this.$props.data.address = v.length > 0 ? v.split(',') : undefined }
     },
     udpTimeout: {
-      get() { return this.$props.data.udp_timeout ? parseInt(this.$props.data.udp_timeout.replace('m','')) : 5 },
-      set(v:number) { this.$props.data.udp_timeout = v > 0 ? v + 'm' : '5m' }
+      get() { return parseDuration(this.$props.data?.udp_timeout, 'm', 5) },
+      set(v:number) { this.$props.data.udp_timeout = formatDuration(v, 'm', 1) ?? '5m' }
     },
     autoRoute: {
-      get() { return this.$props.data.auto_route ?? false },
+      get() { return this.$props.data?.auto_route ?? false },
       set(v:boolean) {
         this.$props.data.auto_route = v
-        this.$props.data.auto_redirect = v ? false : undefined
-        this.$props.data.strict_route = v ? false : undefined
+        if (v) {
+          this.$props.data.auto_redirect = false
+          this.$props.data.strict_route = false
+        } else {
+          delete this.$props.data.auto_redirect
+          delete this.$props.data.strict_route
+          delete this.$props.data.exclude_mptcp
+          delete this.$props.data.auto_redirect_iproute2_fallback_rule_index
+        }
       }
     },
     fallbackRuleIndex: {
-      get() { return this.$props.data.auto_redirect_iproute2_fallback_rule_index ?? 32768 },
+      get() { return this.$props.data?.auto_redirect_iproute2_fallback_rule_index ?? 32768 },
       set(v: number) {
-        const val = typeof v === 'number' && !isNaN(v) && v >= 0 ? v : undefined
+        const val = typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : undefined
         this.$props.data.auto_redirect_iproute2_fallback_rule_index = val
       }
     }

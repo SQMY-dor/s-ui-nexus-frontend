@@ -143,20 +143,23 @@ export const panelURL = (opts: {
   fallbackHost: string
   page?: string
 }): string => {
-  const host = opts.domain || opts.fallbackHost
-  let path = opts.path || '/'
+  const rawHost = (opts.domain ?? '').trim() || (opts.fallbackHost ?? '').trim()
+  const host = rawHost.includes(':') && !rawHost.startsWith('[') ? `[${rawHost}]` : rawHost
+  let path = (opts.path || '/').trim() || '/'
   if (!path.startsWith('/')) path = '/' + path
   if (!path.endsWith('/')) path += '/'
   const page = opts.page ?? ''
   if (opts.behindNginx) return `https://${host}${path}${page}`
-  const port = String(opts.port ?? '')
+  const port = String(opts.port ?? '').trim()
   const proto = opts.tls ? 'https:' : 'http:'
   const portPart = port === '' || (opts.tls && port === '443') || (!opts.tls && port === '80') ? '' : ':' + port
   return `${proto}//${host}${portPart}${path}${page}`
 }
 
+const LOOPBACK_IPV4_RE = /^127\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/
+
 /** webListen must be loopback when nginx terminates TLS for the panel. */
 export const isLoopbackListen = (listen: string): boolean => {
-  const v = (listen ?? '').trim()
-  return v === '127.0.0.1' || v === '::1' || v === 'localhost' || v.startsWith('127.')
+  const v = (listen ?? '').trim().toLowerCase()
+  return v === '::1' || v === '[::1]' || v === 'localhost' || LOOPBACK_IPV4_RE.test(v)
 }

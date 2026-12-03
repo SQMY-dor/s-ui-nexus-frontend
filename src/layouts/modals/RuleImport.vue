@@ -183,7 +183,7 @@
                   <tr
                     v-for="(rs, i) in parsed.rule_set"
                     :key="i"
-                    :class="{ 'sui-row-skipped': mode === 'merge' && existingRulesetTags.includes(rs.tag) }"
+                    :class="{ 'sui-row-skipped': mode === 'merge' && (existingRulesetTags ?? []).includes(rs.tag) }"
                   >
                     <td class="sui-mono text-caption">{{ rs.tag }}</td>
                     <td>{{ rs.format }}</td>
@@ -223,6 +223,10 @@
 </template>
 
 <script lang="ts">
+import { clonePlain, extractRouteBlock, validateExternalHttpUrl } from './modalUtils'
+
+const FETCH_TIMEOUT_MS = 15000
+
 export default {
   props: ['visible', 'existingRulesCount', 'existingRulesetsCount', 'existingRulesetTags'],
   emits: ['save', 'close'],
@@ -232,6 +236,8 @@ export default {
       rawJson: '',
       fetchUrl: '',
       fetching: false,
+      fetchSeq: 0,
+      abortController: null as AbortController | null,
       error: '',
       parsed: null as any,
       mode: 'merge' as 'merge' | 'replace',
@@ -243,24 +249,28 @@ export default {
       return this.existingRulesCount > 0 || this.existingRulesetsCount > 0
     },
     skippedRulesets(): number {
-      if (!this.parsed?.rule_set) return 0
-      const existing = new Set(this.existingRulesetTags)
+      if (!Array.isArray(this.parsed?.rule_set)) return 0
+      const existing = new Set(this.existingRulesetTags ?? [])
       return this.parsed.rule_set.filter((rs: any) => existing.has(rs.tag)).length
     },
   },
   methods: {
+    abortPendingFetch() {
+      this.fetchSeq++
+      if (this.abortController) {
+        this.abortController.abort()
+        this.abortController = null
+      }
+      this.fetching = false
+    },
     tabChanged() {
+      this.abortPendingFetch()
       this.rawJson = ''
       this.fetchUrl = ''
       this.error = ''
       this.parsed = null
       this.mode = this.hasConflicts ? 'merge' : 'replace'
       this.applyFinal = false
-    },
-    extractRouteBlock(obj: any): any {
-      if (obj?.route && (obj.route.rules || obj.route.rule_set)) return obj.route
-      if (obj?.rules || obj?.rule_set) return obj
-      return null
     },
     setParsed(block: any) {
       this.parsed = block
@@ -275,7 +285,7 @@ export default {
       this.error = ''
       this.parsed = null
       try {
-        const block = this.extractRouteBlock(JSON.parse(this.rawJson))
+        const block = extractRouteBlock(JSON.parse(this.rawJson))
         if (!block) {
           this.error = this.$t('rule.import.errNoArrays')
           return
@@ -286,31 +296,51 @@ export default {
       }
     },
     async fetchFromUrl() {
+      if (this.fetching) return
       this.error = ''
       this.parsed = null
+      const parsedUrl = validateExternalHttpUrl(this.fetchUrl)
+      if (!parsedUrl) {
+        this.error = this.$t('rule.import.errFetch', { message: 'Invalid http(s) URL' })
+        return
+      }
+      const seq = ++this.fetchSeq
+      const controller = new AbortController()
+      this.abortController = controller
+      const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
       this.fetching = true
       try {
-        const resp = await fetch(this.fetchUrl)
+        const resp = await fetch(parsedUrl.href, {
+          credentials: 'omit',
+          redirect: 'follow',
+          signal: controller.signal,
+        })
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-        const block = this.extractRouteBlock(await resp.json())
+        const payload = await resp.json()
+        if (seq !== this.fetchSeq || !this.$props.visible) return
+        const block = extractRouteBlock(payload)
         if (!block) this.error = this.$t('rule.import.errNoArraysFetched')
         else this.setParsed(block)
       } catch (e: any) {
-        this.error = this.$t('rule.import.errFetch', { message: e.message })
+        if (seq !== this.fetchSeq || !this.$props.visible) return
+        this.error = this.$t('rule.import.errFetch', { message: e?.name === 'AbortError' ? 'Request timed out' : (e?.message ?? String(e)) })
       } finally {
-        this.fetching = false
+        clearTimeout(timeoutId)
+        if (this.abortController === controller) this.abortController = null
+        if (seq === this.fetchSeq) this.fetching = false
       }
     },
     async onFileUpload(files: File | File[] | null) {
       this.error = ''
       this.parsed = null
+      if (files == null || (Array.isArray(files) && files.length === 0)) return
       const file = Array.isArray(files) ? files[0] : files
       if (!file) {
         this.error = this.$t('rule.import.errNoFile')
         return
       }
       try {
-        const block = this.extractRouteBlock(JSON.parse(await file.text()))
+        const block = extractRouteBlock(JSON.parse(await file.text()))
         if (!block) {
           this.error = this.$t('rule.import.errNoArraysInFile')
           return
@@ -318,20 +348,24 @@ export default {
         this.setParsed(block)
       } catch (e: any) {
         this.error = this.$t('rule.import.errJsonParse', { message: e.message })
-        return
       }
     },
     save() {
       if (!this.parsed) return
-      this.$emit('save', this.parsed, this.mode, this.applyFinal)
+      this.$emit('save', clonePlain(this.parsed), this.mode, this.applyFinal)
     },
     close() {
+      this.abortPendingFetch()
       this.$emit('close')
     },
+  },
+  beforeUnmount() {
+    this.abortPendingFetch()
   },
   watch: {
     visible(v: boolean) {
       if (v) this.reset()
+      else this.abortPendingFetch()
     },
   },
 }

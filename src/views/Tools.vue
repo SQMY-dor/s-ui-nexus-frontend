@@ -254,7 +254,14 @@ const databaseInput = ref<HTMLInputElement | null>(null)
 
 const keyPairTypes = ['reality', 'wireguard', 'wireguard-psk', 'tls', 'ech']
 
-const download = (path: string) => window.open(path, '_blank', 'noopener')
+const resolveApiUrl = (path: string): string => {
+  const base = String((window as any).BASE_URL || './')
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`
+  const baseUrl = new URL(normalizedBase, window.location.href)
+  return new URL(path.replace(/^\/+/, ''), baseUrl).toString()
+}
+
+const download = (path: string) => window.open(resolveApiUrl(path), '_blank', 'noopener,noreferrer')
 
 const showResult = (title: string, value: any) => {
   resultTitle.value = title
@@ -268,6 +275,12 @@ const copyResult = async () => {
     push.success({
       title: t('success'),
       message: t('ui.copied'),
+      duration: 3000,
+    })
+  } else {
+    push.error({
+      title: t('failed'),
+      message: t('copyToClipboard'),
       duration: 3000,
     })
   }
@@ -296,6 +309,7 @@ const openRestart = (target: 'restartSb' | 'restartApp') => {
 }
 
 const confirmRestart = async () => {
+  if (restartDialog.value.loading) return
   restartDialog.value.loading = true
   busyTool.value = restartDialog.value.target
   try {
@@ -328,6 +342,7 @@ const restoreDialog = ref<{
 const onDatabaseFilePicked = (event: Event) => {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
+  input.value = ''
   if (!file) return
   restoreDialog.value = { visible: true, file, loading: false }
 }
@@ -342,6 +357,7 @@ const cancelRestore = () => {
 }
 
 const confirmRestore = async () => {
+  if (restoreDialog.value.loading) return
   const file = restoreDialog.value.file
   if (!file) {
     restoreDialog.value.visible = false
@@ -438,7 +454,7 @@ const submitKeypair = async () => {
   keyDialog.value.loading = true
   busyTool.value = 'keypairs'
   try {
-    const response = await HttpUtils.get('api/keypairs', {
+    const response = await HttpUtils.post('api/keypairs', {
       k: keyDialog.value.type,
       o: keyDialog.value.options,
     })

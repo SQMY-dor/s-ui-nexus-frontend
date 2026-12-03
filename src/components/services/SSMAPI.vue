@@ -3,7 +3,7 @@
     <v-card-subtitle>Shadowsocks API
       <v-chip color="primary" density="compact" variant="elevated" @click="add_server"><v-icon icon="mdi-plus" /></v-chip>
     </v-card-subtitle>
-    <v-row v-for="(server, index) in servers" :key="index">
+    <v-row v-for="(server, index) in rows" :key="server.id">
       <v-col cols="auto" align-self="center" justify-self="center">
         <v-icon @click="del_server(index)" color="error" icon="mdi-delete" />
       </v-col>
@@ -11,17 +11,17 @@
         <v-text-field
           :label="$t('transport.path')"
           hide-details
-          @input="update_key(index,$event.target.value)"
-          v-model="server.name">
+          v-model="server.name"
+          @update:model-value="syncToData">
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-select
           :label="$t('objects.inbound')"
           hide-details
-          :items="ssTags"
-          @update:model-value="update_value(index,$event)"
-          v-model="server.value">
+          :items="ssTags ?? []"
+          v-model="server.value"
+          @update:model-value="syncToData">
         </v-select>
       </v-col>
     </v-row>
@@ -29,72 +29,79 @@
 </template>
 
 <script lang="ts">
+import { parseKeyValueMap, serializeKeyValueMap } from '../helpers'
 
-type Server = {
+type ServerRow = {
+  id: number
   name: string
   value: string
 }
+
+let nextServerRowId = 1
+
 export default {
   props: ['data', 'ssTags'],
   data() {
-    return {}
+    return {
+      rows: [] as ServerRow[],
+      lastSerialized: 'null',
+      lastDataRef: null as unknown,
+    }
+  },
+  watch: {
+    data: {
+      immediate: true,
+      handler(nextData: any) {
+        this.syncFromData(nextData, true)
+      },
+    },
+    'data.servers': {
+      deep: true,
+      handler() {
+        this.syncFromData(this.$props.data, false)
+      },
+    },
   },
   methods: {
+    syncFromData(target: any, forceReset: boolean) {
+      const refChanged = target !== this.lastDataRef
+      const parsed = parseKeyValueMap(target?.servers, false)
+      const serialized = JSON.stringify(serializeKeyValueMap(parsed, false) ?? null)
+      if (!forceReset && !refChanged && serialized === this.lastSerialized) return
+      this.lastDataRef = target
+      this.lastSerialized = serialized
+      this.rows = parsed.map((entry, idx) => ({
+        id: forceReset || refChanged ? nextServerRowId++ : (this.rows[idx]?.id ?? nextServerRowId++),
+        name: entry.name,
+        value: entry.value,
+      }))
+    },
+    syncToData() {
+      if (!this.$props.data) return
+      const serialized = serializeKeyValueMap(this.rows, false)
+      this.lastDataRef = this.$props.data
+      this.lastSerialized = JSON.stringify(serialized ?? null)
+      this.$props.data.servers = serialized
+    },
     add_server() {
-      this.servers = [...this.servers, {name: "/ss" + this.servers.length, value: this.ssTags[0] || ""}]
-    },
-    del_server(i:number) {
-      const h = this.servers
-      h.splice(i,1)
-      this.servers = h
-    },
-    update_key(i:number,k:string) {
-      const h = this.servers
-      h[i].name = k
-      this.servers = h
-    },
-    update_value(i:number,v:string) {
-      const h = this.servers
-      h[i].value = v
-      this.servers = h
-    },
-  },
-  computed: {
-    servers: {
-      get() :Server[] {
-        const servers: Server[] = []
-        const h = this.$props.data.servers
-        if (h) {
-          Object.keys(h).forEach(key => {
-            if (Array.isArray(h[key])){
-              h[key].forEach((v:string) => servers.push({ name: key, value: v }))
-            } else {
-              servers.push({ name: key, value: h[key] })
-            }
-          })
-        }
-        return servers
-      },
-      set(v:Server[]) {
-        if (v.length>0) {
-          const servers:any = {}
-          v.forEach((h:Server) => {
-            if (servers[h.name]) {
-              if (Array.isArray(servers[h.name])) {
-                servers[h.name].push(h.value)
-              } else {
-                servers[h.name] = [servers[h.name], h.value]
-              }
-            } else {
-              servers[h.name] = h.value
-            }
-          })
-          this.$props.data.servers = servers
-        } else {
-          this.$props.data.servers = undefined
-        }
+      const existing = new Set(this.rows.map(r => r.name))
+      let suffix = this.rows.length
+      let path = `/ss${suffix}`
+      while (existing.has(path)) {
+        suffix++
+        path = `/ss${suffix}`
       }
-    }
+      this.rows.push({
+        id: nextServerRowId++,
+        name: path,
+        value: this.$props.ssTags?.[0] || '',
+      })
+      this.syncToData()
+    },
+    del_server(i: number) {
+      this.rows.splice(i, 1)
+      this.syncToData()
+    },
   },
 }
 </script>

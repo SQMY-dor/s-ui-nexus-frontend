@@ -130,8 +130,8 @@ const changed = computed(() => {
   const s = props.settings
   const f = form.value
   return f.web.enabled !== (s.webNginx === 'true') || f.sub.enabled !== (s.subNginx === 'true') ||
-    (f.web.enabled && (f.web.domain !== s.webDomain || f.web.certFile !== s.webCertFile || f.web.keyFile !== s.webKeyFile)) ||
-    (f.sub.enabled && (f.sub.domain !== s.subDomain || f.sub.certFile !== s.subCertFile || f.sub.keyFile !== s.subKeyFile)) ||
+    (f.web.enabled && (f.web.domain !== (s.webDomain ?? '') || f.web.certFile !== (s.webCertFile ?? '') || f.web.keyFile !== (s.webKeyFile ?? ''))) ||
+    (f.sub.enabled && (f.sub.domain !== (s.subDomain ?? '') || f.sub.certFile !== (s.subCertFile ?? '') || f.sub.keyFile !== (s.subKeyFile ?? ''))) ||
     (f.web.enabled && setLoopback.value)
 })
 
@@ -159,9 +159,12 @@ const proxyForm = (): Record<string, string> => {
 
 const check = async () => {
   checking.value = true
-  const msg = await HttpUtils.post('api/checkNginxProxy', proxyForm(), { timeout: 120000 })
-  checking.value = false
-  drift.value = msg.success ? !!msg.obj?.drift : null
+  try {
+    const msg = await HttpUtils.post('api/checkNginxProxy', proxyForm(), { timeout: 120000 })
+    drift.value = msg.success ? !!msg.obj?.drift : null
+  } finally {
+    checking.value = false
+  }
 }
 
 const apply = async () => {

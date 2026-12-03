@@ -79,6 +79,7 @@
 </template>
 
 <script lang="ts">
+import { formatDuration, parseDuration } from '../helpers'
 
 export default {
   props: ['data', 'tags'],
@@ -105,16 +106,19 @@ export default {
       set(v:boolean) { this.$props.data.idle_timeout = v ? '30m' : undefined }
     },
     interval: {
-      get() { return this.$props.data.interval ? parseInt(this.$props.data.interval.replace('s','')) : 3 },
-      set(v:number) { this.$props.data.interval = v > 0 ? v + 's' : '3s' }
+      get() { return parseDuration(this.$props.data.interval, 's', 3) },
+      set(v:number) { this.$props.data.interval = formatDuration(v, 's', 1) ?? '3s' }
     },
     tolerance: {
-      get() { return this.$props.data.tolerance ? parseInt(this.$props.data.tolerance) : 0 },
-      set(v:number) { this.$props.data.tolerance = v > 0 ? v : 0 }
+      get() {
+        const n = Number(this.$props.data.tolerance)
+        return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0
+      },
+      set(v:number) { this.$props.data.tolerance = Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0 }
     },
     idle_timeout: {
-      get() { return this.$props.data.idle_timeout ? parseInt(this.$props.data.idle_timeout.replace('m','')) : 30 },
-      set(v:number) { this.$props.data.idle_timeout = v > 0 ? v + 'm' : '0m' }
+      get() { return parseDuration(this.$props.data.idle_timeout, 'm', 30) },
+      set(v:number) { this.$props.data.idle_timeout = formatDuration(v, 'm', 1) ?? '0m' }
     }
   },
 }

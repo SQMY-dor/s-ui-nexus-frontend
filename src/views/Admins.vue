@@ -148,7 +148,7 @@
                     <v-tooltip activator="parent" location="top" :text="$t('admin.changeCred')" />
                   </v-btn>
                   <v-btn
-                    icon="mdi-history"
+                    icon
                     variant="text"
                     size="small"
                     :aria-label="$t('admin.changes')"
@@ -225,7 +225,7 @@
                 </td>
                 <td class="text-end text-no-wrap">
                   <v-btn
-                    icon="mdi-delete-outline"
+                    icon
                     variant="text"
                     size="small"
                     color="error"
@@ -251,7 +251,7 @@
 </template>
 
 <script lang="ts" setup>
-import { Ref, inject, onMounted, ref } from 'vue'
+import { Ref, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import AdminModal from '@/layouts/modals/Admin.vue'
 import ChangeModal from '@/layouts/modals/Changes.vue'
 import TokenModal from '@/layouts/modals/Token.vue'
@@ -283,25 +283,33 @@ const resolvedLocale = (): string => {
 }
 
 const dateFormatted = (dt: number): string => {
-  const locale = i18n.global.locale.value.replace('zh', 'zh-')
+  if (!Number.isFinite(dt)) return '- -'
   const date = new Date(dt)
-  return date.toLocaleString(locale)
+  try {
+    return date.toLocaleString(resolvedLocale())
+  } catch {
+    return date.toLocaleString()
+  }
 }
 
 const formatTokenExpiry = (expiry: number): string => {
-  if (!expiry || expiry === 0) return i18n.global.t('unlimited')
+  if (!Number.isFinite(expiry) || expiry <= 0) return i18n.global.t('unlimited')
   const nowSec = Math.floor(Date.now() / 1000)
   if (expiry <= nowSec) return i18n.global.t('date.expired')
   const date = new Date(expiry * 1000)
-  return date.toLocaleDateString(resolvedLocale(), {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
+  try {
+    return date.toLocaleDateString(resolvedLocale(), {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+  } catch {
+    return date.toLocaleDateString()
+  }
 }
 
 const tokenExpiryColor = (expiry: number): string => {
-  if (!expiry || expiry === 0) return 'info'
+  if (!Number.isFinite(expiry) || expiry <= 0) return 'info'
   const nowSec = Math.floor(Date.now() / 1000)
   if (expiry <= nowSec) return 'error'
   return 'success'
@@ -310,33 +318,40 @@ const tokenExpiryColor = (expiry: number): string => {
 const loadData = async () => {
   usersLoading.value = true
   loading.value = true
-  const msg = await HttpUtils.get('api/users')
-  loading.value = false
-  usersLoading.value = false
-  if (msg.success && Array.isArray(msg.obj)) {
-    users.value = []
-    msg.obj.forEach((u: any) => {
-      const lastLogin = (u.lastLogin ?? '').split(' ')
-      const localLastLogin =
-        lastLogin.length > 2 ? dateFormatted(Date.parse(lastLogin[0] + ' ' + lastLogin[1])) : '- -'
-      const loginDateTime = localLastLogin.split(' ')
-      users.value.push({
-        id: u.id,
-        username: u.username,
-        loginDate: loginDateTime[0],
-        loginTime: loginDateTime.slice(1).join(' '),
-        ip: lastLogin[2] ?? '-',
+  try {
+    const msg = await HttpUtils.get('api/users')
+    if (msg.success && Array.isArray(msg.obj)) {
+      users.value = []
+      msg.obj.forEach((u: any) => {
+        const lastLogin = String(u.lastLogin ?? '').trim().split(/\s+/)
+        const parsedTs = lastLogin.length >= 2 ? Date.parse(`${lastLogin[0]} ${lastLogin[1]}`) : Number.NaN
+        const localLastLogin =
+          lastLogin.length > 2 && Number.isFinite(parsedTs) ? dateFormatted(parsedTs) : '- -'
+        const loginDateTime = localLastLogin.split(' ')
+        users.value.push({
+          id: u.id,
+          username: u.username,
+          loginDate: loginDateTime[0],
+          loginTime: loginDateTime.slice(1).join(' '),
+          ip: lastLogin[2] ?? '-',
+        })
       })
-    })
+    }
+  } finally {
+    loading.value = false
+    usersLoading.value = false
   }
 }
 
 const loadTokens = async () => {
   tokensLoading.value = true
-  const msg = await HttpUtils.get('api/tokens')
-  tokensLoading.value = false
-  if (msg.success) {
-    tokens.value = Array.isArray(msg.obj) ? msg.obj : []
+  try {
+    const msg = await HttpUtils.get('api/tokens')
+    if (msg.success) {
+      tokens.value = Array.isArray(msg.obj) ? msg.obj : []
+    }
+  } finally {
+    tokensLoading.value = false
   }
 }
 
@@ -349,8 +364,19 @@ const refreshAll = async () => {
   }
 }
 
+let editReloadTimer: ReturnType<typeof setTimeout> | undefined
+let unmounted = false
+
 onMounted(async () => {
   await refreshAll()
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  if (editReloadTimer) {
+    clearTimeout(editReloadTimer)
+    editReloadTimer = undefined
+  }
 })
 
 const editModal = ref({
@@ -367,16 +393,23 @@ const closeEditModal = () => {
   editModal.value.user = {}
 }
 const saveEditModal = async (data: any) => {
+  if (loading.value) return
   loading.value = true
-  const response = await HttpUtils.post('api/changePass', data)
-  if (response.success) {
-    setTimeout(async () => {
-      loading.value = false
-      editModal.value.visible = false
-      await loadData()
-    }, 500)
-  } else {
-    loading.value = false
+  let scheduled = false
+  try {
+    const response = await HttpUtils.post('api/changePass', data)
+    if (response.success) {
+      scheduled = true
+      editReloadTimer = setTimeout(async () => {
+        editReloadTimer = undefined
+        if (unmounted) return
+        loading.value = false
+        editModal.value.visible = false
+        await loadData()
+      }, 500)
+    }
+  } finally {
+    if (!scheduled) loading.value = false
   }
 }
 
@@ -421,12 +454,16 @@ const askDeleteToken = (token: any) => {
 }
 
 const confirmDeleteToken = async () => {
+  if (tokenDeleteDialog.value.loading) return
   tokenDeleteDialog.value.loading = true
-  const res = await HttpUtils.post('api/deleteToken', { id: tokenDeleteDialog.value.id })
-  tokenDeleteDialog.value.loading = false
-  if (res.success) {
-    tokenDeleteDialog.value.visible = false
-    await loadTokens()
+  try {
+    const res = await HttpUtils.post('api/deleteToken', { id: tokenDeleteDialog.value.id })
+    if (res.success) {
+      tokenDeleteDialog.value.visible = false
+      await loadTokens()
+    }
+  } finally {
+    tokenDeleteDialog.value.loading = false
   }
 }
 </script>

@@ -74,7 +74,7 @@
             variant="text"
             size="small"
             v-bind="activatorProps"
-            :aria-label="$t(`theme.${selectedTheme}`)"
+            :aria-label="themeAriaLabel"
             :title="$t(`theme.${selectedTheme}`)"
           >
             <v-icon :icon="currentThemeIcon" size="20" />
@@ -141,7 +141,11 @@ const changeLocale = (l: string) => {
   if (i18nLocale.value === l) return
   i18nLocale.value = l
   vuetifyLocale.current.value = l
-  localStorage.setItem('locale', l)
+  try {
+    localStorage.setItem('locale', l)
+  } catch {
+    // Ignore storage write failures in restricted contexts
+  }
   window.location.reload()
 }
 
@@ -149,7 +153,7 @@ const isActiveLocale = (l: string) => i18nLocale.value === l
 
 const themes = [
   { value: 'light', icon: 'mdi-white-balance-sunny' },
-  { value: 'dark', icon: 'mdi-moon-waning-crescent' },
+  { value: 'dark', icon: 'mdi-weather-night' },
   { value: 'system', icon: 'mdi-laptop' },
 ] as const
 
@@ -158,15 +162,21 @@ const selectedTheme = computed<'light' | 'dark' | 'system'>(() => {
   return theme.name.value === 'dark' ? 'dark' : 'light'
 })
 
+const themeAriaLabel = computed(() => `Theme: ${t(`theme.${selectedTheme.value}`)}`)
+
 const currentThemeIcon = computed(() => {
   if (selectedTheme.value === 'light') return 'mdi-white-balance-sunny'
-  if (selectedTheme.value === 'dark') return 'mdi-moon-waning-crescent'
+  if (selectedTheme.value === 'dark') return 'mdi-weather-night'
   return 'mdi-theme-light-dark'
 })
 
 const changeTheme = (th: 'light' | 'dark' | 'system') => {
   theme.change(th)
-  localStorage.setItem('theme', th)
+  try {
+    localStorage.setItem('theme', th)
+  } catch {
+    // Ignore storage write failures in restricted contexts
+  }
 }
 </script>
 

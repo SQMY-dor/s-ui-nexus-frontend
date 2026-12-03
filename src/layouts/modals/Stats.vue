@@ -66,7 +66,7 @@
 
         <div id="container" class="sui-chart-wrap">
           <v-skeleton-loader
-            v-if="loading"
+            v-if="loading && !loaded"
             class="mx-auto"
             type="image"
             height="300"
@@ -121,6 +121,7 @@ import {
   Filler,
 } from 'chart.js'
 import { Line as LineChart } from 'vue-chartjs'
+import { bucketTrafficStats } from './modalUtils'
 
 ChartJS.register(
   CategoryScale,
@@ -148,12 +149,17 @@ export default {
       loading: false,
       loaded: false,
       alert: false,
-      intervalId: <any>0,
+      intervalId: null as ReturnType<typeof setInterval> | null,
+      requestSeq: 0,
       limit: <number | string>1,
       chartLabels: <string[]>[],
       uplinkData: <Array<number | null>>[],
       downlinkData: <Array<number | null>>[],
-      periods: [
+    }
+  },
+  computed: {
+    periods() {
+      return [
         { value: 'live', title: i18n.global.t('stats.live') },
         { value: 1, title: i18n.global.n(1) + i18n.global.t('date.h') },
         { value: 6, title: i18n.global.n(6) + i18n.global.t('date.h') },
@@ -165,10 +171,8 @@ export default {
         { value: 720, title: i18n.global.n(30) + i18n.global.t('date.d') },
         { value: 1440, title: i18n.global.n(60) + i18n.global.t('date.d') },
         { value: 2160, title: i18n.global.n(90) + i18n.global.t('date.d') },
-      ],
-    }
-  },
-  computed: {
+      ]
+    },
     palette() {
       return getChartPalette(this.theme)
     },
@@ -317,54 +321,48 @@ export default {
     },
   },
   methods: {
-    async loadData() {
-      this.loading = true
-      const requestLimit = this.limit === 'live' ? 1 : Number(this.limit)
-      const data = await HttpUtils.get('api/stats', { resource: this.resource, tag: this.tag, limit: requestLimit })
-      if (data.success && data.obj) {
-        const obj = <any[]>data.obj
-        const l = this.dateLocale()
-        const oneStep = requestLimit * 3600 * 1000 / 360
-        const now = new Date().getTime()
-        const steps = <number[]>[]
-        for (let i = 360; i >= 0; i--) {
-          steps.push(now - (oneStep * i))
-        }
-        const labels = <string[]>[]
-        const uplinkData: Array<number | null> = []
-        const downlinkData: Array<number | null> = []
-        for (let i = 1; i < 360; i++) {
-          labels.push(this.genLable(steps[i], l))
-          const upTraffics = obj.filter(o => o.direction && o.dateTime * 1000 < steps[i] && o.dateTime * 1000 > steps[i - 1]).map((o: any) => o.traffic)
-          const upSum = upTraffics.length > 0
-            ? upTraffics.reduce((sum: number, value: number) => sum + value, 0)
-            : null
-          const downTraffics = obj.filter(o => !o.direction && o.dateTime * 1000 < steps[i] && o.dateTime * 1000 > steps[i - 1]).map((o: any) => o.traffic)
-          const downSum = downTraffics.length > 0
-            ? downTraffics.reduce((sum: number, value: number) => sum + value, 0)
-            : null
-          uplinkData.push(upSum)
-          downlinkData.push(downSum)
-        }
-        this.chartLabels = labels
-        this.uplinkData = uplinkData
-        this.downlinkData = downlinkData
-        this.loaded = true
-        this.alert = false
-      } else {
-        this.alert = true
-        this.loaded = false
+    stopLiveTimer() {
+      if (this.intervalId !== null) {
+        clearInterval(this.intervalId)
+        this.intervalId = null
       }
-      this.loading = false
+    },
+    async loadData() {
+      const seq = ++this.requestSeq
+      this.loading = true
+      try {
+        const requestLimit = this.limit === 'live' ? 1 : Number(this.limit)
+        const data = await HttpUtils.get('api/stats', { resource: this.resource, tag: this.tag, limit: requestLimit })
+        if (seq !== this.requestSeq || !this.$props.visible) return
+        if (data.success && data.obj) {
+          const obj = Array.isArray(data.obj) ? data.obj : []
+          const l = this.dateLocale()
+          const now = Date.now()
+          const { stepTimes, uplinkData, downlinkData } = bucketTrafficStats(obj, now, requestLimit, 360)
+          this.chartLabels = stepTimes.map(step => this.genLable(step, l))
+          this.uplinkData = uplinkData
+          this.downlinkData = downlinkData
+          this.loaded = true
+          this.alert = false
+        } else {
+          this.alert = true
+          this.loaded = false
+        }
+      } finally {
+        if (seq === this.requestSeq) this.loading = false
+      }
     },
     changePeriod() {
-      if (this.intervalId) {
-        clearInterval(this.intervalId)
-        this.intervalId = 0
-      }
+      this.stopLiveTimer()
       this.loadData()
-      if (this.limit === 'live') {
-        this.intervalId = setInterval(() => this.loadData(), 10000)
+      if (this.limit === 'live' && this.$props.visible) {
+        this.intervalId = setInterval(() => {
+          if (!this.$props.visible) {
+            this.stopLiveTimer()
+            return
+          }
+          if (!this.loading) this.loadData()
+        }, 10000)
       }
     },
     genLable(step: number, locale: string) {
@@ -382,26 +380,23 @@ export default {
     },
   },
   beforeUnmount() {
-    if (this.intervalId && this.intervalId != 0) {
-      clearInterval(this.intervalId)
-      this.intervalId = 0
-    }
+    this.requestSeq++
+    this.stopLiveTimer()
   },
   watch: {
     visible(v) {
+      this.stopLiveTimer()
       if (v) {
         this.limit = 1
         this.loadData()
       } else {
+        this.requestSeq++
+        this.loading = false
         this.loaded = false
         this.alert = false
         this.chartLabels = []
         this.uplinkData = []
         this.downlinkData = []
-        if (this.intervalId && this.intervalId != 0) {
-          clearInterval(this.intervalId)
-          this.intervalId = 0
-        }
       }
     },
   },

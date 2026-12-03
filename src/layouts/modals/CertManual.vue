@@ -4,8 +4,9 @@
     transition="dialog-bottom-transition"
     width="100%"
     max-width="600"
+    :persistent="busy"
     :model-value="visible"
-    @update:model-value="v => { if (!v) emit('close') }"
+    @update:model-value="v => { if (!v && !busy) emit('close') }"
   >
     <v-card class="sui-modal-card" :loading="busy">
       <div class="sui-modal-header">
@@ -21,6 +22,7 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          :disabled="busy"
           :aria-label="$t('actions.close')"
           @click="emit('close')"
         />
@@ -71,14 +73,14 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="emit('close')">
+        <v-btn variant="text" :disabled="busy" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
           color="primary"
           variant="flat"
           :loading="busy"
-          :disabled="!domainOk || !certOk || !keyOk"
+          :disabled="busy || !domainOk || !certOk || !keyOk"
           @click="save"
         >
           {{ $t('actions.save') }}
@@ -113,17 +115,21 @@ watch(() => props.visible, (v) => {
 })
 
 const save = async () => {
+  if (busy.value || !domainOk.value || !certOk.value || !keyOk.value) return
   busy.value = true
-  const msg = await HttpUtils.post('api/saveManualCert', {
-    domain: form.value.domain.trim().toLowerCase(),
-    certFile: form.value.certFile.trim(),
-    keyFile: form.value.keyFile.trim(),
-  })
-  busy.value = false
-  if (msg.success) {
-    push.success({ title: i18n.global.t('success'), duration: 5000, message: i18n.global.t('cert.registered') })
-    emit('saved')
-    emit('close')
+  try {
+    const msg = await HttpUtils.post('api/saveManualCert', {
+      domain: form.value.domain.trim().toLowerCase(),
+      certFile: form.value.certFile.trim(),
+      keyFile: form.value.keyFile.trim(),
+    })
+    if (msg.success) {
+      push.success({ title: i18n.global.t('success'), duration: 5000, message: i18n.global.t('cert.registered') })
+      emit('saved')
+      emit('close')
+    }
+  } finally {
+    busy.value = false
   }
 }
 </script>

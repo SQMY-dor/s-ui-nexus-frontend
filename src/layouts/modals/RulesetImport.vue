@@ -142,7 +142,7 @@
                       color="error"
                       size="small"
                       :aria-label="$t('actions.del')"
-                      @click="importPreview.splice(i, 1)"
+                      @click="removePreviewItem(i)"
                     />
                   </td>
                 </tr>
@@ -177,7 +177,11 @@
 </template>
 
 <script lang="ts">
-interface ImportItem { tag: string; url: string; format: string; exists: boolean }
+import {
+  parseRulesetImportLines,
+  recomputeRulesetPreviewExists,
+  type RulesetImportItem,
+} from './modalUtils'
 
 export default {
   props: ['visible', 'outTags', 'rsTags'],
@@ -189,7 +193,7 @@ export default {
       importFormat: 'binary',
       importDetour: '',
       importInterval: 1,
-      importPreview: [] as ImportItem[],
+      importPreview: [] as RulesetImportItem[],
     }
   },
   computed: {
@@ -205,52 +209,49 @@ export default {
       this.importPreview = []
       this.importRawText = ''
     },
-    urlToTag(url: string): string {
-      try {
-        const filename = new URL(url).pathname.split('/').pop() ?? ''
-        return filename.replace(/\.[^.]+$/, '')
-      } catch {
-        const parts = url.split('/')
-        return parts[parts.length - 1].replace(/\.[^.]+$/, '') || url
-      }
-    },
     close() {
       this.$emit('close')
     },
     parseImport() {
-      const existingTags = new Set(this.rsTags)
-      const seen = new Set<string>()
-      this.importPreview = this.importRawText
-        .split('\n')
-        .map(l => l.trim())
-        .filter(l => l.length > 0 && l.startsWith('http'))
-        .filter(url => {
-          if (seen.has(url)) return false
-          seen.add(url)
-          return true
-        })
-        .map(url => ({ tag: this.urlToTag(url), url, format: this.importFormat, exists: existingTags.has(this.urlToTag(url)) }))
+      this.importPreview = parseRulesetImportLines(this.importRawText, this.rsTags ?? [], this.importFormat)
+    },
+    removePreviewItem(index: number) {
+      const remaining = this.importPreview.filter((_, i) => i !== index)
+      this.importPreview = recomputeRulesetPreviewExists(remaining, this.rsTags ?? [])
     },
     save() {
+      const interval = Number.isFinite(Number(this.importInterval)) && Number(this.importInterval) > 0
+        ? Math.floor(Number(this.importInterval))
+        : 0
       const toAdd = this.importPreview.filter(i => !i.exists).map(item => {
         const rs: any = { type: 'remote', tag: item.tag, format: item.format, url: item.url }
         if (this.importDetour) rs.download_detour = this.importDetour
-        if (this.importInterval > 0) rs.update_interval = this.importInterval + 'd'
+        if (interval > 0) rs.update_interval = interval + 'd'
         return rs
       })
+      if (toAdd.length === 0) return
       this.$emit('save', toAdd)
     },
     async onFileUpload(event: Event) {
       const file = (event.target as HTMLInputElement).files?.[0]
-      if (!file) return
+      if (!file) {
+        this.tabChanged()
+        return
+      }
       this.importRawText = await file.text()
       this.parseImport()
     },
   },
   watch: {
+    importFormat(newFormat: string) {
+      this.importPreview = this.importPreview.map(item => ({ ...item, format: newFormat }))
+    },
     visible(v) {
       if (v) {
         this.tab = 'text'
+        this.importFormat = 'binary'
+        this.importDetour = ''
+        this.importInterval = 1
         this.tabChanged()
       }
     },

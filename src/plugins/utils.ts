@@ -2,17 +2,32 @@ import { i18n } from "@/locales"
 
 export const FindDiff = {
   deepCompare(obj1: any, obj2: any): boolean {
+    if (obj1 === obj2) {
+      return true
+    }
+
+    if (typeof obj1 === 'number' && typeof obj2 === 'number' && Number.isNaN(obj1) && Number.isNaN(obj2)) {
+      return true
+    }
+
     // Check if the types of both objects are the same
     if (typeof obj1 !== typeof obj2) {
       return false
     }
-  
+
+    // Never treat an Array as equal to a plain object
+    const isArr1 = Array.isArray(obj1)
+    const isArr2 = Array.isArray(obj2)
+    if (isArr1 !== isArr2) {
+      return false
+    }
+
     // Check if both objects are arrays
-    if (Array.isArray(obj1) && Array.isArray(obj2)) {
+    if (isArr1 && isArr2) {
       if (obj1.length !== obj2.length) {
         return false
       }
-  
+
       for (let i = 0; i < obj1.length; i++) {
         if (!this.deepCompare(obj1[i], obj2[i])) {
           return false
@@ -20,16 +35,16 @@ export const FindDiff = {
       }
       return true
     }
-  
+
     // Check if both objects are plain objects
     if (typeof obj1 === 'object' && typeof obj2 === 'object' && obj1 !== null && obj2 !== null) {
       const keys1 = Object.keys(obj1).filter(key => obj1[key] !== undefined)
       const keys2 = Object.keys(obj2).filter(key => obj2[key] !== undefined)
-  
+
       if (keys1.length !== keys2.length) {
         return false
       }
-  
+
       for (const key of keys1) {
         if (!keys2.includes(key) || !this.deepCompare(obj1[key], obj2[key])) {
           return false
@@ -37,7 +52,7 @@ export const FindDiff = {
       }
       return true
     }
-  
+
     // Check primitive values
     return obj1 === obj2
   }
@@ -50,8 +65,8 @@ const ONE_TB = ONE_GB * 1024
 const ONE_PB = ONE_TB * 1024
 
 export const HumanReadable = {
-  sizeFormat(size:number, fix:number=2) {
-    if (!size || size<0) return "-"
+  sizeFormat(size: number, fix: number = 2) {
+    if (!Number.isFinite(size) || size <= 0) return "-"
     if (size < ONE_KB) {
         return size.toFixed(0) + " " + i18n.global.t('stats.B')
     } else if (size < ONE_MB) {
@@ -66,8 +81,8 @@ export const HumanReadable = {
         return (size / ONE_PB).toFixed(fix) + " " + i18n.global.t('stats.PB')
     }
   },
-  packetFormat(size:number, fix:number=2) {
-    if (!size || size<0) return "-"
+  packetFormat(size: number, fix: number = 2) {
+    if (!Number.isFinite(size) || size <= 0) return "-"
     if (size < 1000) {
         return size.toFixed(0) + " " + i18n.global.t('stats.p')
     } else if (size < 1000000) {
@@ -78,8 +93,8 @@ export const HumanReadable = {
         return (size / 1000000000).toFixed(fix) + " " + i18n.global.t('stats.Gp')
     }
   },
-  formatSecond(second:number): string {
-    if (!second || second<0) return "-"
+  formatSecond(second: number): string {
+    if (!Number.isFinite(second) || second <= 0) return "-"
     if (second < 60) {
         return second.toFixed(0) + i18n.global.t('date.s')
     } else if (second < 3600) {
@@ -88,13 +103,14 @@ export const HumanReadable = {
         return (second / 3600).toFixed(0) + i18n.global.t('date.h')
     }
     const day = Math.floor(second / 3600 / 24)
-    const remain = Math.floor((second/3600) - (day*24))
+    const remain = Math.floor((second / 3600) - (day * 24))
     return day + i18n.global.t('date.d') + (remain > 0 ? ' ' + remain + i18n.global.t('date.h') : '')
   },
-  remainedDays(exp:number): string {
+  remainedDays(exp: number): string {
+    if (!Number.isFinite(exp)) return "-"
     if (exp == 0) return i18n.global.t('unlimited')
-    const now = Date.now()/1000
+    const now = Date.now() / 1000
     if (exp < now) return i18n.global.t('date.expired')
-    return Math.floor((exp - now) / (3600*24)) + " " + i18n.global.t('date.d')
+    return Math.floor((exp - now) / (3600 * 24)) + " " + i18n.global.t('date.d')
   }
 }

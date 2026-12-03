@@ -529,7 +529,7 @@ const refresh = async () => {
       tilesData.value = { ...tilesData.value, ...response.obj }
       updatedAt.value = new Date().toLocaleTimeString()
     }
-    if (Date.now() - lastLogs > 10000) {
+    if (active && Date.now() - lastLogs > 10000) {
       const logResp = await HttpUtils.get('api/logs', { c: 8, l: 'info' })
       if (logResp.success && active) {
         logs.value = Array.isArray(logResp.obj) ? logResp.obj.map(String) : []

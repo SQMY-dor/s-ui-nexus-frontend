@@ -129,8 +129,20 @@
         <v-col cols="12">
           <v-text-field
             :label="$t('types.derp.meshPsk')"
+            :type="showMeshPsk ? 'text' : 'password'"
             hide-details
             v-model="data.mesh_psk">
+            <template #append-inner>
+              <v-btn
+                type="button"
+                :icon="showMeshPsk ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showMeshPsk ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="showMeshPsk"
+                @click="showMeshPsk = !showMeshPsk"
+              />
+            </template>
           </v-text-field>
         </v-col>
       </v-row>
@@ -179,26 +191,34 @@ export default {
   data() {
     return {
       menu: false,
-      usePskText: this.$props.data.mesh_psk == undefined ? 1 : 0,
+      showMeshPsk: false,
+      usePskText: this.$props.data?.mesh_psk == undefined && this.$props.data?.mesh_psk_file != undefined ? 1 : 0,
+    }
+  },
+  watch: {
+    data(next: any) {
+      this.showMeshPsk = false
+      this.usePskText = next?.mesh_psk == undefined && next?.mesh_psk_file != undefined ? 1 : 0
     }
   },
   computed: {
     optionVerifyCE: {
-      get() { return this.$props.data.verify_client_endpoint != undefined },
+      get() { return this.$props.data?.verify_client_endpoint != undefined },
       set(v: boolean) { this.$props.data.verify_client_endpoint = v ? [] : undefined }
     },
     optionVerifyCU: {
-      get() { return this.$props.data.verify_client_url != undefined },
+      get() { return this.$props.data?.verify_client_url != undefined },
       set(v: boolean) { this.$props.data.verify_client_url = v ? [{ url: '' }] : undefined }
     },
     optionHome: {
-      get() { return this.$props.data.home != undefined },
+      get() { return this.$props.data?.home != undefined },
       set(v: boolean) { this.$props.data.home = v ? '' : undefined }
     },
     optionMesh: {
-      get() { return this.$props.data.mesh_with != undefined },
+      get() { return this.$props.data?.mesh_with != undefined },
       set(v: boolean) {
         if (v) {
+          this.usePskText = 0
           this.$props.data.mesh_with = [{tls: {}}]
           delete this.$props.data.mesh_psk_file
           this.$props.data.mesh_psk = ''
@@ -210,7 +230,7 @@ export default {
       }
     },
     optionStun: {
-      get() { return this.$props.data.stun != undefined },
+      get() { return this.$props.data?.stun != undefined },
       set(v: boolean) { this.$props.data.stun = v ? {enabled: true} : undefined }
     }
   },

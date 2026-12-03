@@ -267,57 +267,79 @@ const ingestSample = (v: Record<string, any> | undefined) => {
   if (!v || typeof v !== 'object') return
   const now = Date.now()
   const elapsed = sampledAt.value ? (now - sampledAt.value) / 1000 : 0
-  sampledAt.value = now
 
   switch (props.type) {
     case 'h-cpu':
-      if (Number.isFinite(Number(v.cpu))) {
+      if (v.cpu != null && v.cpu !== '' && Number.isFinite(Number(v.cpu))) {
+        sampledAt.value = now
         pushSingle(Number(v.cpu))
       }
       break
     case 'h-mem':
       if (v.mem && Number(v.mem.total) > 0) {
+        sampledAt.value = now
         pushSingle((Number(v.mem.current || 0) * 100) / Number(v.mem.total))
       }
       break
     case 'h-net':
-      if (v.net) {
-        if (oldValues.value.net?.sent != null && elapsed > 0) {
+      if (v.net && v.net.sent != null && v.net.recv != null) {
+        if (oldValues.value.net?.sent != null && oldValues.value.net?.recv != null && elapsed > 0) {
           const downSpeed = Math.max(0, Number(v.net.recv) - Number(oldValues.value.net.recv)) / elapsed
           const upSpeed = Math.max(0, Number(v.net.sent) - Number(oldValues.value.net.sent)) / elapsed
-          pushDual(upSpeed, downSpeed)
+          if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
+            pushDual(upSpeed, downSpeed)
+          }
         } else if (!loaded.value) {
           pushDual(0, 0)
         }
-        oldValues.value.net = v.net
+        oldValues.value.net = { ...v.net }
+        sampledAt.value = now
       }
       break
     case 'hp-net':
-      if (v.net) {
-        if (oldValues.value.net?.psent != null && elapsed > 0) {
+      if (v.net && v.net.psent != null && v.net.precv != null) {
+        if (oldValues.value.net?.psent != null && oldValues.value.net?.precv != null && elapsed > 0) {
           const downSpeed = Math.max(0, Number(v.net.precv) - Number(oldValues.value.net.precv)) / elapsed
           const upSpeed = Math.max(0, Number(v.net.psent) - Number(oldValues.value.net.psent)) / elapsed
-          pushDual(upSpeed, downSpeed)
+          if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
+            pushDual(upSpeed, downSpeed)
+          }
         } else if (!loaded.value) {
           pushDual(0, 0)
         }
-        oldValues.value.net = v.net
+        oldValues.value.net = { ...v.net }
+        sampledAt.value = now
       }
       break
     case 'h-dio':
-      if (v.dio) {
-        if (oldValues.value.dio?.read != null && elapsed > 0) {
+      if (v.dio && v.dio.read != null && v.dio.write != null) {
+        if (oldValues.value.dio?.read != null && oldValues.value.dio?.write != null && elapsed > 0) {
           const downSpeed = Math.max(0, Number(v.dio.read) - Number(oldValues.value.dio.read)) / elapsed
           const upSpeed = Math.max(0, Number(v.dio.write) - Number(oldValues.value.dio.write)) / elapsed
-          pushDual(upSpeed, downSpeed)
+          if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
+            pushDual(upSpeed, downSpeed)
+          }
         } else if (!loaded.value) {
           pushDual(0, 0)
         }
-        oldValues.value.dio = v.dio
+        oldValues.value.dio = { ...v.dio }
+        sampledAt.value = now
       }
       break
   }
 }
+
+watch(
+  () => props.type,
+  () => {
+    loaded.value = false
+    series1.value = []
+    series2.value = []
+    oldValues.value = {}
+    sampledAt.value = 0
+    ingestSample(props.tilesData)
+  },
+)
 
 watch(
   () => props.tilesData,

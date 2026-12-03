@@ -15,27 +15,22 @@
 </template>
 
 <script lang="ts">
-import { i18n } from '@/locales'
-
-
 export default {
   props: ['data', 'clients'],
-  data() {
-    return {
-      initUsersModels: [
-        { title: i18n.global.t('none'), value: 'none' },
-        { title: i18n.global.t('all'), value: 'all' },
-        { title: i18n.global.t('client.group'), value: 'group' },
-        { title: i18n.global.t('pages.clients'), value: 'client' },
-      ],
-    }
-  },
   computed: {
+    initUsersModels() {
+      return [
+        { title: this.$t('none'), value: 'none' },
+        { title: this.$t('all'), value: 'all' },
+        { title: this.$t('client.group'), value: 'group' },
+        { title: this.$t('pages.clients'), value: 'client' },
+      ]
+    },
     clientNames() {
-      return this.$props.clients.map((c:any) => { return { title: c.name, value: c.id } } )
+      return (this.$props.clients ?? []).map((c:any) => ({ title: c.name, value: c.id }))
     },
     groupNames() {
-      return Array.from(new Set(this.$props.clients.map((c:any) => c.group)))
+      return Array.from(new Set((this.$props.clients ?? []).map((c:any) => c.group)))
     },
   }
 }

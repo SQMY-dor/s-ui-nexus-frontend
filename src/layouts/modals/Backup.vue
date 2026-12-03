@@ -1,6 +1,6 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="520">
-    <v-card class="sui-modal-card">
+  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="520" :persistent="restoring">
+    <v-card class="sui-modal-card" :loading="restoring">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
@@ -14,8 +14,9 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          :disabled="restoring"
           :aria-label="$t('actions.close')"
-          @click="control.visible = false"
+          @click="closeModal"
         />
       </div>
 
@@ -61,6 +62,8 @@
               color="warning"
               variant="tonal"
               prepend-icon="mdi-database-import-outline"
+              :loading="restoring"
+              :disabled="restoring"
               @click="restore()"
             >
               {{ $t('main.backup.restore') }}
@@ -90,7 +93,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="control.visible = false">
+        <v-btn variant="text" :disabled="restoring" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -100,23 +103,30 @@
 
 <script lang="ts">
 import HttpUtils from '@/plugins/httputil'
+import { resolveApiUrl } from './modalUtils'
 
 export default {
   props: ['control', 'visible'],
   data() {
     return {
       exclude: ['stats', 'changes'],
+      restoring: false,
     }
   },
   methods: {
+    closeModal() {
+      if (this.restoring) return
+      if (this.control) this.control.visible = false
+    },
     backup() {
-      const excludeOption = this.exclude.length > 0 ? '?exclude=' + this.exclude.join(',') : ''
-      window.location.href = 'api/getdb' + excludeOption
+      const excludeOption = this.exclude.length > 0 ? '?exclude=' + encodeURIComponent(this.exclude.join(',')) : ''
+      window.location.href = resolveApiUrl('api/getdb' + excludeOption, (window as any).BASE_URL)
     },
     config() {
-      window.location.href = 'api/singbox-config'
+      window.location.href = resolveApiUrl('api/singbox-config', (window as any).BASE_URL)
     },
     restore() {
+      if (this.restoring) return
       const fileInput = document.createElement('input')
       fileInput.type = 'file'
       fileInput.accept = '.db'
@@ -124,12 +134,12 @@ export default {
       fileInput.addEventListener('change', async (event: Event) => {
         const inputElement = event.target as HTMLInputElement
         const dbFile = inputElement.files ? inputElement.files[0] : null
+        if (!dbFile) return
 
-        if (dbFile) {
+        this.restoring = true
+        try {
           const formData = new FormData()
           formData.append('db', dbFile)
-
-          this.control.visible = false
 
           const uploadMsg = await HttpUtils.post('api/importdb', formData, {
             headers: {
@@ -138,11 +148,14 @@ export default {
           })
 
           if (uploadMsg.success) {
+            if (this.control) this.control.visible = false
             await new Promise(resolve => setTimeout(resolve, 1000))
             location.reload()
           }
+        } finally {
+          this.restoring = false
         }
-      })
+      }, { once: true })
 
       fileInput.click()
     },

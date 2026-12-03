@@ -142,6 +142,7 @@
 
 <script lang="ts">
 import Data from '@/store/modules/data'
+import { formatDuration, parseDuration } from './helpers'
 
 export default {
   props: ['dial', 'mode'],
@@ -158,12 +159,12 @@ export default {
       ]
     },
     connectTimeout: {
-      get() { return this.$props.dial.connect_timeout ? parseInt(this.$props.dial.connect_timeout.replace('s','')) : 5 },
-      set(newValue:number) { this.$props.dial.connect_timeout = newValue > 0 ? newValue + 's' : '5s' }
+      get() { return parseDuration(this.$props.dial?.connect_timeout, 's', 5) },
+      set(newValue:number) { this.$props.dial.connect_timeout = formatDuration(newValue, 's', 1) ?? '5s' }
     },
     routingMark: {
-      get() { return this.$props.dial.routing_mark?? 0 },
-      set(newValue:number) { this.$props.dial.routing_mark = newValue > 0 ? newValue : 0 }
+      get() { return this.$props.dial?.routing_mark ?? 0 },
+      set(newValue:number) { this.$props.dial.routing_mark = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : 0 }
     },
     optionDetour: {
       get(): boolean { return this.$props.dial.detour != undefined },
@@ -232,9 +233,9 @@ export default {
       }
     },
     optionTCP: {
-      get(): boolean { 
-        return this.$props.dial.tcp_fast_open != undefined && 
-               this.$props.dial.tcp_multi_path != undefined
+      get(): boolean {
+        return this.$props.dial?.tcp_fast_open != undefined ||
+               this.$props.dial?.tcp_multi_path != undefined
       },
       set(v:boolean) {
         if (v) {

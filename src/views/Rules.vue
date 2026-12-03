@@ -499,54 +499,78 @@
 
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
-import { computed, ref, onBeforeMount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import RuleVue from '@/layouts/modals/Rule.vue'
 import RulesetVue from '@/layouts/modals/Ruleset.vue'
 import RulesetImport from '@/layouts/modals/RulesetImport.vue'
 import RuleImport from '@/layouts/modals/RuleImport.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { Config } from '@/types/config'
 import { actionKeys, ruleset } from '@/types/rules'
 import { FindDiff } from '@/plugins/utils'
 
-const oldConfig = ref<Record<string, any>>({})
+const cloneRoute = (rawRoute: any): Record<string, any> => {
+  const copy = rawRoute && typeof rawRoute === 'object' ? JSON.parse(JSON.stringify(rawRoute)) : {}
+  if (!Array.isArray(copy.rules)) copy.rules = []
+  if (!Array.isArray(copy.rule_set)) copy.rule_set = []
+  return copy
+}
+
+const route = ref<Record<string, any>>({ rules: [], rule_set: [] })
+const oldRoute = ref<Record<string, any>>({ rules: [], rule_set: [] })
+const initialized = ref(false)
 const loading = ref(false)
 const actionMenu = ref(false)
 
-const appConfig = computed((): Config => {
-  return <Config> Data().config
-})
+const ensureRouteStructure = () => {
+  if (!route.value || typeof route.value !== 'object') route.value = { rules: [], rule_set: [] }
+  if (!Array.isArray(route.value.rules)) route.value.rules = []
+  if (!Array.isArray(route.value.rule_set)) route.value.rule_set = []
+}
 
-onBeforeMount(async () => {
-  loading.value = true
-  while (Data().lastLoad === 0) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  oldConfig.value = JSON.parse(JSON.stringify(Data().config))
-  loading.value = false
-})
+const syncFromStore = (cfg: any) => {
+  const snapshot = cloneRoute(cfg?.route)
+  route.value = JSON.parse(JSON.stringify(snapshot))
+  oldRoute.value = JSON.parse(JSON.stringify(snapshot))
+}
 
-const route = computed((): any => appConfig.value.route ?? {})
+watch(
+  () => [Data().lastLoad, Data().config] as const,
+  ([lastLoad, cfg]) => {
+    if (lastLoad === 0) {
+      if (!initialized.value) loading.value = true
+      return
+    }
+    if (!initialized.value || FindDiff.deepCompare(route.value, oldRoute.value)) {
+      syncFromStore(cfg)
+      initialized.value = true
+    }
+    loading.value = false
+  },
+  { immediate: true },
+)
 
 const routeMark = computed({
   get() {
     return route.value.default_mark ?? 0
   },
   set(v: number) {
-    if (v > 0) route.value.default_mark = v
+    if (Number.isFinite(v) && v > 0) route.value.default_mark = Math.floor(v)
     else delete route.value.default_mark
   },
 })
 
-const stateChange = computed(() => FindDiff.deepCompare(appConfig.value, oldConfig.value))
+const stateChange = computed(() => FindDiff.deepCompare(route.value, oldRoute.value))
 
 const saveConfig = async () => {
   if (loading.value) return
   loading.value = true
   try {
-    const success = await Data().save('config', 'set', appConfig.value)
-    if (success) oldConfig.value = JSON.parse(JSON.stringify(Data().config))
+    ensureRouteStructure()
+    const nextConfig: Record<string, any> = JSON.parse(JSON.stringify(Data().config ?? {}))
+    nextConfig.route = JSON.parse(JSON.stringify(route.value))
+    const success = await Data().save('config', 'set', nextConfig)
+    if (success) syncFromStore(Data().config)
   } finally {
     loading.value = false
   }
@@ -555,17 +579,11 @@ const saveConfig = async () => {
 const clients = computed((): string[] => (Data().clients ?? []).map((c: any) => c.name))
 
 const rules = computed((): any[] => {
-  const data = route.value
-  if (!data) return []
-  if (!('rules' in data) || !Array.isArray(data.rules)) data.rules = []
-  return data.rules
+  return Array.isArray(route.value?.rules) ? route.value.rules : []
 })
 
 const rulesets = computed((): any[] => {
-  const data = route.value
-  if (!data) return []
-  if (!('rule_set' in data) || !Array.isArray(data.rule_set)) data.rule_set = []
-  return data.rule_set
+  return Array.isArray(route.value?.rule_set) ? route.value.rule_set : []
 })
 
 const rulesetTags = computed((): string[] => rulesets.value.map((rs: any) => rs.tag))
@@ -631,6 +649,7 @@ const ruleActionColor = (action?: string): string => {
 
 const ruleModal = ref({ visible: false, index: -1, data: '' })
 const showRuleModal = (index: number) => {
+  if (index !== -1 && (index < 0 || index >= rules.value.length)) return
   ruleModal.value.index = index
   ruleModal.value.data = index === -1 ? '' : JSON.stringify(rules.value[index])
   ruleModal.value.visible = true
@@ -639,13 +658,17 @@ const closeRuleModal = () => {
   ruleModal.value.visible = false
 }
 const saveRuleModal = (data: any) => {
-  if (ruleModal.value.index === -1) rules.value.push(data)
-  else rules.value[ruleModal.value.index] = data
+  ensureRouteStructure()
+  if (ruleModal.value.index === -1) route.value.rules.push(data)
+  else if (ruleModal.value.index >= 0 && ruleModal.value.index < route.value.rules.length) {
+    route.value.rules[ruleModal.value.index] = data
+  }
   ruleModal.value.visible = false
 }
 
 const rulesetModal = ref({ visible: false, index: -1, data: '' })
 const showRulesetModal = (index: number) => {
+  if (index !== -1 && (index < 0 || index >= rulesets.value.length)) return
   rulesetModal.value.index = index
   rulesetModal.value.data = index === -1 ? '' : JSON.stringify(rulesets.value[index])
   rulesetModal.value.visible = true
@@ -654,8 +677,11 @@ const closeRulesetModal = () => {
   rulesetModal.value.visible = false
 }
 const saveRulesetModal = (data: ruleset) => {
-  if (rulesetModal.value.index === -1) rulesets.value.push(data)
-  else rulesets.value[rulesetModal.value.index] = data
+  ensureRouteStructure()
+  if (rulesetModal.value.index === -1) route.value.rule_set.push(data)
+  else if (rulesetModal.value.index >= 0 && rulesetModal.value.index < route.value.rule_set.length) {
+    route.value.rule_set[rulesetModal.value.index] = data
+  }
   rulesetModal.value.visible = false
 }
 
@@ -672,6 +698,7 @@ const deleteDialog = ref<{
 })
 
 const promptDeleteRule = (index: number) => {
+  if (index < 0 || index >= rules.value.length) return
   const item = rules.value[index]
   deleteDialog.value = {
     visible: true,
@@ -682,6 +709,7 @@ const promptDeleteRule = (index: number) => {
 }
 
 const promptDeleteRuleset = (index: number, tag: string) => {
+  if (index < 0 || index >= rulesets.value.length) return
   deleteDialog.value = {
     visible: true,
     kind: 'ruleset',
@@ -691,18 +719,21 @@ const promptDeleteRuleset = (index: number, tag: string) => {
 }
 
 const confirmDelete = () => {
+  ensureRouteStructure()
   const { kind, index } = deleteDialog.value
-  if (index >= 0) {
-    if (kind === 'rule') rules.value.splice(index, 1)
-    else rulesets.value.splice(index, 1)
+  const list = kind === 'rule' ? route.value.rules : route.value.rule_set
+  if (index >= 0 && index < list.length) {
+    list.splice(index, 1)
   }
   deleteDialog.value.visible = false
 }
 
 const moveRule = (fromIndex: number, toIndex: number) => {
-  if (toIndex < 0 || toIndex >= rules.value.length || fromIndex === toIndex) return
-  const [moved] = rules.value.splice(fromIndex, 1)
-  rules.value.splice(toIndex, 0, moved)
+  ensureRouteStructure()
+  const list = route.value.rules
+  if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return
+  const [moved] = list.splice(fromIndex, 1)
+  list.splice(toIndex, 0, moved)
 }
 
 const draggedItemIndex = ref<number | null>(null)
@@ -738,19 +769,23 @@ function closeImportRule() {
   importRulesModal.value.visible = false
 }
 function saveImportRule(block: any, mode: 'merge' | 'replace', applyFinal: boolean) {
+  ensureRouteStructure()
   if (mode === 'replace') {
-    route.value.rules = block.rules ?? []
-    route.value.rule_set = block.rule_set ?? []
+    route.value.rules = Array.isArray(block?.rules) ? [...block.rules] : []
+    route.value.rule_set = Array.isArray(block?.rule_set) ? [...block.rule_set] : []
   } else {
     const existingTags = new Set(rulesetTags.value)
-    if (block.rules) rules.value.push(...block.rules)
-    if (block.rule_set) {
+    if (Array.isArray(block?.rules)) route.value.rules.push(...block.rules)
+    if (Array.isArray(block?.rule_set)) {
       for (const rs of block.rule_set) {
-        if (!existingTags.has(rs.tag)) rulesets.value.push(rs)
+        if (rs && !existingTags.has(rs.tag)) {
+          existingTags.add(rs.tag)
+          route.value.rule_set.push(rs)
+        }
       }
     }
   }
-  if (applyFinal && block.final) route.value.final = block.final
+  if (applyFinal && block?.final) route.value.final = block.final
   importRulesModal.value.visible = false
 }
 
@@ -763,7 +798,8 @@ function closeImportRulesets() {
   importRulesetsModal.value.visible = false
 }
 function saveImportRulesets(items: any[]) {
-  rulesets.value.push(...items)
+  ensureRouteStructure()
+  if (Array.isArray(items)) route.value.rule_set.push(...items)
   importRulesetsModal.value.visible = false
 }
 </script>

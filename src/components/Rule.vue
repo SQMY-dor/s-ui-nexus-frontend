@@ -1,7 +1,6 @@
 <template>
   <ExpTextarea
     v-model="expTextarea.visible"
-    :visible="expTextarea.visible"
     :label="expTextarea.title"
     :content="expTextarea.content"
     @update="saveExpTextarea"
@@ -218,7 +217,7 @@
       <v-col cols="12" sm="6">
         <v-combobox
           v-model="rule.preferred_by"
-          :items="outTags || inTags"
+          :items="outTags?.length ? outTags : inTags"
           :label="$t('rule.preferredBy')"
           multiple
           chips
@@ -243,7 +242,7 @@
           no-resize
           density="compact"
           append-icon="mdi-arrow-expand"
-          @click:append="openExpTextarea($t('rule.interfaceAddr'), 'interface_address')"
+          @click:append="openExpTextarea($t('rule.interfaceAddr'), interfaceOption)"
         />
       </v-col>
     </v-row>
@@ -315,6 +314,7 @@
 
 <script lang="ts">
 import ExpTextarea from '@/components/ExpTextarea.vue'
+import { parsePortList, parsePortListFromTokens } from './helpers'
 export default {
   components: { ExpTextarea },
   props: ['rule', 'clients', 'inTags', 'outTags', 'rsTags', 'deleteable'],
@@ -352,6 +352,17 @@ export default {
     }
   },
   methods: {
+    syncOptions() {
+      const rule = this.$props.rule
+      if (!rule) return
+      const activeKey = (keys: string[], fallback: string) =>
+        keys.find(k => rule[k] !== undefined) ?? fallback
+      if (this.optionDomain) this.domainOption = activeKey(this.domainKeys, 'domain')
+      if (this.optionPort) this.portOption = activeKey(this.portKeys, 'port')
+      if (this.optionSrcIP) this.srcIPOption = activeKey(this.srcIPKeys, 'source_ip_cidr')
+      if (this.optionSrcPort) this.srcPortOption = activeKey(this.srcPortKeys, 'source_port')
+      if (this.optionInterface) this.interfaceOption = activeKey(this.interfaceKeys, 'interface_address')
+    },
     updateDomainOption(option:string) {
       this.domainKeys.forEach(k => delete this.$props.rule[k])
       this.$props.rule[option] = option == 'ip_is_private' ? false : []
@@ -373,13 +384,20 @@ export default {
       this.$props.rule[option] = []
     },
     openExpTextarea(title:string, object:string) {
-      this.expTextarea.visible = !this.expTextarea.visible
       this.expTextarea.title = title
-      this.expTextarea.content = this.$props.rule[object]?.join('\n') ?? ''
+      this.expTextarea.content = this.$props.rule?.[object]?.join('\n') ?? ''
       this.expTextarea.object = object
+      this.expTextarea.visible = true
     },
     saveExpTextarea(results:string[]) {
-      this.$props.rule[this.expTextarea.object] = results
+      const key = this.expTextarea.object
+      if (key && this.$props.rule) {
+        if (key === 'port' || key === 'source_port') {
+          this.$props.rule[key] = [...new Set(parsePortListFromTokens(results))]
+        } else {
+          this.$props.rule[key] = results
+        }
+      }
       this.closeExpTextarea()
     },
     closeExpTextarea() {
@@ -390,24 +408,24 @@ export default {
   },
   computed: {
     optionInbound: {
-      get() { return this.$props.rule.inbound != undefined },
+      get() { return this.$props.rule?.inbound != undefined },
       set(v:boolean) { this.$props.rule.inbound = v ? [] : undefined }
     },
     optionClient: {
-      get() { return this.$props.rule.auth_user != undefined },
+      get() { return this.$props.rule?.auth_user != undefined },
       set(v:boolean) { this.$props.rule.auth_user = v ? [] : undefined }
     },
     optionIPver: {
-      get() { return this.$props.rule.ip_version != undefined },
+      get() { return this.$props.rule?.ip_version != undefined },
       set(v:boolean) { this.$props.rule.ip_version = v ? 4 : undefined }
     },
     optionProtocol: {
-      get() { return this.$props.rule.protocol != undefined },
+      get() { return this.$props.rule?.protocol != undefined },
       set(v:boolean) { this.$props.rule.protocol = v ? ['http'] : undefined }
     },
     optionDomain: {
-      get() { return Object.keys(this.$props.rule).some(r => this.domainKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.domainKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.domain = []
         } else {
@@ -417,8 +435,8 @@ export default {
       }
     },
     optionPort: {
-      get() { return Object.keys(this.$props.rule).some(r => this.portKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.portKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.port = []
         } else {
@@ -428,8 +446,8 @@ export default {
       }
     },
     optionSrcIP: {
-      get() { return Object.keys(this.$props.rule).some(r => this.srcIPKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.srcIPKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.source_ip_cidr = []
         } else {
@@ -439,8 +457,8 @@ export default {
       }
     },
     optionSrcPort: {
-      get() { return Object.keys(this.$props.rule).some(r => this.srcPortKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.srcPortKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.source_port = []
         } else {
@@ -450,11 +468,11 @@ export default {
       }
     },
     optionPreferredBy: {
-      get() { return this.$props.rule.preferred_by != undefined },
+      get() { return this.$props.rule?.preferred_by != undefined },
       set(v:boolean) { this.$props.rule.preferred_by = v ? [] : undefined }
     },
     optionInterface: {
-      get() { return this.interfaceKeys.some(k => this.$props.rule[k] != undefined) },
+      get() { return this.interfaceKeys.some(k => this.$props.rule?.[k] !== undefined) },
       set(v:boolean) {
         if (v) {
           this.$props.rule.interface_address = []
@@ -465,7 +483,7 @@ export default {
       }
     },
     optionRuleSet: {
-      get() { return this.$props.rule.rule_set != undefined },
+      get() { return this.$props.rule?.rule_set != undefined },
       set(v:boolean) {
         if (v) {
           this.$props.rule.rule_set = []
@@ -477,92 +495,73 @@ export default {
       }
     },
     optionNetwork: {
-      get() { return this.$props.rule.network != undefined },
+      get() { return this.$props.rule?.network != undefined },
       set(v:boolean) { this.$props.rule.network = v ? [] : undefined }
     },
     domain: {
-      get() { return this.$props.rule.domain?.join('\n') ?? '' },
+      get() { return this.$props.rule?.domain?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.domain = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     domain_suffix: {
-      get() { return this.$props.rule.domain_suffix?.join('\n') ?? '' },
+      get() { return this.$props.rule?.domain_suffix?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.domain_suffix = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     domain_keyword: {
-      get() { return this.$props.rule.domain_keyword?.join('\n') ?? '' },
+      get() { return this.$props.rule?.domain_keyword?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.domain_keyword = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     domain_regex: {
-      get() { return this.$props.rule.domain_regex?.join('\n') ?? '' },
+      get() { return this.$props.rule?.domain_regex?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.domain_regex = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     ip_cidr: {
-      get() { return this.$props.rule.ip_cidr?.join('\n') ?? '' },
+      get() { return this.$props.rule?.ip_cidr?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.ip_cidr = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     port: {
-      get() { return this.$props.rule.port?.join('\n') ?? '' },
+      get() { return this.$props.rule?.port?.join('\n') ?? '' },
       set(v:string) {
-        const lines = v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0)
         if (!v.endsWith('\n')) {
-          this.$props.rule.port = lines.length > 0 ? lines.map((str:string) => parseInt(str, 10)).filter((n:number) => !isNaN(n)) : []
+          this.$props.rule.port = parsePortList(v, '\n')
         }
       }
     },
     port_range: {
-      get() { return this.$props.rule.port_range?.join('\n') ?? '' },
+      get() { return this.$props.rule?.port_range?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.port_range = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     source_ip_cidr: {
-      get() { return this.$props.rule.source_ip_cidr?.join('\n') ?? '' },
+      get() { return this.$props.rule?.source_ip_cidr?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.source_ip_cidr = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     source_port: {
-      get() { return this.$props.rule.source_port?.join('\n') ?? '' },
+      get() { return this.$props.rule?.source_port?.join('\n') ?? '' },
       set(v:string) {
-        const lines = v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0)
         if (!v.endsWith('\n')) {
-          this.$props.rule.source_port = lines.length > 0 ? lines.map((str:string) => parseInt(str, 10)).filter((n:number) => !isNaN(n)) : []
+          this.$props.rule.source_port = parsePortList(v, '\n')
         }
       }
     },
     source_port_range: {
-      get() { return this.$props.rule.source_port_range?.join('\n') ?? '' },
+      get() { return this.$props.rule?.source_port_range?.join('\n') ?? '' },
       set(v:string) { this.$props.rule.source_port_range = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : [] }
     },
     interface_addr: {
       get() {
-        const k = this.interfaceKeys.find(k => this.$props.rule[k] != undefined)
+        const k = this.interfaceKeys.find(k => this.$props.rule?.[k] != undefined)
         return k ? this.$props.rule[k]?.join('\n') ?? '' : ''
       },
       set(v:string) {
-        const k = this.interfaceKeys.find(k => this.$props.rule[k] != undefined)
+        const k = this.interfaceKeys.find(k => this.$props.rule?.[k] != undefined)
         if (k) this.$props.rule[k] = v.length > 0 ? v.split('\n').map((s:string) => s.trim()).filter((s:string) => s.length > 0) : []
       }
     },
   },
-  mounted() {
-    const ruleKeys = Object.keys(this.$props.rule)
-    if (this.optionDomain) {
-      const enabledOption = this.domainKeys.filter(k => ruleKeys.includes(k))
-      this.domainOption = enabledOption.length>0 ? enabledOption[0] : 'domain'
-    }
-    if (this.optionPort) {
-      const enabledOption = this.portKeys.filter(k => ruleKeys.includes(k))
-      this.portOption = enabledOption.length>0 ? enabledOption[0] : 'port'
-    }
-    if (this.optionSrcIP) {
-      const enabledOption = this.srcIPKeys.filter(k => ruleKeys.includes(k))
-      this.srcIPOption = enabledOption.length>0 ? enabledOption[0] : 'source_ip_cidr'
-    }
-    if (this.optionSrcPort) {
-      const enabledOption = this.srcPortKeys.filter(k => ruleKeys.includes(k))
-      this.srcPortOption = enabledOption.length>0 ? enabledOption[0] : 'source_port'
-    }
-    if (this.optionInterface) {
-      const enabledOption = this.interfaceKeys.filter(k => ruleKeys.includes(k))
-      this.interfaceOption = enabledOption.length>0 ? enabledOption[0] : 'interface_address'
-    }
-  }
+  watch: {
+    rule: {
+      immediate: true,
+      handler() { this.syncOptions() },
+    },
+  },
 }
 </script>

@@ -168,10 +168,10 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="emit('close')">
+        <v-btn variant="text" :disabled="loading" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :loading="loading" @click="saveChanges">
+        <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading" @click="saveChanges">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -195,6 +195,7 @@ const testing = ref(false)
 const triedSave = ref(false)
 const showToken = ref(false)
 const testResult = ref<NodeStatus | null>(null)
+let testSeq = 0
 
 const isNew = computed(() => !(props.id > 0))
 const isHttps = computed(() => (node.value.baseUrl ?? '').trim().toLowerCase().startsWith('https://'))
@@ -203,6 +204,8 @@ const errors = computed(() => validateNode({ ...node.value, tokenSet: original.v
 const canTest = computed(() => /^https?:\/\/[^/\s]+/i.test((node.value.baseUrl ?? '').trim()))
 
 const reset = () => {
+  testSeq++
+  testing.value = false
   triedSave.value = false
   testResult.value = null
   showToken.value = false
@@ -217,27 +220,45 @@ const reset = () => {
   }
 }
 
-watch(() => props.visible, (v) => { if (v) reset() }, { immediate: true })
+watch(() => props.visible, (v) => {
+  if (v) {
+    reset()
+  } else {
+    testSeq++
+    testing.value = false
+    showToken.value = false
+    node.value.token = ''
+  }
+}, { immediate: true })
 
 const saveChanges = async () => {
-  if (!props.visible) return
+  if (!props.visible || loading.value) return
   triedSave.value = true
   if (errors.value.length > 0) return
   loading.value = true
-  const success = await Data().save('nodes', isNew.value ? 'new' : 'edit', nodePayload(node.value))
-  loading.value = false
-  if (success) emit('close')
+  try {
+    const success = await Data().save('nodes', isNew.value ? 'new' : 'edit', nodePayload(node.value))
+    if (success) emit('close')
+  } finally {
+    loading.value = false
+  }
 }
 
 const testConnection = async () => {
+  if (testing.value || !canTest.value) return
+  const seq = ++testSeq
   testing.value = true
   testResult.value = null
-  const msg = await HttpUtils.post('api/testNode', { data: JSON.stringify(nodePayload(node.value)) }, { timeout: 60000 })
-  testing.value = false
-  if (msg.success && msg.obj) {
-    testResult.value = <NodeStatus>msg.obj
-  } else {
-    testResult.value = <NodeStatus>{ state: 'offline', error: msg.msg, latency: 0, cpu: 0, mem: { current: 0, total: 0 }, appVersion: '', coreVersion: '', checkedAt: 0, lastOnline: 0 }
+  try {
+    const msg = await HttpUtils.post('api/testNode', { data: JSON.stringify(nodePayload(node.value)) }, { timeout: 60000 })
+    if (seq !== testSeq || !props.visible) return
+    if (msg.success && msg.obj) {
+      testResult.value = <NodeStatus>msg.obj
+    } else {
+      testResult.value = <NodeStatus>{ state: 'offline', error: msg.msg, latency: 0, cpu: 0, mem: { current: 0, total: 0 }, appVersion: '', coreVersion: '', checkedAt: 0, lastOnline: 0 }
+    }
+  } finally {
+    if (seq === testSeq) testing.value = false
   }
 }
 </script>

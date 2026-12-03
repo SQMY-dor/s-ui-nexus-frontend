@@ -188,42 +188,55 @@ watch(() => form.value.domain, (d) => {
   form.value.behindProxy = props.proxiedDomains.some(p => p.toLowerCase() === v)
 })
 
+const stopTimer = () => {
+  if (timer !== undefined) {
+    clearInterval(timer)
+    timer = undefined
+  }
+}
+
 watch(() => props.visible, (v) => {
   if (v) {
     form.value = { domain: '', email: props.acmeEmail ?? '', method: 'auto', force: false, behindProxy: false }
     result.value = null
     errorMsg.value = ''
+  } else {
+    stopTimer()
   }
 })
 
 const issue = async () => {
-  if (!domainOk.value || busy.value) return
+  if (!domainOk.value || !emailOk.value || busy.value || result.value) return
   busy.value = true
   errorMsg.value = ''
   elapsed.value = 0
+  stopTimer()
   timer = setInterval(() => { elapsed.value++ }, 1000)
   const domain = form.value.domain.trim().toLowerCase()
-  const msg = await HttpUtils.post('api/issueCert', {
-    domain,
-    email: form.value.email.trim(),
-    method: form.value.method,
-    force: formBool(form.value.force),
-    behindProxy: formBool(form.value.behindProxy),
-  }, { timeout: ISSUE_TIMEOUT_MS })
-  if (timer) clearInterval(timer)
-  busy.value = false
-  if (msg.success) {
-    result.value = msg.obj ?? {}
-    emit('issued', domain)
-  } else {
-    // A proxy/CDN in front of the panel may cut the request while acme.sh
-    // keeps going: the parent refreshes the list either way.
-    errorMsg.value = msg.msg
-    emit('issued', '')
+  try {
+    const msg = await HttpUtils.post('api/issueCert', {
+      domain,
+      email: form.value.email.trim(),
+      method: form.value.method,
+      force: formBool(form.value.force),
+      behindProxy: formBool(form.value.behindProxy),
+    }, { timeout: ISSUE_TIMEOUT_MS })
+    if (msg.success) {
+      result.value = msg.obj ?? {}
+      emit('issued', domain)
+    } else {
+      // A proxy/CDN in front of the panel may cut the request while acme.sh
+      // keeps going: the parent refreshes the list either way.
+      errorMsg.value = msg.msg
+      emit('issued', '')
+    }
+  } finally {
+    stopTimer()
+    busy.value = false
   }
 }
 
-onBeforeUnmount(() => { if (timer) clearInterval(timer) })
+onBeforeUnmount(stopTimer)
 </script>
 
 <style scoped>

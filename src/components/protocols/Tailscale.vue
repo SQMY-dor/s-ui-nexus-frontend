@@ -15,7 +15,22 @@
     </v-row>
     <v-row v-if="optionAuth">
       <v-col cols="12" sm="8">
-        <v-text-field v-model="data.auth_key" :label="$t('types.ts.authKey')"></v-text-field>
+        <v-text-field
+          v-model="data.auth_key"
+          :type="showAuthKey ? 'text' : 'password'"
+          :label="$t('types.ts.authKey')">
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showAuthKey ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showAuthKey ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showAuthKey"
+              @click="showAuthKey = !showAuthKey"
+            />
+          </template>
+        </v-text-field>
       </v-col>
     </v-row>
     <v-row v-if="optionCtrlUrl">
@@ -109,11 +124,13 @@
 </template>
 
 <script lang="ts">
+import { formatDuration, parseDuration } from '../helpers'
 export default {
   props: ['data'],
   data() {
     return {
       menu: false,
+      showAuthKey: false,
     }
   },
   computed: {
@@ -184,8 +201,8 @@ export default {
       set(v: boolean) { this.$props.data.udp_timeout = v ? '30s' : undefined }
     },
     udpTimeout: {
-      get() { return this.$props.data?.udp_timeout? this.$props.data.udp_timeout.replace('s','') : '' },
-      set(v: number) { this.$props.data.udp_timeout = v>1 ? v + 's' : '30s' }
+      get() { return parseDuration(this.$props.data?.udp_timeout, 's', '') },
+      set(v: number) { this.$props.data.udp_timeout = formatDuration(v, 's', 1) ?? '30s' }
     },
     advertise_routes: {
       get() { return this.$props.data?.advertise_routes?.join(',') ?? "" },

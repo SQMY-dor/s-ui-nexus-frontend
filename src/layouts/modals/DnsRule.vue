@@ -80,6 +80,7 @@
               :items="actions"
               :label="$t('dns.rule.action.title')"
               hide-details
+              @update:model-value="onActionChange"
             />
           </v-col>
           <v-col v-if="logical" cols="12" sm="6" md="4">
@@ -231,6 +232,7 @@
 import { logicalDnsRule, dnsRule, actionDnsRuleKeys } from '@/types/dns'
 import RuleOptions from '@/components/DnsRule.vue'
 import { i18n } from '@/locales'
+import { clonePlain } from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'index', 'clients', 'inTags', 'serverTags', 'ruleSets'],
@@ -247,34 +249,29 @@ export default {
         action: 'route',
         server: 'local',
       },
-      actions: [
-        { title: i18n.global.t('dns.rule.action.route'), value: 'route' },
-        { title: i18n.global.t('dns.rule.action.routeOptions'), value: 'route-options' },
-        { title: i18n.global.t('dns.rule.action.reject'), value: 'reject' },
-        { title: i18n.global.t('dns.rule.action.predefined'), value: 'predefined' },
-      ],
       strategies: [
         { title: 'Prefer IPv4', value: 'prefer_ipv4' },
         { title: 'Prefer IPv6', value: 'prefer_ipv6' },
         { title: 'IPv4 Only', value: 'ipv4_only' },
         { title: 'IPv6 Only', value: 'ipv6_only' },
       ],
-      predefinedRcode: [
-        { title: i18n.global.t('dns.rule.action.rcodes.noError'), value: 'NOERROR' },
-        { title: i18n.global.t('dns.rule.action.rcodes.formerr'), value: 'FORMERR' },
-        { title: i18n.global.t('dns.rule.action.rcodes.servFail'), value: 'SERVFAIL' },
-        { title: i18n.global.t('dns.rule.action.rcodes.nxDomain'), value: 'NXDOMAIN' },
-        { title: i18n.global.t('dns.rule.action.rcodes.notImp'), value: 'NOTIMP' },
-        { title: i18n.global.t('dns.rule.action.rcodes.refused'), value: 'REFUSED' },
-      ],
     }
   },
   methods: {
+    onActionChange(action: string) {
+      if (action === 'route' && !this.ruleData.server) {
+        this.ruleData.server = this.$props.serverTags?.[0] ?? 'local'
+      }
+    },
     updateData() {
       if (this.$props.index != -1) {
-        const newData = JSON.parse(this.$props.data)
+        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
         if (newData.type) {
           this.ruleData = newData
+          if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
+            this.ruleData.rules = [<dnsRule>{}]
+          }
+          if (!this.ruleData.mode) this.ruleData.mode = 'and'
         } else {
           this.ruleData = {
             type: 'simple',
@@ -297,7 +294,7 @@ export default {
           rules: <dnsRule[]>[{}],
           invert: false,
           action: 'route',
-          server: this.$props.serverTags[0] ?? 'local',
+          server: this.$props.serverTags?.[0] ?? 'local',
         }
         this.title = 'add'
       }
@@ -307,72 +304,109 @@ export default {
     },
     saveChanges() {
       this.loading = true
-      let newRule = <any>{
-        action: this.ruleData.action,
-        invert: this.ruleData.invert ? this.ruleData.invert : undefined,
-      }
+      try {
+        let newRule = <any>{
+          action: this.ruleData.action,
+          invert: this.ruleData.invert ? this.ruleData.invert : undefined,
+        }
 
-      // Filter action data
-      switch (newRule.action) {
-        case 'route':
-          newRule.server = this.ruleData.server
-          newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
-          newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
-          newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-          break
-        case 'route-options':
-          newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
-          newRule.rewrite_ttl = this.ruleData.rewrite_ttl > 0 ? this.ruleData.rewrite_ttl : undefined
-          newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-          break
-        case 'reject':
-          newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
-          newRule.no_drop = this.ruleData.no_drop ? true : undefined
-          break
-        case 'predefined':
-          newRule.rcode = this.ruleData.rcode?.length > 0 ? this.ruleData.rcode : undefined
-          if (this.ruleData.rcode == 'NOERROR') {
-            newRule.answer = this.ruleData.answer
-            newRule.ns = this.ruleData.ns
-            newRule.extra = this.ruleData.extra
-          }
-          break
-      }
+        const ttl = Number(this.ruleData.rewrite_ttl)
+        const validTtl = Number.isInteger(ttl) && ttl > 0 ? ttl : undefined
 
-      // Add rules
-      if (this.ruleData.type == 'simple') {
-        newRule = { ...this.ruleData.rules[0], ...newRule }
-      } else {
-        newRule.type = 'logical'
-        newRule.mode = this.ruleData.mode
-        newRule.rules = this.ruleData.rules
+        // Filter action data
+        switch (newRule.action) {
+          case 'route':
+            newRule.server = this.ruleData.server
+            newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
+            newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
+            newRule.rewrite_ttl = validTtl
+            newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
+            break
+          case 'route-options':
+            newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
+            newRule.rewrite_ttl = validTtl
+            newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
+            break
+          case 'reject':
+            newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
+            newRule.no_drop = this.ruleData.no_drop ? true : undefined
+            break
+          case 'predefined':
+            newRule.rcode = this.ruleData.rcode?.length > 0 ? this.ruleData.rcode : undefined
+            if (this.ruleData.rcode == 'NOERROR') {
+              newRule.answer = this.ruleData.answer?.length > 0 ? [...this.ruleData.answer] : undefined
+              newRule.ns = this.ruleData.ns?.length > 0 ? [...this.ruleData.ns] : undefined
+              newRule.extra = this.ruleData.extra?.length > 0 ? [...this.ruleData.extra] : undefined
+            }
+            break
+        }
+
+        // Add rules
+        if (this.ruleData.type == 'simple') {
+          newRule = { ...clonePlain(this.ruleData.rules?.[0] ?? {}), ...newRule }
+        } else {
+          newRule.type = 'logical'
+          newRule.mode = this.ruleData.mode || 'and'
+          newRule.rules = clonePlain(this.ruleData.rules ?? [{}])
+        }
+        this.$emit('save', newRule)
+      } finally {
+        this.loading = false
       }
-      this.$emit('save', newRule)
-      this.loading = false
     },
     deleteRule(index: number) {
       this.ruleData.rules.splice(index, 1)
     },
   },
   computed: {
+    actions() {
+      return [
+        { title: i18n.global.t('dns.rule.action.route'), value: 'route' },
+        { title: i18n.global.t('dns.rule.action.routeOptions'), value: 'route-options' },
+        { title: i18n.global.t('dns.rule.action.reject'), value: 'reject' },
+        { title: i18n.global.t('dns.rule.action.predefined'), value: 'predefined' },
+      ]
+    },
+    predefinedRcode() {
+      return [
+        { title: i18n.global.t('dns.rule.action.rcodes.noError'), value: 'NOERROR' },
+        { title: i18n.global.t('dns.rule.action.rcodes.formerr'), value: 'FORMERR' },
+        { title: i18n.global.t('dns.rule.action.rcodes.servFail'), value: 'SERVFAIL' },
+        { title: i18n.global.t('dns.rule.action.rcodes.nxDomain'), value: 'NXDOMAIN' },
+        { title: i18n.global.t('dns.rule.action.rcodes.notImp'), value: 'NOTIMP' },
+        { title: i18n.global.t('dns.rule.action.rcodes.refused'), value: 'REFUSED' },
+      ]
+    },
     logical: {
       get() { return this.ruleData.type == 'logical' },
       set(v: boolean) {
         this.ruleData.type = v ? 'logical' : 'simple'
+        if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
+          this.ruleData.rules = [<dnsRule>{}]
+        }
+        if (v && !this.ruleData.mode) this.ruleData.mode = 'and'
       },
     },
     answer: {
       get() { return this.ruleData.answer?.length > 0 ? this.ruleData.answer.join(',') : '' },
-      set(v: string) { this.ruleData.answer = v.length > 0 ? v.split(',') : undefined },
+      set(v: string) {
+        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
+        this.ruleData.answer = items.length > 0 ? items : undefined
+      },
     },
     ns: {
       get() { return this.ruleData.ns?.length > 0 ? this.ruleData.ns.join(',') : '' },
-      set(v: string) { this.ruleData.ns = v.length > 0 ? v.split(',') : undefined },
+      set(v: string) {
+        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
+        this.ruleData.ns = items.length > 0 ? items : undefined
+      },
     },
     extra: {
       get() { return this.ruleData.extra?.length > 0 ? this.ruleData.extra.join(',') : '' },
-      set(v: string) { this.ruleData.extra = v.length > 0 ? v.split(',') : undefined },
+      set(v: string) {
+        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
+        this.ruleData.extra = items.length > 0 ? items : undefined
+      },
     },
   },
   watch: {

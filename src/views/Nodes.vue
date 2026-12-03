@@ -223,7 +223,7 @@
             </v-btn>
             <v-spacer />
             <v-btn
-              icon="mdi-pencil-outline"
+              icon
               variant="text"
               width="30"
               height="30"
@@ -234,7 +234,7 @@
               <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
             </v-btn>
             <v-btn
-              icon="mdi-delete-outline"
+              icon
               variant="text"
               width="30"
               height="30"
@@ -256,7 +256,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Data from '@/store/modules/data'
 import HttpUtils from '@/plugins/httputil'
-import { i18n, locale } from '@/locales'
+import { i18n } from '@/locales'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -282,8 +282,10 @@ const now = ref(Math.floor(Date.now() / 1000))
 const relTime = (unix: number): string => {
   const parts = relativeParts(unix, now.value)
   if (!parts) return i18n.global.t('node.never')
+  const rawLocale = i18n.global.locale.value
+  const bcp47 = rawLocale === 'zhHans' ? 'zh-CN' : rawLocale === 'zhHant' ? 'zh-TW' : rawLocale
   try {
-    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(parts.value, parts.unit)
+    return new Intl.RelativeTimeFormat(bcp47, { numeric: 'auto' }).format(parts.value, parts.unit)
   } catch {
     return new Date(unix * 1000).toLocaleString()
   }
@@ -325,10 +327,14 @@ const showInbounds = (n: Node) => {
 
 const reconciling = ref(0)
 const reconcile = async (n: Node) => {
+  if (reconciling.value !== 0) return
   reconciling.value = n.id
-  const msg = await HttpUtils.post('api/reconcileNode', { id: n.id }, { timeout: 120000 })
-  reconciling.value = 0
-  if (msg.success) await Data().loadNodes()
+  try {
+    const msg = await HttpUtils.post('api/reconcileNode', { id: n.id }, { timeout: 120000 })
+    if (msg.success) await Data().loadNodes()
+  } finally {
+    reconciling.value = 0
+  }
 }
 
 const del = ref({ visible: false, id: 0, name: '', replicas: 0, loading: false })
@@ -336,10 +342,14 @@ const askDelete = (n: Node) => {
   del.value = { visible: true, id: n.id, name: n.name, replicas: replicaTags(n.id).length, loading: false }
 }
 const confirmDelete = async () => {
+  if (del.value.loading) return
   del.value.loading = true
-  const success = await Data().save('nodes', 'del', del.value.id)
-  del.value.loading = false
-  if (success) del.value.visible = false
+  try {
+    const success = await Data().save('nodes', 'del', del.value.id)
+    if (success) del.value.visible = false
+  } finally {
+    del.value.loading = false
+  }
 }
 </script>
 

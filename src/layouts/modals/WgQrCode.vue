@@ -37,8 +37,8 @@
 
         <div v-else class="d-flex flex-column ga-4">
           <div
-            v-for="item in wgLinks"
-            :key="item.filename"
+            v-for="(item, index) in wgLinks"
+            :key="`${index}-${item.filename}`"
             class="sui-qr-item"
           >
             <template v-if="item.config.length > 0">
@@ -106,33 +106,45 @@ export default {
       wgData: <any>{},
       wgLinks: <Array<{ name: string, filename: string, config: string }>>[],
       loading: false,
+      loadSeq: 0,
     }
   },
   methods: {
     async load() {
-      this.wgData = this.$props.data
+      const seq = ++this.loadSeq
+      this.wgData = this.$props.data ?? {}
       this.wgLinks = []
       this.loading = true
-      for (let index = 0; index < (this.wgData.peers || []).length; index++) {
-        const peer = this.wgData.peers[index]
-        const hasLegacyKey = (this.wgData.ext?.keys || []).some((key: any) => key.public_key === peer.public_key)
-        if (peer.peer_key_mode === 'existing_peer' || (!peer.client_private_key && !peer.client_private_key_set && !hasLegacyKey)) continue
-        const response = await HttpUtils.post('api/wireguardExport', { tag: this.wgData.tag, peerIndex: index })
-        if (response.success && response.obj?.config) this.wgLinks.push(response.obj)
+      try {
+        const peers = Array.isArray(this.wgData.peers) ? this.wgData.peers : []
+        for (let index = 0; index < peers.length; index++) {
+          if (seq !== this.loadSeq || !this.$props.visible) return
+          const peer = peers[index]
+          const hasLegacyKey = (this.wgData.ext?.keys || []).some((key: any) => key.public_key === peer.public_key)
+          if (peer.peer_key_mode === 'existing_peer' || (!peer.client_private_key && !peer.client_private_key_set && !hasLegacyKey)) continue
+          const response = await HttpUtils.post('api/wireguardExport', { tag: this.wgData.tag, peerIndex: index })
+          if (seq !== this.loadSeq || !this.$props.visible) return
+          if (response.success && response.obj?.config) this.wgLinks.push(response.obj)
+        }
+      } finally {
+        if (seq === this.loadSeq) this.loading = false
       }
-      this.loading = false
     },
     copyToClipboard,
     download(text: string, filename: string) {
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
       const element = document.createElement('a')
-      element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(text))
-      element.setAttribute('download', filename)
-
+      element.setAttribute('href', url)
+      element.setAttribute('download', filename || 'wireguard.conf')
       element.style.display = 'none'
       document.body.appendChild(element)
-
-      element.click()
-      document.body.removeChild(element)
+      try {
+        element.click()
+      } finally {
+        document.body.removeChild(element)
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
     },
   },
   computed: {
@@ -146,6 +158,11 @@ export default {
     visible(v) {
       if (v) {
         this.load()
+      } else {
+        this.loadSeq++
+        this.loading = false
+        this.wgLinks = []
+        this.wgData = {}
       }
     },
   },

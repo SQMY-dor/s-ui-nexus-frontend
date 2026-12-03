@@ -102,58 +102,13 @@ import HttpUtils from '@/plugins/httputil'
 import { push } from 'notivue'
 import { i18n } from '@/locales'
 import Data from '@/store/modules/data'
-
-function cidrHost(cidr: string, hostIndex: number): string {
-  const [address, bitsText] = String(cidr || '').trim().split('/')
-  const bits = Number(bitsText)
-  const ipv6 = address?.includes(':')
-  const width = ipv6 ? 128 : 32
-  if (!address || !Number.isInteger(bits) || bits < 0 || bits > width) return ''
-
-  let value = 0n
-  if (ipv6) {
-    const halves = address.split('::')
-    if (halves.length > 2) return ''
-    const left = halves[0] ? halves[0].split(':') : []
-    const right = halves.length === 2 && halves[1] ? halves[1].split(':') : []
-    const missing = 8 - left.length - right.length
-    if (missing < 0 || (halves.length === 1 && missing !== 0)) return ''
-    const groups = [...left, ...Array(missing).fill('0'), ...right]
-    for (const group of groups) {
-      const parsed = Number.parseInt(group || '0', 16)
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 0xffff) return ''
-      value = (value << 16n) | BigInt(parsed)
-    }
-  } else {
-    const parts = address.split('.').map(part => Number(part))
-    if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return ''
-    for (const part of parts) value = (value << 8n) | BigInt(part)
-  }
-
-  const hostBits = BigInt(width - bits)
-  const hostCount = 1n << hostBits
-  const offset = BigInt(hostIndex)
-  if (offset < 1n || offset >= hostCount || (!ipv6 && offset === hostCount - 1n)) return ''
-  const network = (value >> hostBits) << hostBits
-  const host = network + offset
-  if (!ipv6) {
-    const parts = [24n, 16n, 8n, 0n].map(shift => Number((host >> shift) & 255n))
-    return `${parts.join('.')}/32`
-  }
-  const groups: string[] = []
-  for (let shift = 112n; shift >= 0n; shift -= 16n) groups.push(((host >> shift) & 0xffffn).toString(16))
-  return `${groups.join(':')}/128`
-}
-
-function canonicalHostPrefix(value: string): string {
-  const [address, prefix = ''] = String(value || '').trim().split('/')
-  if (!address.includes(':')) return `${address}/${prefix}`
-  try {
-    return `${new URL(`http://[${address}]/`).hostname.slice(1, -1).toLowerCase()}/${prefix}`
-  } catch {
-    return `${address.toLowerCase()}/${prefix}`
-  }
-}
+import {
+  clonePlain,
+  findFreeWgIP,
+  isRedactedWgSecret,
+  isValidWgKey,
+  parseWgKeypair,
+} from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'id', 'tags', 'initialType'],
@@ -163,34 +118,52 @@ export default {
       endpoint: createEndpoint('wireguard', { tag: '' }),
       title: 'add',
       tab: 't1',
-      loading: false,
+      loadingCount: 0,
+      typeSeq: 0,
       epTypes: EpTypes,
     }
   },
+  computed: {
+    loading(): boolean {
+      return this.loadingCount > 0
+    },
+  },
   methods: {
+    beginLoading() {
+      this.loadingCount++
+    },
+    endLoading() {
+      this.loadingCount = Math.max(0, this.loadingCount - 1)
+    },
     async updateData(id: number) {
+      this.typeSeq++
       if (id > 0) {
-        const newData = JSON.parse(this.$props.data)
-        this.endpoint = createEndpoint(newData.type, newData)
+        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
+        this.endpoint = clonePlain(createEndpoint(newData.type || 'wireguard', newData))
         this.title = 'edit'
       } else {
-        this.endpoint.type = this.$props.initialType || 'wireguard'
-        this.endpoint.listen_port = RandomUtil.randomIntRange(10000, 60000)
-        this.changeType()
+        this.endpoint = createEndpoint(this.$props.initialType || 'wireguard', {
+          tag: '',
+          listen_port: RandomUtil.randomIntRange(10000, 60000),
+        })
         this.title = 'add'
+        await this.changeType()
       }
       this.tab = 't1'
     },
     async changeType() {
+      const seq = ++this.typeSeq
+      const targetType = this.endpoint.type
       // Tag change only in add endpoint
-      const tag = this.endpoint.type + '-' + RandomUtil.randomSeq(3)
+      const tag = targetType + '-' + RandomUtil.randomSeq(3)
 
       // Use previous data
-      let prevConfig = {}
-      switch (this.endpoint.type) {
+      let prevConfig: Record<string, any> = {}
+      switch (targetType) {
         case EpTypes.Wireguard: {
-          const wgKeys = (await this.genWgKey())
-          const listenPort = this.endpoint.listen_port ?? RandomUtil.randomIntRange(10000, 60000)
+          const wgKeys = await this.genWgKey()
+          if (seq !== this.typeSeq || !this.$props.visible) return
+          const listenPort = this.endpoint.listen_port || RandomUtil.randomIntRange(10000, 60000)
           prevConfig = {
             tag: tag,
             wireguard_schema: 4,
@@ -227,7 +200,8 @@ export default {
           prevConfig = { tag: tag }
           break
       }
-      this.endpoint = createEndpoint(this.endpoint.type, prevConfig)
+      if (seq !== this.typeSeq) return
+      this.endpoint = clonePlain(createEndpoint(targetType, prevConfig))
     },
     closeModal() {
       this.$emit('close')
@@ -236,61 +210,79 @@ export default {
       if (!this.$props.visible || this.loading) return
 
       // check duplicate tag
-      const isDuplicatedTag = Data().checkTag('endpoint', this.endpoint.id, this.endpoint.tag)
+      const isDuplicatedTag = Data().checkTag('endpoint', this.endpoint.id ?? this.$props.id ?? 0, this.endpoint.tag)
       if (isDuplicatedTag) return
 
       // save data
-      this.loading = true
+      this.beginLoading()
       try {
         const success = await Data().save('endpoints', this.$props.id == 0 ? 'new' : 'edit', this.endpoint, undefined, apply)
         if (success) this.closeModal()
       } finally {
-        this.loading = false
+        this.endLoading()
       }
     },
     async genWgKey() {
-      this.loading = true
-      const msg = await HttpUtils.get('api/keypairs', { k: 'wireguard' })
-      this.loading = false
-      const result = { private_key: '', public_key: '' }
-      if (msg.success) {
-        msg.obj.forEach((line: string) => {
-          if (line.startsWith('PrivateKey')) {
-            result.private_key = line.substring(12)
+      this.beginLoading()
+      try {
+        const msg = await HttpUtils.post('api/keypairs', { k: 'wireguard' })
+        const result = msg.success ? parseWgKeypair(msg.obj) : { private_key: '', public_key: '' }
+        if (!msg.success || !result.private_key || !result.public_key) {
+          if (msg.success || !msg.msg) {
+            const detail = Array.isArray(msg.obj) ? msg.obj.join(' ').trim() : String(msg.obj ?? '').trim()
+            push.error({
+              title: i18n.global.t('failed'),
+              message: detail || i18n.global.t('failed'),
+            })
           }
-          if (line.startsWith('PublicKey')) {
-            result.public_key = line.substring(11)
-          }
-        })
-      } else {
-        push.error({
-          message: i18n.global.t('error') + ': ' + msg.obj,
-        })
+          return { private_key: '', public_key: '' }
+        }
+        return result
+      } finally {
+        this.endLoading()
       }
-      return result
     },
     async newWgKey() {
-      this.loading = true
-      const newKeys = await this.genWgKey()
-      this.endpoint.private_key = newKeys.private_key
-      if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
-      this.endpoint.ext.public_key = newKeys.public_key
-      this.loading = false
+      if (this.loading) return
+      this.beginLoading()
+      try {
+        const newKeys = await this.genWgKey()
+        if (!newKeys.private_key || !newKeys.public_key) return
+        this.endpoint.private_key = newKeys.private_key
+        this.endpoint.private_key_set = true
+        if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
+        this.endpoint.ext.public_key = newKeys.public_key
+      } finally {
+        this.endLoading()
+      }
     },
     async getWgPubKey(private_key: string) {
+      const trimmedKey = String(private_key || '').trim()
+      if (!trimmedKey || isRedactedWgSecret(trimmedKey) || this.loading) return
       if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
-      this.loading = true
-      const msg = await HttpUtils.get('api/keypairs', { k: 'wireguard', o: private_key })
-      if (msg.success) {
-        this.endpoint.ext.public_key = msg.obj[0]
+      this.beginLoading()
+      try {
+        const msg = await HttpUtils.post('api/keypairs', { k: 'wireguard', o: trimmedKey })
+        const derivedPub = Array.isArray(msg.obj) ? String(msg.obj[0] ?? '').trim() : ''
+        if (msg.success && isValidWgKey(derivedPub)) {
+          this.endpoint.ext.public_key = derivedPub
+        } else if (msg.success || !msg.msg) {
+          push.error({
+            title: i18n.global.t('failed'),
+            message: derivedPub || String(msg.obj ?? '').trim() || i18n.global.t('failed'),
+          })
+        }
+      } finally {
+        this.endLoading()
       }
-      this.loading = false
     },
     async addWgPeer(kind = 'generated_client') {
-      if (this.endpoint.type != EpTypes.Wireguard) return
+      if (this.endpoint.type != EpTypes.Wireguard || this.loading) return
+      if (!Array.isArray(this.endpoint.peers)) this.endpoint.peers = []
       if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
+      if (!Array.isArray(this.endpoint.ext.keys)) this.endpoint.ext.keys = []
       if (kind === 'existing_peer') {
-        if (!(this.endpoint.peers || []).some((peer: any) => peer.peer_key_mode === 'generated_client')) {
+        if (!this.endpoint.peers.some((peer: any) => peer.peer_key_mode === 'generated_client')) {
           this.endpoint.client_export_enabled = false
         }
         this.endpoint.peers.push({
@@ -308,71 +300,82 @@ export default {
         })
         return
       }
-      this.loading = true
-      this.endpoint.client_export_enabled = true
-      const newKeys = await this.genWgKey()
-      this.endpoint.ext.keys.push(newKeys)
-      const assignedIPv4 = this.findFreeIP(false)
-      const assignedIPv6 = this.findFreeIP(true)
-      this.endpoint.peers.push({
-        name: this.$t('types.wg.peer') + ' ' + (this.endpoint.peers.length + 1),
-        peer_mode: 'roaming_client',
-        peer_role: 'client',
-        peer_key_mode: 'generated_client',
-        remote_endpoint_mode: 'dynamic',
-        public_key: newKeys.public_key,
-        client_private_key: newKeys.private_key,
-        assigned_ipv4: assignedIPv4,
-        assigned_ipv6: assignedIPv6,
-        server_allowed_ips: [assignedIPv4, assignedIPv6],
-        allowed_ips: [assignedIPv4, assignedIPv6],
-        runtime_route_preset: 'peer_addresses',
-        runtime_allowed_ips: [assignedIPv4, assignedIPv6],
-        client_route_preset: 'virtual_network',
-        client_allowed_ips: [this.endpoint.tunnel_ipv4_cidr, this.endpoint.tunnel_ipv6_cidr].filter(Boolean),
-        client_dns: [...(this.endpoint.default_client_dns || [])],
-        client_mtu: this.endpoint.default_client_mtu || this.endpoint.mtu || 1420,
-        client_keepalive: this.endpoint.default_client_keepalive || 25,
-        include_ipv4: Boolean(this.endpoint.tunnel_ipv4_cidr),
-        include_ipv6: Boolean(this.endpoint.tunnel_ipv6_cidr),
-      })
-      this.loading = false
+      this.beginLoading()
+      try {
+        const newKeys = await this.genWgKey()
+        if (!newKeys.private_key || !newKeys.public_key) return
+        this.endpoint.client_export_enabled = true
+        this.endpoint.ext.keys.push(newKeys)
+        const assignedIPv4 = this.findFreeIP(false)
+        const assignedIPv6 = this.findFreeIP(true)
+        const assignedIps = [assignedIPv4, assignedIPv6].filter(Boolean)
+        this.endpoint.peers.push({
+          name: this.$t('types.wg.peer') + ' ' + (this.endpoint.peers.length + 1),
+          peer_mode: 'roaming_client',
+          peer_role: 'client',
+          peer_key_mode: 'generated_client',
+          remote_endpoint_mode: 'dynamic',
+          public_key: newKeys.public_key,
+          client_private_key: newKeys.private_key,
+          client_private_key_set: true,
+          assigned_ipv4: assignedIPv4 || undefined,
+          assigned_ipv6: assignedIPv6 || undefined,
+          server_allowed_ips: [...assignedIps],
+          allowed_ips: [...assignedIps],
+          runtime_route_preset: 'peer_addresses',
+          runtime_allowed_ips: [...assignedIps],
+          client_route_preset: 'virtual_network',
+          client_allowed_ips: [this.endpoint.tunnel_ipv4_cidr, this.endpoint.tunnel_ipv6_cidr].filter(Boolean),
+          client_dns: [...(this.endpoint.default_client_dns || [])],
+          client_mtu: this.endpoint.default_client_mtu || this.endpoint.mtu || 1420,
+          client_keepalive: this.endpoint.default_client_keepalive || 25,
+          include_ipv4: Boolean(assignedIPv4 || this.endpoint.tunnel_ipv4_cidr),
+          include_ipv6: Boolean(assignedIPv6 || this.endpoint.tunnel_ipv6_cidr),
+        })
+      } finally {
+        this.endLoading()
+      }
     },
     findFreeIP(ipv6: boolean): string {
-      const used = new Set(([
-        ...(this.endpoint.address || []),
-        ...this.endpoint.peers.flatMap((peer: any) => peer.server_allowed_ips || peer.allowed_ips || []),
-      ] as string[]).map(canonicalHostPrefix))
-      const cidr = ipv6 ? this.endpoint.tunnel_ipv6_cidr : this.endpoint.tunnel_ipv4_cidr
-      const limit = ipv6 ? 65536 : 65536
-      for (let i = 2; i < limit; i++) {
-        const newIP = cidrHost(cidr, i)
-        if (!newIP) break
-        if (!used.has(canonicalHostPrefix(newIP))) return newIP
-      }
-      return ''
+      return findFreeWgIP(this.endpoint, ipv6)
     },
     delWgPeer(index: number) {
       if (this.endpoint.type != EpTypes.Wireguard) return
-      this.endpoint.ext.keys = this.endpoint.ext.keys.filter((key: any) => key.public_key != this.endpoint.peers[index].public_key)
+      const peer = this.endpoint.peers?.[index]
+      if (!peer) return
+      if (Array.isArray(this.endpoint.ext?.keys) && peer.public_key) {
+        this.endpoint.ext.keys = this.endpoint.ext.keys.filter((key: any) => key.public_key != peer.public_key)
+      }
       this.endpoint.peers.splice(index, 1)
     },
     async refreshWgPeerKey(index: number) {
-      this.loading = true
-      const newKeys = await this.genWgKey()
-      if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
-      const indexKeys = this.endpoint.ext.keys.findIndex((key: any) => key.public_key == this.endpoint.peers[index].public_key)
-      this.endpoint.ext.keys[indexKeys == -1 ? this.endpoint.ext.keys.length : indexKeys] = newKeys
-      this.endpoint.peers[index].public_key = newKeys.public_key
-      this.endpoint.peers[index].client_private_key = newKeys.private_key
-      this.endpoint.peers[index].client_private_key_set = true
-      this.loading = false
+      const peer = this.endpoint.peers?.[index]
+      if (!peer || this.loading) return
+      this.beginLoading()
+      try {
+        const newKeys = await this.genWgKey()
+        if (!newKeys.private_key || !newKeys.public_key) return
+        if (!this.endpoint.ext) this.endpoint.ext = { keys: [] }
+        if (!Array.isArray(this.endpoint.ext.keys)) this.endpoint.ext.keys = []
+        const indexKeys = peer.public_key
+          ? this.endpoint.ext.keys.findIndex((key: any) => key.public_key == peer.public_key)
+          : -1
+        this.endpoint.ext.keys[indexKeys == -1 ? this.endpoint.ext.keys.length : indexKeys] = newKeys
+        peer.public_key = newKeys.public_key
+        peer.client_private_key = newKeys.private_key
+        peer.client_private_key_set = true
+      } finally {
+        this.endLoading()
+      }
     },
   },
   watch: {
     visible(v) {
       if (v) {
         this.updateData(this.$props.id)
+      } else {
+        this.typeSeq++
+        this.endpoint = createEndpoint('wireguard', { tag: '' })
       }
     },
   },

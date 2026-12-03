@@ -4,101 +4,96 @@
       <v-card-subtitle>
         {{ $t('objects.headers') }}
         <v-chip color="primary" density="compact" variant="elevated" @click="add_header">
-        <v-icon icon="mdi-plus" />
+          <v-icon icon="mdi-plus" />
         </v-chip>
       </v-card-subtitle>
-      <v-row v-for="(header, index) in hdrs" :key="index">
+      <v-row v-for="(header, index) in rows" :key="header.id">
         <v-col cols="12" sm="6" md="4">
           <v-text-field
             :label="$t('objects.key')"
             hide-details
-            @input="update_key(index,$event.target.value)"
-            v-model="header.name">
+            v-model="header.name"
+            @update:model-value="syncToData">
           </v-text-field>
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
             :label="$t('objects.value')"
             hide-details
-            @input="update_value(index,$event.target.value)"
-            v-model="header.value">
+            v-model="header.value"
+            @update:model-value="syncToData">
             <template v-slot:append>
               <v-icon @click="del_header(index)" color="error" icon="mdi-delete" />
             </template>
           </v-text-field>
         </v-col>
       </v-row>
-      </v-card-text>
-    </v-card>
+    </v-card-text>
+  </v-card>
 </template>
 
 <script lang="ts">
+import { parseKeyValueMap, serializeKeyValueMap } from './helpers'
 
-type Header = {
+type HeaderRow = {
+  id: number
   name: string
   value: string
 }
+
+let nextHeaderRowId = 1
+
 export default {
   props: ['data'],
   data() {
-    return {}
+    return {
+      rows: [] as HeaderRow[],
+      lastSerialized: 'null',
+      lastDataRef: null as unknown,
+    }
+  },
+  watch: {
+    data: {
+      immediate: true,
+      handler(nextData: any) {
+        this.syncFromData(nextData, true)
+      },
+    },
+    'data.headers': {
+      deep: true,
+      handler() {
+        this.syncFromData(this.$props.data, false)
+      },
+    },
   },
   methods: {
+    syncFromData(target: any, forceReset: boolean) {
+      const refChanged = target !== this.lastDataRef
+      const parsed = parseKeyValueMap(target?.headers, true)
+      const serialized = JSON.stringify(serializeKeyValueMap(parsed, true) ?? null)
+      if (!forceReset && !refChanged && serialized === this.lastSerialized) return
+      this.lastDataRef = target
+      this.lastSerialized = serialized
+      this.rows = parsed.map((entry, idx) => ({
+        id: forceReset || refChanged ? nextHeaderRowId++ : (this.rows[idx]?.id ?? nextHeaderRowId++),
+        name: entry.name,
+        value: entry.value,
+      }))
+    },
+    syncToData() {
+      if (!this.$props.data) return
+      const serialized = serializeKeyValueMap(this.rows, true)
+      this.lastDataRef = this.$props.data
+      this.lastSerialized = JSON.stringify(serialized ?? null)
+      this.$props.data.headers = serialized
+    },
     add_header() {
-      this.hdrs = [...this.hdrs, {name: "Host", value: ""}]
+      this.rows.push({ id: nextHeaderRowId++, name: '', value: '' })
     },
-    del_header(i:number) {
-      const h = this.hdrs
-      h.splice(i,1)
-      this.hdrs = h
-    },
-    update_key(i:number,k:string) {
-      const h = this.hdrs
-      h[i].name = k
-      this.hdrs = h
-    },
-    update_value(i:number,v:string) {
-      const h = this.hdrs
-      h[i].value = v
-      this.hdrs = h
+    del_header(i: number) {
+      this.rows.splice(i, 1)
+      this.syncToData()
     },
   },
-  computed: {
-    hdrs: {
-      get() :Header[] {
-        const headers: Header[] = []
-        const h = this.$props.data.headers
-        if (h) {
-          Object.keys(h).forEach(key => {
-            if (Array.isArray(h[key])){
-              h[key].forEach((v:string) => headers.push({ name: key, value: v }))
-            } else {
-              headers.push({ name: key, value: h[key] })
-            }
-          })
-        }
-        return headers
-      },
-      set(v:Header[]) {
-        if (v.length>0) {
-          const headers:any = {}
-          v.forEach((h:Header) => {
-            if (headers[h.name]) {
-              if (Array.isArray(headers[h.name])) {
-                headers[h.name].push(h.value)
-              } else {
-                headers[h.name] = [headers[h.name], h.value]
-              }
-            } else {
-              headers[h.name] = h.value
-            }
-          })
-          this.$props.data.headers = headers
-        } else {
-          this.$props.data.headers = undefined
-        }
-      }
-    }
-  }
 }
 </script>

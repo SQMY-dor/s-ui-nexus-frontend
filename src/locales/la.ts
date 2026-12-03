@@ -32,7 +32,7 @@ export default {
     analytics: "Traffic et acta",
     logs: "Acta",
   },
-  actions: { ...en.actions, add: "Addere", edit: "Mutare", del: "Delere", save: "Servare", saveApply: "Servare et applicare", close: "Claudere", submit: "Mittere", generate: "Generare" },
+  actions: { ...en.actions, add: "Addere", edit: "Mutare", del: "Delere", save: "Servare", saveApply: "Servare et applicare", close: "Claudere", submit: "Mittere", generate: "Generare", apply: "Applicare" },
   login: { title: "Ingressus", username: "Nomen usoris", unRules: "Nomen usoris requiritur", password: "Tessera", pwRules: "Tessera requiritur" },
   menu: { logout: "Exire" },
   types: {
@@ -110,6 +110,7 @@ export default {
     disableTotp: "TOTP inactivare",
     currentPassword: "Tessera praesens",
     totpOrRecovery: "TOTP aut codex recuperationis",
+    passkey: "Clavis transitus",
     passkeys: "Claves transitus",
     passkeyEnabled: "Ingressus sine tessera activus",
     passkeyDisabledHint: "Primum claves transitus in Optionibus activa",

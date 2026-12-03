@@ -10,9 +10,17 @@ import fr from './fr'
 import la from './la'
 import { withNexus } from './nexus'
 
+const readStoredLocale = (): string => {
+  try {
+    return localStorage.getItem('locale') ?? 'en'
+  } catch {
+    return 'en'
+  }
+}
+
 export const i18n = createI18n({
   legacy: false,
-  locale: localStorage.getItem("locale") ?? 'en',
+  locale: readStoredLocale(),
   fallbackLocale: 'en',
   messages: {
     en: withNexus('en', en),

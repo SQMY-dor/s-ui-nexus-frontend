@@ -29,10 +29,29 @@
       <v-col cols="12" sm="8">
         <v-text-field
           v-model="data.password"
+          :type="showPassword ? 'text' : 'password'"
           :label="$t('types.pw')"
-          hide-details
-          :append-inner-icon="direction == 'in' ? 'mdi-refresh' : undefined"
-          @click:append-inner="changeMethod(data.method)">
+          hide-details>
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            />
+            <v-btn
+              v-if="direction == 'in'"
+              type="button"
+              icon="mdi-refresh"
+              variant="text"
+              size="x-small"
+              :aria-label="$t('actions.generate')"
+              @click="changeMethod(data.method)"
+            />
+          </template>
         </v-text-field>
       </v-col>
     </v-row>
@@ -48,6 +67,7 @@ export default {
   props: ['direction','data'],
   data() {
     return {
+      showPassword: false,
       ssMethods: [
         "none",
         "aes-128-gcm",
@@ -62,7 +82,8 @@ export default {
     }
   },
   methods: {
-    changeMethod(ssMethod :string) {
+    changeMethod(ssMethod: string) {
+      if (!ssMethod || !this.$props.data) return
       if (ssMethod.startsWith('2022')) {
         this.$props.data.password = ssMethod == "2022-blake3-aes-128-gcm" ? RandomUtil.randomShadowsocksPassword(16) : RandomUtil.randomShadowsocksPassword(32)
       } else if (ssMethod == 'none') {

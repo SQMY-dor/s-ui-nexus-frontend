@@ -56,7 +56,7 @@
         </v-col>
       </v-row>
       <v-row>
-        <v-col cols="12" sm="6" v-if="oTls.ech">
+        <v-col cols="12" sm="6" v-if="oTls?.ech">
           <v-text-field
             :label="$t('tls.queryServerName')"
             :disabled="queryLocked"
@@ -138,58 +138,77 @@ export default {
     },
     async genECH(){
       const name = this.publicName.trim()
-      if (name == '') return
+      if (name == '' || this.loading) return
       this.loading = true
-      const msg = await HttpUtils.get('api/keypairs', {
-        k: "ech",
-        o: name
-      })
-      this.loading = false
-      if (msg.success && this.iTls.ech && this.oTls.ech) {
-        this.genDialog = false
-        this.iTls.ech.key_path=undefined
-        this.useEchPath = 1
-        if (msg.obj.length>0){
-          const { config, key } = splitEchPems(<string[]>msg.obj)
-          this.iTls.ech.key = key.length > 0 ? key : undefined
-          this.oTls.ech.config = config.length > 0 ? config : undefined
-          // Has no effect next to the config just written
-          delete this.oTls.ech.query_server_name
-        } else {
-          push.error({
-            message: i18n.global.t('error') + ": " + msg.obj
-          })
+      try {
+        const msg = await HttpUtils.get('api/keypairs', {
+          k: "ech",
+          o: name
+        })
+        if (!msg.success) {
+          if (!msg.msg) {
+            push.error({
+              message: i18n.global.t('failed') + (msg.obj ? ': ' + msg.obj : '')
+            })
+          }
+          return
         }
+        if (this.iTls?.ech) {
+          if (Array.isArray(msg.obj) && msg.obj.length > 0) {
+            if (!this.oTls.ech) this.oTls.ech = {}
+            this.genDialog = false
+            this.iTls.ech.key_path = undefined
+            this.useEchPath = 1
+            const { config, key } = splitEchPems(<string[]>msg.obj)
+            this.iTls.ech.key = key.length > 0 ? key : undefined
+            this.oTls.ech.config = config.length > 0 ? config : undefined
+            // Has no effect next to the config just written
+            delete this.oTls.ech.query_server_name
+          } else {
+            push.error({
+              message: i18n.global.t('failed') + (msg.obj ? ': ' + msg.obj : '')
+            })
+          }
+        }
+      } finally {
+        this.loading = false
       }
     },
   },
   computed: {
     ech() {
-      return <ech>this.$props.iTls.ech
+      return <ech>this.$props.iTls?.ech
     },
     enabled: {
       get() { return this.ech?.enabled?? false },
-      set(v: boolean) { 
-        this.$props.iTls.ech = v ? { enabled: true } : undefined
-        this.$props.oTls.ech = v ? {} : undefined
+      set(v: boolean) {
+        if (this.$props.iTls) this.$props.iTls.ech = v ? { enabled: true } : undefined
+        if (this.$props.oTls) this.$props.oTls.ech = v ? {} : undefined
       }
     },
     // A key or config stored as one string (sing-box Listable) is read as
     // lines instead of breaking the drawer.
     echKeyText: {
       get(): string { return asLines(this.ech?.key).join('\n') },
-      set(newValue:string) { this.ech.key = newValue.split('\n') }
+      set(newValue:string) {
+        if (!this.ech) return
+        this.ech.key = newValue.trim().length > 0 ? newValue.split('\n') : undefined
+      }
     },
     echConfigText: {
-      get(): string { return asLines(this.oTls.ech?.config).join('\n') },
-      set(newValue:string) { this.oTls.ech.config = newValue.split('\n') }
+      get(): string { return asLines(this.oTls?.ech?.config).join('\n') },
+      set(newValue:string) {
+        if (!this.oTls) return
+        if (!this.oTls.ech) this.oTls.ech = {}
+        this.oTls.ech.config = newValue.trim().length > 0 ? newValue.split('\n') : undefined
+      }
     },
     // A client with a config uses it and never looks one up, so the query
     // name only matters while the config is empty.
-    hasConfig(): boolean { return echHasConfig(this.oTls.ech?.config) },
+    hasConfig(): boolean { return echHasConfig(this.oTls?.ech?.config) },
     // Locked only while it is empty next to a config: one already set stays
     // editable so it can be cleared.
-    queryLocked(): boolean { return echQueryLocked(this.oTls.ech) },
+    queryLocked(): boolean { return echQueryLocked(this.oTls?.ech) },
   }
 }
 </script>

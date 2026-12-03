@@ -148,34 +148,42 @@ import { logLevelColor as levelColor } from '@/plugins/logs'
 
 const loading = ref(false)
 const items = ref<any[]>([])
-const search = ref('')
-const user = ref('')
+const search = ref<string | null>('')
+const user = ref<string | null>('')
 const level = ref('ALL')
-const start = ref('')
-const end = ref('')
+const start = ref<string | null>('')
+const end = ref<string | null>('')
 const levels = ['ALL', 'DEBUG', 'INFO', 'WARNING', 'ERROR']
+let loadRequest = 0
 
-const unix = (value: string, endOfDay = false) =>
-  value ? Math.floor(new Date(`${value}T${endOfDay ? '23:59:59' : '00:00:00'}`).getTime() / 1000) : 0
+const unix = (value: string | null | undefined, endOfDay = false): number => {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed) return 0
+  const ms = new Date(`${trimmed}T${endOfDay ? '23:59:59' : '00:00:00'}`).getTime()
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0
+}
 
 const load = async () => {
+  const requestId = ++loadRequest
   loading.value = true
   try {
     const response = await HttpUtils.get('api/structured-logs', {
       level: level.value,
-      user: user.value,
-      search: search.value,
+      user: (user.value ?? '').trim(),
+      search: (search.value ?? '').trim(),
       start: unix(start.value),
       end: unix(end.value, true),
       limit: 1000,
     })
+    if (requestId !== loadRequest) return
     if (response.success) items.value = response.obj?.items ?? []
   } finally {
-    loading.value = false
+    if (requestId === loadRequest) loading.value = false
   }
 }
 
-const formatTime = (value: number) => (value ? new Date(value * 1000).toLocaleString() : '—')
+const formatTime = (value: number) =>
+  Number.isFinite(value) && value > 0 ? new Date(value * 1000).toLocaleString() : '—'
 
 const rowToneClass = (lvl: string): string => {
   const c = levelColor(lvl || '')

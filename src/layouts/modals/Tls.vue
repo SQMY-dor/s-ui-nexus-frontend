@@ -283,9 +283,21 @@
                   v-model="inTls.reality.private_key"
                   dir="ltr"
                   class="sui-mono"
+                  :type="showRealityKey ? 'text' : 'password'"
                   :label="$t('tls.privKey')"
                   hide-details
-                />
+                >
+                  <template #append-inner>
+                    <v-btn
+                      :icon="showRealityKey ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                      variant="text"
+                      width="28"
+                      height="28"
+                      :aria-label="showRealityKey ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                      @click="showRealityKey = !showRealityKey"
+                    />
+                  </template>
+                </v-text-field>
               </v-col>
               <v-col cols="12">
                 <v-text-field
@@ -355,10 +367,10 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :loading="loading" @click="saveChanges">
+        <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading" @click="saveChanges">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -374,6 +386,7 @@ import HttpUtils from '@/plugins/httputil'
 import { push } from 'notivue'
 import { i18n } from '@/locales'
 import RandomUtil from '@/plugins/randomUtil'
+import { clonePlain, parseRealityKeypair, parseTlsPemOutput } from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'id'],
@@ -384,6 +397,7 @@ export default {
       title: 'add',
       loading: false,
       menu: false,
+      showRealityKey: false,
       tlsType: 0,
       usePath: 0,
       alpn: [
@@ -431,13 +445,14 @@ export default {
   },
   methods: {
     updateData(id: number) {
+      this.showRealityKey = false
       if (id > 0) {
-        const newData = <tls>JSON.parse(this.$props.data)
+        const newData = <tls>(this.$props.data ? JSON.parse(this.$props.data) : { id, name: '', server: { enabled: true }, client: {} })
         this.tls = newData
         if (this.tls.server == null) this.tls.server = { enabled: true }
         if (this.tls.client == null) this.tls.client = {}
         this.tlsType = newData.server?.reality == undefined ? 0 : 1
-        this.usePath = newData.server?.key == undefined ? 0 : 1
+        this.usePath = newData.server?.key == undefined && newData.server?.certificate == undefined ? 0 : 1
         this.title = 'edit'
       } else {
         this.tls = <tls>{ id: 0, name: '', server: { enabled: true }, client: {} }
@@ -447,90 +462,72 @@ export default {
       }
     },
     changeTlsType() {
+      this.showRealityKey = false
       if (this.tlsType) {
         this.tls.server = <iTls>{
           enabled: true,
-          reality: { enabled: true, handshake: { server_port: 443 }, short_id: RandomUtil.randomShortId() },
+          reality: { enabled: true, handshake: { server: '', server_port: 443 }, private_key: '', short_id: RandomUtil.randomShortId() },
           server_name: '',
         }
-        this.tls.client = <oTls>{ reality: { public_key: '' }, utls: defaultOutTls.utls }
+        this.tls.client = <oTls>{
+          reality: { enabled: true, public_key: '', short_id: '' },
+          utls: structuredClone(defaultOutTls.utls),
+        }
       } else {
         this.tls.server = <iTls>{ enabled: true }
         this.tls.client = <oTls>{}
       }
     },
     closeModal() {
+      if (this.loading) return
       this.updateData(0)
       this.$emit('close')
     },
     saveChanges() {
-      this.loading = true
-      this.$emit('save', this.tls)
-      this.loading = false
+      if (this.loading) return
+      this.$emit('save', clonePlain(this.tls))
     },
     async genSelfSigned() {
+      if (this.loading) return
       this.loading = true
-      const msg = await HttpUtils.get('api/keypairs', { k: 'tls', o: this.inTls.server_name ?? "''" })
-      this.loading = false
-      if (msg.success) {
-        this.inTls.key_path = undefined
-        this.inTls.certificate_path = undefined
-        this.usePath = 1
-        if (msg.obj.length > 0) {
-          const privateKey = <string[]>[]
-          const publicKey = <string[]>[]
-          let isPrivateKey = false
-          let isPublicKey = false
-
-          msg.obj.forEach((line: string) => {
-            if (line === '-----BEGIN PRIVATE KEY-----') {
-              isPrivateKey = true
-              isPublicKey = false
-              privateKey.push(line)
-            } else if (line === '-----END PRIVATE KEY-----') {
-              isPrivateKey = false
-              privateKey.push(line)
-            } else if (line === '-----BEGIN CERTIFICATE-----') {
-              isPublicKey = true
-              isPrivateKey = false
-              publicKey.push(line)
-            } else if (line === '-----END CERTIFICATE-----') {
-              isPublicKey = false
-              publicKey.push(line)
-            } else if (isPrivateKey) {
-              privateKey.push(line)
-            } else if (isPublicKey) {
-              publicKey.push(line)
-            }
-          })
-          this.inTls.key = privateKey ?? undefined
-          this.inTls.certificate = publicKey ?? undefined
-        } else {
+      try {
+        const msg = await HttpUtils.post('api/keypairs', { k: 'tls', o: this.inTls.server_name || '' })
+        const { privateKey, certificate } = msg.success ? parseTlsPemOutput(msg.obj) : { privateKey: [], certificate: [] }
+        if (msg.success && privateKey.length > 0 && certificate.length > 0) {
+          this.inTls.key_path = undefined
+          this.inTls.certificate_path = undefined
+          this.usePath = 1
+          this.inTls.key = privateKey
+          this.inTls.certificate = certificate
+        } else if (msg.success || !msg.msg) {
+          const detail = Array.isArray(msg.obj) ? msg.obj.join(' ').trim() : String(msg.obj ?? '').trim()
           push.error({
-            message: i18n.global.t('error') + ': ' + msg.obj,
+            title: i18n.global.t('failed'),
+            message: detail || i18n.global.t('failed'),
           })
         }
+      } finally {
+        this.loading = false
       }
     },
     async genRealityKey() {
+      if (this.loading) return
       this.loading = true
-      const msg = await HttpUtils.get('api/keypairs', { k: 'reality' })
-      this.loading = false
-      if (msg.success) {
-        msg.obj.forEach((line: string) => {
-          if (this.inTls.reality && this.outTls.reality) {
-            if (line.startsWith('PrivateKey')) {
-              this.inTls.reality.private_key = line.substring(12)
-            }
-            if (line.startsWith('PublicKey')) {
-              this.outTls.reality.public_key = line.substring(11)
-            }
-          }
-        })
-      } else {
-        push.error({
-          message: i18n.global.t('error') + ': ' + msg.obj,
-        })
+      try {
+        const msg = await HttpUtils.post('api/keypairs', { k: 'reality' })
+        const { privateKey, publicKey } = msg.success ? parseRealityKeypair(msg.obj) : { privateKey: '', publicKey: '' }
+        if (msg.success && privateKey && publicKey && this.inTls.reality && this.outTls.reality) {
+          this.inTls.reality.private_key = privateKey
+          this.outTls.reality.public_key = publicKey
+        } else if (msg.success || !msg.msg) {
+          const detail = Array.isArray(msg.obj) ? msg.obj.join(' ').trim() : String(msg.obj ?? '').trim()
+          push.error({
+            title: i18n.global.t('failed'),
+            message: detail || i18n.global.t('failed'),
+          })
+        }
+      } finally {
+        this.loading = false
       }
     },
     randomSID() {
@@ -564,7 +561,9 @@ export default {
       get() { return this.inTls.reality?.handshake?.server_port ? this.inTls.reality.handshake.server_port : 443 },
       set(v: any) {
         if (this.inTls.reality) {
-          this.inTls.reality.handshake.server_port = v.length == 0 || v == 0 ? 443 : parseInt(v)
+          if (!this.inTls.reality.handshake) this.inTls.reality.handshake = { server: '', server_port: 443 }
+          const parsed = Number.parseInt(String(v), 10)
+          this.inTls.reality.handshake.server_port = Number.isInteger(parsed) && parsed > 0 && parsed <= 65535 ? parsed : 443
         }
       },
     },
@@ -577,10 +576,16 @@ export default {
       },
     },
     max_time: {
-      get() { return this.inTls?.reality?.max_time_difference ? this.inTls.reality.max_time_difference.replace('m', '') : 1 },
+      get() {
+        const parsed = this.inTls?.reality?.max_time_difference
+          ? Number.parseInt(String(this.inTls.reality.max_time_difference).replace('m', ''), 10)
+          : 1
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+      },
       set(v: number) {
         if (this.inTls.reality) {
-          this.inTls.reality.max_time_difference = v > 0 ? v + 'm' : '1m'
+          const parsed = Number.parseInt(String(v), 10)
+          this.inTls.reality.max_time_difference = Number.isFinite(parsed) && parsed > 0 ? parsed + 'm' : '1m'
         }
       },
     },
@@ -590,7 +595,7 @@ export default {
     },
     optionALPN: {
       get(): boolean { return this.inTls.alpn != undefined },
-      set(v: boolean) { this.inTls.alpn = v ? defaultInTls.alpn : undefined },
+      set(v: boolean) { this.inTls.alpn = v ? structuredClone(defaultInTls.alpn) : undefined },
     },
     optionMinV: {
       get(): boolean { return this.inTls.min_version != undefined },
@@ -602,11 +607,11 @@ export default {
     },
     optionCS: {
       get(): boolean { return this.inTls.cipher_suites != undefined },
-      set(v: boolean) { this.inTls.cipher_suites = v ? defaultInTls.cipher_suites : undefined },
+      set(v: boolean) { this.inTls.cipher_suites = v ? structuredClone(defaultInTls.cipher_suites) : undefined },
     },
     optionFP: {
       get(): boolean { return this.outTls.utls != undefined },
-      set(v: boolean) { this.outTls.utls = v ? defaultOutTls.utls : undefined },
+      set(v: boolean) { this.outTls.utls = v ? structuredClone(defaultOutTls.utls) : undefined },
     },
     optionStore: {
       get(): boolean { return this.inTls.store != undefined },
@@ -626,7 +631,7 @@ export default {
     },
     optionEch: {
       get(): boolean { return this.outTls.ech != undefined },
-      set(v: boolean) { this.outTls.ech = v ? defaultOutTls.ech : undefined },
+      set(v: boolean) { this.outTls.ech = v ? structuredClone(defaultOutTls.ech) : undefined },
     },
     optionTime: {
       get(): boolean { return this.inTls?.reality?.max_time_difference != undefined },
@@ -637,6 +642,9 @@ export default {
     visible(v) {
       if (v) {
         this.updateData(this.$props.id)
+      } else {
+        this.showRealityKey = false
+        this.tls = <tls>{ id: 0, name: '', server: <iTls>{ enabled: true }, client: <oTls>{} }
       }
     },
   },

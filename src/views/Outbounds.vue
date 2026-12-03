@@ -308,7 +308,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { createOutbound, Outbound } from '@/types/outbounds'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 interface CheckResult {
   loading?: boolean
@@ -361,7 +361,13 @@ const outboundTags = computed((): string[] => {
 })
 
 const onlines = computed((): string[] => {
-  return Data().onlines.outbound ?? []
+  return Data().onlines?.outbound ?? []
+})
+
+watch(typeFilters, (filters) => {
+  if (selectedType.value !== 'all' && !filters.some((f) => f.type === selectedType.value)) {
+    selectedType.value = 'all'
+  }
 })
 
 const protocolColor = (type: string): string => {
@@ -378,22 +384,42 @@ const delayColor = (delay?: number): string => {
 }
 
 const checkOutbound = async (tag: string) => {
+  if (checkResults.value[tag]?.loading) return
   checkResults.value = { ...checkResults.value, [tag]: { loading: true, success: false } }
-  const msg = await HttpUtils.get('api/checkOutbound', { tag })
-  const success = Boolean(msg.success && msg.obj?.OK)
-  const errorMessage = success ? undefined : (msg.obj?.Error ?? msg.msg ?? '')
-  checkResults.value = {
-    ...checkResults.value,
-    [tag]: { loading: false, success, data: msg.obj ?? null, errorMessage },
+  try {
+    const msg = await HttpUtils.get('api/checkOutbound', { tag })
+    const success = Boolean(msg.success && msg.obj?.OK)
+    const errorMessage = success ? undefined : (msg.obj?.Error ?? msg.msg ?? '')
+    checkResults.value = {
+      ...checkResults.value,
+      [tag]: { loading: false, success, data: msg.obj ?? null, errorMessage },
+    }
+  } catch {
+    checkResults.value = {
+      ...checkResults.value,
+      [tag]: { loading: false, success: false, data: null, errorMessage: '' },
+    }
   }
 }
 
+const MAX_CONCURRENT_CHECKS = 5
+
 const checkAllOutbounds = async () => {
+  if (testingAll.value) return
   const list = filteredOutbounds.value.length > 0 ? filteredOutbounds.value : outbounds.value
   if (list.length === 0) return
   testingAll.value = true
   try {
-    await Promise.all(list.map((o) => checkOutbound(o.tag)))
+    let cursor = 0
+    const workerCount = Math.min(MAX_CONCURRENT_CHECKS, list.length)
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < list.length) {
+          const idx = cursor++
+          await checkOutbound(list[idx].tag)
+        }
+      }),
+    )
   } finally {
     testingAll.value = false
   }
@@ -407,7 +433,8 @@ const modal = ref({
 
 const showModal = (id: number) => {
   modal.value.id = id
-  modal.value.data = id === 0 ? '' : JSON.stringify(outbounds.value.findLast((o) => o.id === id))
+  const found = id === 0 ? undefined : outbounds.value.findLast((o) => o.id === id)
+  modal.value.data = found ? JSON.stringify(found) : ''
   modal.value.visible = true
 }
 
@@ -431,7 +458,7 @@ const cloneOutbound = async (item: Outbound) => {
   try {
     const existing = new Set(outboundTags.value)
     let newTag = `${item.type}-${RandomUtil.randomSeq(3)}`
-    while (existing.has(newTag)) {
+    for (let attempt = 0; attempt < 20 && existing.has(newTag); attempt++) {
       newTag = `${item.type}-${RandomUtil.randomSeq(4)}`
     }
     const copy = JSON.parse(JSON.stringify(item))

@@ -51,8 +51,8 @@
           :label="$t('tls.acme.altHport')"
           hide-details
           type="number"
-          min=1
-          max="65532"
+          min="1"
+          max="65535"
           v-model.number="acme.alternative_http_port">
           </v-text-field>
         </v-col>
@@ -61,8 +61,8 @@
           :label="$t('tls.acme.altTport')"
           hide-details
           type="number"
-          min=1
-          max="65532"
+          min="1"
+          max="65535"
           v-model.number="acme.alternative_tls_port">
           </v-text-field>
         </v-col>
@@ -96,7 +96,19 @@
           <v-text-field
           label="MAC Key"
           hide-details
+          :type="showSecrets.mac_key ? 'text' : 'password'"
           v-model="acme.external_account.mac_key">
+            <template #append-inner>
+              <v-btn
+                type="button"
+                :icon="showSecrets.mac_key ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showSecrets.mac_key ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="Boolean(showSecrets.mac_key)"
+                @click="toggleSecret('mac_key')"
+              />
+            </template>
           </v-text-field>
         </v-col>
       </v-row>
@@ -116,7 +128,19 @@
           <v-text-field
           :label="$t('tls.acme.dns01Params.' + item)"
           hide-details
+          :type="isSecretParam(item) && !showSecrets[item] ? 'password' : 'text'"
           v-model="acme.dns01_challenge[item]">
+            <template v-if="isSecretParam(item)" #append-inner>
+              <v-btn
+                type="button"
+                :icon="showSecrets[item] ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showSecrets[item] ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="Boolean(showSecrets[item])"
+                @click="toggleSecret(item)"
+              />
+            </template>
           </v-text-field>
         </v-col>
       </v-row>
@@ -163,11 +187,20 @@
 <script lang="ts">
 import { acme } from '@/types/tls'
 
+const SECRET_DNS01_PARAMS = new Set([
+  'api_token',
+  'zone_token',
+  'access_key_secret',
+  'security_token',
+  'password',
+])
+
 export default {
   props: ['tls'],
   data() {
     return {
       menu: false,
+      showSecrets: {} as Record<string, boolean>,
       providerList: [
         { title: "Let's Encrypt", value: "letsencrypt" },
         { title: "ZeroSSL", value: "zerossl" },
@@ -180,13 +213,24 @@ export default {
       ]
     }
   },
+  methods: {
+    isSecretParam(param: string): boolean {
+      return SECRET_DNS01_PARAMS.has(param)
+    },
+    toggleSecret(key: string) {
+      this.showSecrets[key] = !this.showSecrets[key]
+    },
+  },
   computed: {
     acme() {
-      return <acme>this.$props.tls.acme
+      return <acme>this.$props.tls?.acme
     },
     enabled: {
       get() { return this.acme != undefined },
-      set(v: boolean) { this.$props.tls.acme = v ? { domain: [] } : undefined }
+      set(v: boolean) {
+        if (!this.$props.tls) return
+        this.$props.tls.acme = v ? { domain: [] } : undefined
+      }
     },
     domains: {
       get() { return this.acme?.domain ? this.acme.domain.join(',') : "" },
@@ -206,7 +250,7 @@ export default {
     },
     optionDefault: {
       get(): boolean { return this.acme?.default_server_name != undefined },
-      set(v:boolean) { this.acme.default_server_name = v ? this.domains.length>0 ? this.domains[0] : '' : undefined }
+      set(v:boolean) { this.acme.default_server_name = v ? (this.acme?.domain?.[0] ?? '') : undefined }
     },
     optionEmail: {
       get(): boolean { return this.acme?.email != undefined },

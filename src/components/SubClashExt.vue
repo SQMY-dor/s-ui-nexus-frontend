@@ -84,43 +84,46 @@ import { push } from 'notivue'
 import Editor from './Editor.vue'
 import yaml from 'yaml'
 import { i18n } from '@/locales'
+import { cloneDefault, isPlainObject } from './helpers'
+
+const DEFAULT_CLASH_CONFIG = {
+  "mixed-port": 7890,
+  "allow-lan": false,
+  "mode": "rule",
+  "log-level": "info",
+  "external-controller": "127.0.0.1:9090",
+  "tun": {
+    "enable": true,
+    "stack": "system",
+    "auto-route": true,
+    "auto-detect-interface": true,
+    "dns-hijack": ["any:53"],
+  },
+  "dns": {
+    "enable": true,
+    "ipv6": false,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "default-nameserver": ["8.8.8.8", "1.1.1.1"],
+    "nameserver": [
+      "https://doh.pub/dns-query",
+      "https://1.0.0.1/dns-query"
+    ],
+    "fallback": ["tcp://9.9.9.9:53"],
+    "fake-ip-filter": ["*.lan", "localhost", "*.local"]
+  },
+  "rules": [
+    "GEOIP,Private,DIRECT",
+    "MATCH,Proxy"
+  ]
+}
+
 export default {
   props: ['settings'],
   data() {
     return {
       enableEditor: false,
       menu: false,
-      defaultConfig: {
-        "mixed-port": 7890,
-        "allow-lan": false,
-        "mode": "rule",
-        "log-level": "info",
-        "external-controller": "127.0.0.1:9090",
-        "tun": {
-          "enable": true,
-          "stack": "system",
-          "auto-route": true,
-          "auto-detect-interface": true,
-          "dns-hijack": ["any:53"],
-        },
-        "dns": {
-          "enable": true,
-          "ipv6": false,
-          "enhanced-mode": "fake-ip",
-          "fake-ip-range": "198.18.0.1/16",
-          "default-nameserver": ["8.8.8.8","1.1.1.1"],
-          "nameserver": [
-            "https://doh.pub/dns-query",
-            "https://1.0.0.1/dns-query"
-          ],
-          "fallback": ["tcp://9.9.9.9:53"],
-          "fake-ip-filter": ["*.lan", "localhost", "*.local"]
-        },
-        "rules": [
-          "GEOIP,Private,DIRECT",
-          "MATCH,Proxy"
-        ]
-      },
       rulesIP: [
         { title: 'Private-Direct', value: 'GEOIP,Private,DIRECT' },
         { title: 'Private-Block', value: 'GEOIP,Private,REJECT' },
@@ -143,23 +146,26 @@ export default {
     openEditor() {
       this.enableEditor = true
     },
-    saveEditor(data:string) {
-      try {
-        const result = yaml.parse(data)
-        if (typeof result != 'object' || Array.isArray(result)) throw new Error()
-      } catch {
-        push.error({
-          message: i18n.global.t('failed') + ": " + i18n.global.t('error.invalidData'),
-          duration: 5000,
-        })
-        return
+    saveEditor(data: string) {
+      const text = typeof data === 'string' ? data : ''
+      if (text.trim().length > 0) {
+        try {
+          const result = yaml.parse(text)
+          if (!isPlainObject(result)) throw new Error('Expected YAML mapping')
+        } catch {
+          push.error({
+            message: i18n.global.t('failed') + ": " + i18n.global.t('error.invalidData'),
+            duration: 5000,
+          })
+          return
+        }
       }
-      this.$props.settings.subClashExt = data
+      this.$props.settings.subClashExt = text
       this.enableEditor = false
     },
-    updateMetaJson(data:any, key:string) {
-      const newMetaJson = this.metaJson
-      if (data==null) {
+    updateMetaJson(data: any, key: string) {
+      const newMetaJson = { ...this.metaJson }
+      if (data == null) {
         delete newMetaJson[key]
       } else {
         newMetaJson[key] = data
@@ -169,77 +175,81 @@ export default {
   },
   computed: {
     metaJson: {
-      get() {
+      get(): Record<string, any> {
         try {
-          return yaml.parse(this.settings.subClashExt)??{}
+          const parsed = yaml.parse(this.settings?.subClashExt ?? '')
+          return isPlainObject(parsed) ? parsed : {}
         } catch {
           return {}
         }
       },
-      set(v:any) {
-        this.settings.subClashExt = Object.keys(v).length==0 ? "" : yaml.stringify(v)
+      set(v: Record<string, any>) {
+        if (!this.settings) return
+        this.settings.subClashExt = Object.keys(v).length === 0 ? "" : yaml.stringify(v)
       }
     },
     optionMixed: {
-      get() { return this.metaJson['mixed-port']>0 },
-      set(v:boolean) {
-        this.updateMetaJson(v ? this.defaultConfig['mixed-port'] : null, 'mixed-port')
-        this.updateMetaJson(v ? this.defaultConfig['allow-lan'] : null, 'allow-lan')
+      get() { return this.metaJson['mixed-port'] !== undefined },
+      set(v: boolean) {
+        this.updateMetaJson(v ? DEFAULT_CLASH_CONFIG['mixed-port'] : null, 'mixed-port')
+        this.updateMetaJson(v ? DEFAULT_CLASH_CONFIG['allow-lan'] : null, 'allow-lan')
       }
     },
     optionTun: {
-      get() { return this.metaJson['tun']?.['enable']?? false },
-      set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['tun'] : null, 'tun') }
+      get() { return this.metaJson['tun'] !== undefined },
+      set(v: boolean) { this.updateMetaJson(v ? cloneDefault(DEFAULT_CLASH_CONFIG['tun']) : null, 'tun') }
     },
     optionExt: {
-      get() { return this.metaJson['external-controller']?.length>0 },
-      set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['external-controller'] : null, 'external-controller') }
+      get() { return this.metaJson['external-controller'] !== undefined },
+      set(v: boolean) { this.updateMetaJson(v ? DEFAULT_CLASH_CONFIG['external-controller'] : null, 'external-controller') }
     },
     optionLog: {
-      get() { return this.metaJson['log-level']?.length>0 },
-      set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['log-level'] : null, 'log-level') }
+      get() { return this.metaJson['log-level'] !== undefined },
+      set(v: boolean) { this.updateMetaJson(v ? DEFAULT_CLASH_CONFIG['log-level'] : null, 'log-level') }
     },
     optionDns: {
-      get() { return this.metaJson['dns']?.['enable']?? false },
-      set(v:boolean) { this.updateMetaJson(v ? this.defaultConfig['dns'] : null, 'dns') }
+      get() { return this.metaJson['dns'] !== undefined },
+      set(v: boolean) { this.updateMetaJson(v ? cloneDefault(DEFAULT_CLASH_CONFIG['dns']) : null, 'dns') }
     },
     optionRules: {
-      get() { return this.metaJson['rules']?.length>0 },
-      set(v:boolean) {
-        this.updateMetaJson(v ? this.defaultConfig['rules'] : null, 'rules')
-        this.updateMetaJson(v ? this.defaultConfig['mode'] : null, 'mode')
+      get() { return Array.isArray(this.metaJson['rules']) && this.metaJson['rules'].length > 0 },
+      set(v: boolean) {
+        this.updateMetaJson(v ? cloneDefault(DEFAULT_CLASH_CONFIG['rules']) : null, 'rules')
+        this.updateMetaJson(v ? DEFAULT_CLASH_CONFIG['mode'] : null, 'mode')
       }
     },
     mixedPort: {
       get() { return this.metaJson['mixed-port'] },
-      set(v:number) { this.updateMetaJson(v, 'mixed-port') }
+      set(v: number) { this.updateMetaJson(Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.trunc(v) : 7890, 'mixed-port') }
     },
     allowLan: {
       get() { return this.metaJson['allow-lan'] },
-      set(v:boolean) { this.updateMetaJson(v, 'allow-lan') }
+      set(v: boolean) { this.updateMetaJson(v, 'allow-lan') }
     },
     externalController: {
       get() { return this.metaJson['external-controller'] },
-      set(v:string) { this.updateMetaJson(v, 'external-controller') }
+      set(v: string) { this.updateMetaJson(v, 'external-controller') }
     },
     logLevel: {
       get() { return this.metaJson['log-level'] },
-      set(v:string) { this.updateMetaJson(v, 'log-level') }
+      set(v: string) { this.updateMetaJson(v, 'log-level') }
     },
     dns: {
       get() { return this.metaJson['dns']?.['enable'] ?? false },
-      set(v:boolean) { this.updateMetaJson({ ...this.metaJson['dns'], 'enable': v }, 'dns') }
+      set(v: boolean) { this.updateMetaJson({ ...(isPlainObject(this.metaJson['dns']) ? this.metaJson['dns'] : cloneDefault(DEFAULT_CLASH_CONFIG['dns'])), 'enable': v }, 'dns') }
     },
     tun: {
       get() { return this.metaJson['tun']?.['enable'] ?? false },
-      set(v:boolean) { this.updateMetaJson({ ...this.metaJson['tun'], 'enable': v }, 'tun') }
+      set(v: boolean) { this.updateMetaJson({ ...(isPlainObject(this.metaJson['tun']) ? this.metaJson['tun'] : cloneDefault(DEFAULT_CLASH_CONFIG['tun'])), 'enable': v }, 'tun') }
     },
     rules: {
-      get() { return this.metaJson.rules.length > 0 ? this.metaJson.rules.filter((r:string) => r != "MATCH,Proxy") : [] },
-      set(v:string[]) {
-        const newRules = <string[]>[]
-        v.forEach((r:string) => { newRules.push(r) })          
-        this.updateMetaJson([ ...newRules, "MATCH,Proxy" ], 'rules')
+      get() {
+        return Array.isArray(this.metaJson.rules)
+          ? this.metaJson.rules.filter((r: string) => r != "MATCH,Proxy")
+          : []
+      },
+      set(v: string[]) {
+        this.updateMetaJson([...v, "MATCH,Proxy"], 'rules')
       }
     }
   },

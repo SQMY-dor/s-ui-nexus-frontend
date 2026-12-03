@@ -39,7 +39,7 @@
               variant="text"
               size="small"
               v-bind="activatorProps"
-              :aria-label="$t(`theme.${selectedTheme}`)"
+              :aria-label="themeAriaLabel"
               :title="$t(`theme.${selectedTheme}`)"
             >
               <v-icon :icon="currentThemeIcon" size="20" />
@@ -188,12 +188,12 @@ import { loginWithPasskey } from '@/plugins/webauthn'
 
 const theme = useTheme()
 const vuetifyLocale = useLocale()
-const { locale: i18nLocale } = useI18n()
+const { locale: i18nLocale, t } = useI18n()
 const router = useRouter()
 
 const themes = [
   { value: 'light', icon: 'mdi-white-balance-sunny' },
-  { value: 'dark', icon: 'mdi-moon-waning-crescent' },
+  { value: 'dark', icon: 'mdi-weather-night' },
   { value: 'system', icon: 'mdi-laptop' },
 ] as const
 
@@ -232,11 +232,26 @@ const selectedTheme = computed<'light' | 'dark' | 'system'>(() => {
   return theme.name.value === 'dark' ? 'dark' : 'light'
 })
 
+const themeAriaLabel = computed(() => `Theme: ${t(`theme.${selectedTheme.value}`)}`)
+
 const currentThemeIcon = computed(() => {
   if (selectedTheme.value === 'light') return 'mdi-white-balance-sunny'
-  if (selectedTheme.value === 'dark') return 'mdi-moon-waning-crescent'
+  if (selectedTheme.value === 'dark') return 'mdi-weather-night'
   return 'mdi-theme-light-dark'
 })
+
+const parseSafeHttpUrl = (rawUrl: unknown): string | null => {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+  try {
+    const parsed = new URL(rawUrl.trim())
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString()
+    }
+  } catch {
+    return null
+  }
+  return null
+}
 
 onMounted(async () => {
   const response = await HttpUtil.get('api/auth-meta')
@@ -246,6 +261,7 @@ onMounted(async () => {
 })
 
 const login = async () => {
+  if (loading.value) return
   const result = await form.value?.validate()
   if (result && !result.valid) return
   if (username.value === '' || password.value === '') return
@@ -271,11 +287,20 @@ const login = async () => {
 }
 
 const oidcLogin = async () => {
+  if (loading.value) return
   loading.value = true
   try {
     const response = await HttpUtil.get('api/oidc-start')
     if (response.success && response.obj?.url) {
-      window.location.assign(response.obj.url)
+      const safeUrl = parseSafeHttpUrl(response.obj.url)
+      if (!safeUrl) {
+        push.error({
+          title: i18n.global.t('failed'),
+          message: i18n.global.t('error.invalidData'),
+        })
+        return
+      }
+      window.location.assign(safeUrl)
     }
   } finally {
     loading.value = false
@@ -283,8 +308,17 @@ const oidcLogin = async () => {
 }
 
 const passkeyLogin = async () => {
+  if (loading.value) return
   const trimmedUser = username.value.trim()
   if (!trimmedUser) return
+
+  if (!window.PublicKeyCredential || !navigator.credentials?.get) {
+    push.error({
+      title: i18n.global.t('failed'),
+      message: i18n.global.t('security.webauthnFailed'),
+    })
+    return
+  }
 
   loading.value = true
   try {
@@ -309,12 +343,20 @@ const changeLocale = (l: string) => {
   const next = l || 'en'
   i18nLocale.value = next
   vuetifyLocale.current.value = next
-  localStorage.setItem('locale', next)
+  try {
+    localStorage.setItem('locale', next)
+  } catch {
+    // Ignore storage write failures in restricted contexts
+  }
 }
 
 const changeTheme = (th: 'light' | 'dark' | 'system') => {
   theme.change(th)
-  localStorage.setItem('theme', th)
+  try {
+    localStorage.setItem('theme', th)
+  } catch {
+    // Ignore storage write failures in restricted contexts
+  }
 }
 </script>
 

@@ -6,22 +6,34 @@ import { Inbound } from '@/types/inbounds'
 import { Client } from '@/types/clients'
 import type { Node, NodeStatus } from '@/plugins/cluster'
 
+function readStoredReloadItems(): string[] {
+  try {
+    const raw = localStorage.getItem('reloadItems')
+    if (!raw) return []
+    return raw.split(',').filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
 const Data = defineStore('Data', {
-  state: () => ({ 
+  state: () => ({
     lastLoad: 0,
-    lastCoreError: "",
+    lastCoreError: '',
     saveRevision: 0,
     pendingSaves: 0,
-    reloadItems: localStorage.getItem("reloadItems")?.split(',')?? <string[]>[],
-    subURI: "",
+    loadingData: false,
+    loadSeq: 0,
+    reloadItems: readStoredReloadItems(),
+    subURI: '',
     enableTraffic: false,
-    onlines: {inbound: <string[]>[], outbound: <string[]>[], user: <string[]>[]},
+    onlines: { inbound: <string[]>[], outbound: <string[]>[], user: <string[]>[] },
     config: <any>{},
     inbounds: <any[]>[],
     outbounds: <any[]>[],
     services: <any[]>[],
     endpoints: <any[]>[],
-    clients: <any>[],
+    clients: <any[]>[],
     tlsConfigs: <any[]>[],
     // Cluster (s-ui-nexus): node list and the live heartbeat snapshot that
     // rides on every load poll (keyed by node id).
@@ -29,28 +41,53 @@ const Data = defineStore('Data', {
     nodesStatus: <Record<string, NodeStatus>>{},
   }),
   actions: {
+    resetSession() {
+      this.loadSeq++
+      this.lastLoad = 0
+      this.lastCoreError = ''
+      this.subURI = ''
+      this.enableTraffic = false
+      this.onlines = { inbound: [], outbound: [], user: [] }
+      this.config = {}
+      this.inbounds = []
+      this.outbounds = []
+      this.services = []
+      this.endpoints = []
+      this.clients = []
+      this.tlsConfigs = []
+      this.nodes = []
+      this.nodesStatus = {}
+    },
     async loadData() {
-      if (this.pendingSaves) return
+      if (this.pendingSaves || this.loadingData) return
       const revision = this.saveRevision
-      const msg = await HttpUtils.get('api/load', this.lastLoad >0 ? {lu: this.lastLoad} : {} )
-      if(msg.success && revision === this.saveRevision && !this.pendingSaves) {
-        const payload = msg.obj && typeof msg.obj === 'object' ? msg.obj : {}
-        const nextCursor = Number(payload.lastUpdate)
-        if (Number.isFinite(nextCursor) && nextCursor >= 0) this.lastLoad = nextCursor
-        if (Object.hasOwn(payload, 'nodesStatus')) this.nodesStatus = payload.nodesStatus ?? {}
-        if (Object.hasOwn(payload, 'onlines')) this.onlines = payload.onlines ?? { inbound: [], outbound: [], user: [] }
-        if (payload.lastLog && !payload.coreApplying && payload.lastLog !== this.lastCoreError) {
-          this.lastCoreError = payload.lastLog
-          push.error({
-            title: i18n.global.t('error.core'),
-            duration: 5000,
-            message: payload.lastLog
-          })
+      const seq = ++this.loadSeq
+      this.loadingData = true
+      try {
+        const msg = await HttpUtils.get('api/load', this.lastLoad > 0 ? { lu: this.lastLoad } : {})
+        if (msg.success && seq === this.loadSeq && revision === this.saveRevision && !this.pendingSaves) {
+          const payload = msg.obj && typeof msg.obj === 'object' ? msg.obj : {}
+          const nextCursor = Number(payload.lastUpdate)
+          if (Number.isFinite(nextCursor) && nextCursor >= 0) this.lastLoad = nextCursor
+          if (Object.hasOwn(payload, 'nodesStatus')) this.nodesStatus = payload.nodesStatus ?? {}
+          if (Object.hasOwn(payload, 'onlines')) this.onlines = payload.onlines ?? { inbound: [], outbound: [], user: [] }
+          if (payload.lastLog && !payload.coreApplying && payload.lastLog !== this.lastCoreError) {
+            this.lastCoreError = payload.lastLog
+            push.error({
+              title: i18n.global.t('error.core'),
+              duration: 5000,
+              message: payload.lastLog,
+            })
+          } else if (!payload.lastLog && !payload.coreApplying) {
+            this.lastCoreError = ''
+          }
+
+          if (Object.hasOwn(payload, 'config')) {
+            this.setNewData(payload)
+          }
         }
-        
-        if (Object.hasOwn(payload, 'config')) {
-          this.setNewData(payload)
-        }
+      } finally {
+        this.loadingData = false
       }
     },
     setNewData(data: any) {
@@ -72,18 +109,18 @@ const Data = defineStore('Data', {
       return this.nodes
     },
     async loadInbounds(ids: number[]): Promise<Inbound[]> {
-      const options = ids.length > 0 ? {id: ids.join(",")} : {}
+      const options = ids.length > 0 ? { id: ids.join(',') } : {}
       const msg = await HttpUtils.get('api/inbounds', options)
-      if(msg.success) {
+      if (msg.success && Array.isArray(msg.obj?.inbounds)) {
         return msg.obj.inbounds
       }
       return <Inbound[]>[]
     },
     async loadClients(id: number): Promise<Client> {
-      const options = id > 0 ? {id: id} : {}
+      const options = id > 0 ? { id: id } : {}
       const msg = await HttpUtils.get('api/clients', options)
-      if(msg.success) {
-        return <Client>msg.obj.clients[0]??{}
+      if (msg.success && Array.isArray(msg.obj?.clients)) {
+        return <Client>(msg.obj.clients[0] ?? {})
       }
       return <Client>{}
     },

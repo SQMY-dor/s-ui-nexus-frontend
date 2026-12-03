@@ -7,13 +7,13 @@
       <v-divider></v-divider>
       <v-card-text style="padding: 0 16px; overflow-y: scroll;">
         <div class="code-editor">
-          <div class="line-numbers">
+          <div ref="lineNumbersRef" class="line-numbers">
             <span v-for="n in lineCount" :key="n">{{ n }}</span>
           </div>
           <v-textarea
             ref="textareaRef"
             v-model="content"
-            @scroll="syncScroll"
+            @scroll.capture="syncScroll"
             hide-details
             variant="outlined"
             bg-color="background"
@@ -52,19 +52,20 @@ export default {
   emits: ['close', 'save'],
   data() {
     return {
-      content: this.$props.data,
+      content: this.$props.data ?? '',
       theme: useTheme()
     }
   },
   computed: {
-    lineCount() {
-      return this.content?.split('\n').length
+    lineCount(): number {
+      return String(this.content ?? '').split('\n').length
     }
   },
   methods: {
     syncScroll() {
-      const textarea = document.querySelector('textarea')
-      const lineNumbers = textarea?.parentElement?.parentElement?.querySelector('.line-numbers')
+      const textareaComponent = this.$refs.textareaRef as { $el?: HTMLElement } | undefined
+      const textarea = textareaComponent?.$el?.querySelector('textarea')
+      const lineNumbers = this.$refs.lineNumbersRef as HTMLElement | undefined
       if (lineNumbers && textarea) {
         lineNumbers.scrollTop = textarea.scrollTop
       }
@@ -79,7 +80,7 @@ export default {
   watch: {
     visible(v) {
       if (v) {
-        this.content = this.$props.data
+        this.content = this.$props.data ?? ''
       }
     }
   }

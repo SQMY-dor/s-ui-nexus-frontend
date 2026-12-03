@@ -101,6 +101,7 @@ import UoT from './UoT.vue'
 import Headers from './Headers.vue'
 import AnyTls from './protocols/AnyTls.vue'
 import Naive from './protocols/Naive.vue'
+import { formatDuration, parseDuration } from './helpers'
 
 export default {
   props: ['inData', 'type'],
@@ -139,12 +140,12 @@ export default {
       set(v:string) { this.$props.inData.out_json.packet_encoding = v != "none" ? v : undefined }
     },
     server_ports: {
-      get() { return this.$props.inData.out_json.server_ports?.join(',')?? [] },
+      get(): string { return this.$props.inData.out_json.server_ports?.join(',') ?? '' },
       set(v:string) { this.$props.inData.out_json.server_ports = v.length > 0 ? v.split(',') : undefined }
     },
     hop_interval: {
-      get() { return this.$props.inData.out_json.hop_interval? parseInt(this.$props.inData.out_json.hop_interval.replace('s','')) : 0 },
-      set(v:number) { this.$props.inData.out_json.hop_interval = v>0 ? v + 's' : undefined }
+      get() { return parseDuration(this.$props.inData.out_json.hop_interval, 's', 0) },
+      set(v:number) { this.$props.inData.out_json.hop_interval = formatDuration(v, 's', 1) }
     },
   },
   components: { Network, UoT, Headers, AnyTls, Naive }

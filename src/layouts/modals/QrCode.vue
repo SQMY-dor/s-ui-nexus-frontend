@@ -145,7 +145,7 @@
               {{ $t('noData') }}
             </v-alert>
             <div v-else class="d-flex flex-column ga-4">
-              <div v-for="l in clientLinks" :key="l.uri" class="sui-qr-item">
+              <div v-for="(l, index) in clientLinks" :key="`${index}-${l.uri}`" class="sui-qr-item">
                 <div class="sui-section-header">
                   <span class="text-truncate">{{ l.remark ?? $t('client.' + l.type) }}</span>
                   <v-btn
@@ -192,6 +192,7 @@
 import QrcodeVue from 'qrcode.vue'
 import Data from '@/store/modules/data'
 import { copyToClipboard } from '@/plugins/copy'
+import { buildClientSubUrl, buildSingboxProfileUrl } from './modalUtils'
 
 export default {
   props: ['id', 'visible'],
@@ -201,27 +202,32 @@ export default {
       tab: 'sub',
       client: <any>{},
       loading: false,
+      loadSeq: 0,
     }
   },
   methods: {
     async load() {
+      const seq = ++this.loadSeq
       this.loading = true
-      const newData = await Data().loadClients(this.$props.id)
-      this.client = newData
-      this.loading = false
+      try {
+        const newData = await Data().loadClients(this.$props.id)
+        if (seq !== this.loadSeq || !this.$props.visible) return
+        this.client = newData ?? {}
+      } finally {
+        if (seq === this.loadSeq) this.loading = false
+      }
     },
     copyToClipboard,
   },
   computed: {
     clientSub() {
-      return Data().subURI + encodeURIComponent(this.client.subId || this.client.name)
+      return buildClientSubUrl(Data().subURI, this.client)
     },
     singbox() {
-      const url = Data().subURI + encodeURIComponent(this.client.subId || this.client.name) + '?format=json'
-      return 'sing-box://import-remote-profile?url=' + encodeURIComponent(url) + '#' + this.client.name
+      return buildSingboxProfileUrl(Data().subURI, this.client)
     },
     clientLinks() {
-      return this.client.links ?? []
+      return Array.isArray(this.client?.links) ? this.client.links : []
     },
     size() {
       if (window.innerWidth > 380) return 240
@@ -233,7 +239,12 @@ export default {
     visible(v) {
       if (v) {
         this.tab = 'sub'
+        this.client = {}
         this.load()
+      } else {
+        this.loadSeq++
+        this.loading = false
+        this.client = {}
       }
     },
   },

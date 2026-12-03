@@ -3,8 +3,9 @@
     transition="dialog-bottom-transition"
     width="100%"
     max-width="840"
+    :persistent="loading"
     :model-value="visible"
-    @update:model-value="v => { if (!v) closeModal() }"
+    @update:model-value="v => { if (!v && !loading) closeModal() }"
   >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
@@ -25,6 +26,7 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          :disabled="loading"
           :aria-label="$t('actions.close')"
           @click="closeModal"
         />
@@ -113,14 +115,14 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
           color="primary"
           variant="flat"
           :loading="loading"
-          :disabled="outbounds.length == 0"
+          :disabled="loading || outbounds.length == 0"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -135,6 +137,7 @@ import HttpUtils from '@/plugins/httputil'
 import RandomUtil from '@/plugins/randomUtil'
 import Data from '@/store/modules/data'
 import { createOutbound, Outbound } from '@/types/outbounds'
+import { clonePlain, deduplicateTag } from './modalUtils'
 
 export default {
   props: ['visible', 'outboundTags'],
@@ -146,6 +149,7 @@ export default {
       outbounds: <Outbound[]>[],
       outChecks: <number[]>[],
       addUrlTest: false,
+      generatedUrlTestIndex: -1,
     }
   },
   methods: {
@@ -154,54 +158,99 @@ export default {
       this.outChecks = []
       this.link = ''
       this.addUrlTest = false
+      this.generatedUrlTestIndex = -1
       this.loading = false
     },
     closeModal() {
+      if (this.loading) return
       this.resetData()
       this.$emit('close')
     },
     async linkCheck() {
+      if (this.loading || !this.link.trim()) return
       this.loading = true
       this.outbounds = []
-      const msg = await HttpUtils.post('api/subConvert', { link: this.link })
-      if (msg.success) {
-        if (msg.obj?.length > 0) {
-          msg.obj.forEach((o: any, index: number) => {
-            if (this.newOutboundTags.includes(o.tag)) o.tag = o.tag + '-' + (index + 1)
-            this.outbounds.push(createOutbound(o.type, o))
+      this.outChecks = []
+      this.generatedUrlTestIndex = -1
+      try {
+        const msg = await HttpUtils.post('api/subConvert', { link: this.link.trim() })
+        if (msg.success && Array.isArray(msg.obj) && msg.obj.length > 0) {
+          const store = Data()
+          const usedTags = new Set<string>([
+            ...(Array.isArray(this.outboundTags) ? this.outboundTags : []),
+            ...(store.outbounds ?? []).map((o: any) => String(o.tag ?? '').trim()),
+            ...(store.endpoints ?? []).map((e: any) => String(e.tag ?? '').trim()),
+          ].filter(Boolean))
+
+          msg.obj.forEach((raw: any) => {
+            const item = clonePlain(raw ?? {})
+            item.tag = deduplicateTag(item.tag, item.type || 'outbound', usedTags)
+            this.outbounds.push(clonePlain(createOutbound(item.type, item)))
             this.outChecks.push(0)
           })
-          if (this.addUrlTest) {
-            const urlTestTsg = 'urltest-' + RandomUtil.randomSeq(3)
-            this.outbounds.push(createOutbound('urltest', {
-              tag: urlTestTsg,
-              outbounds: this.outbounds.map((o: Outbound) => o.tag),
+          if (this.addUrlTest && this.outbounds.length > 0) {
+            const urlTestTag = deduplicateTag('urltest-' + RandomUtil.randomSeq(3), 'urltest', usedTags)
+            const memberTags = this.outbounds.map((o: Outbound) => o.tag)
+            this.generatedUrlTestIndex = this.outbounds.length
+            this.outbounds.push(clonePlain(createOutbound('urltest', {
+              tag: urlTestTag,
+              outbounds: memberTags,
               interrupt_exist_connections: false,
               interval: '30s',
-            }))
+            })))
+            this.outChecks.push(0)
           }
         }
+      } finally {
+        this.loading = false
       }
-      this.loading = false
     },
     async saveChanges() {
-      if (!this.$props.visible) return
-      // check duplicate tag
+      if (!this.$props.visible || this.loading || this.outbounds.length === 0) return
+
+      // Check duplicate tags against both existing store tags and other items in the batch
+      const seenBatchTags = new Set<string>()
       this.outbounds.forEach((o: Outbound, index: number) => {
-        const isDuplicatedTag = Data().checkTag('outbound', 0, o.tag)
+        if (this.outChecks[index] === 1) {
+          seenBatchTags.add(String(o.tag || '').trim())
+          return
+        }
+        const normalizedTag = String(o.tag || '').trim()
+        const isDuplicatedTag = !normalizedTag || seenBatchTags.has(normalizedTag) || Data().checkTag('outbound', 0, normalizedTag)
+        if (!isDuplicatedTag) seenBatchTags.add(normalizedTag)
         this.outChecks[index] = isDuplicatedTag ? 2 : 0
       })
 
-      // save data
+      // Save sequentially to avoid racing SQLite transactions and sing-box reloads
       this.loading = true
-      this.outbounds.forEach(async (o: Outbound, index: number) => {
-        if (this.outChecks[index] == 2) return
-        this.outChecks[index] = 3
-        const success = await Data().save('outbounds', 'new', o)
-        if (success) this.outChecks[index] = 1
-        else this.outChecks[index] = 2
-      })
-      this.loading = false
+      const failedTags = new Set<string>()
+      try {
+        for (let index = 0; index < this.outbounds.length; index++) {
+          if (!this.$props.visible) break
+          if (this.outChecks[index] === 1 || this.outChecks[index] === 2) {
+            if (this.outChecks[index] === 2) failedTags.add(this.outbounds[index].tag)
+            continue
+          }
+          const outboundToSave = clonePlain(this.outbounds[index])
+          if (index === this.generatedUrlTestIndex && outboundToSave.type === 'urltest' && Array.isArray(outboundToSave.outbounds)) {
+            outboundToSave.outbounds = outboundToSave.outbounds.filter((tag: string) => !failedTags.has(tag))
+            if (outboundToSave.outbounds.length === 0) {
+              this.outChecks[index] = 2
+              continue
+            }
+          }
+          this.outChecks[index] = 3
+          const success = await Data().save('outbounds', 'new', outboundToSave)
+          if (success) {
+            this.outChecks[index] = 1
+          } else {
+            this.outChecks[index] = 2
+            failedTags.add(this.outbounds[index].tag)
+          }
+        }
+      } finally {
+        this.loading = false
+      }
     },
   },
   computed: {

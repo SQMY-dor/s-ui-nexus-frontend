@@ -42,6 +42,7 @@ export default {
     close: "閉じる",
     submit: "送信",
     generate: "生成",
+    apply: "適用",
   },
   login: {
     title: "ログイン",
@@ -131,6 +132,7 @@ export default {
     disableTotp: "TOTP を無効化",
     currentPassword: "現在のパスワード",
     totpOrRecovery: "TOTP またはリカバリーコード",
+    passkey: "パスキー",
     passkeys: "パスキー",
     passkeyEnabled: "パスワードレスログインが有効です",
     passkeyDisabledHint: "先に設定でパスキーを有効にしてください",

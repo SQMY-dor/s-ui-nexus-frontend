@@ -25,6 +25,14 @@ const readStoredTheme = (): 'light' | 'dark' | 'system' => {
   return 'system'
 }
 
+const readStoredLocale = (): string => {
+  try {
+    return localStorage.getItem('locale') || 'en'
+  } catch {
+    return 'en'
+  }
+}
+
 // https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
 export default createVuetify({
   defaults: {
@@ -120,7 +128,7 @@ export default createVuetify({
     },
   },
   locale: {
-    locale: localStorage.getItem('locale') ?? 'en',
+    locale: readStoredLocale(),
     fallback: 'en',
     messages: { en, fa, vi, zhHans, zhHant, ru },
   },

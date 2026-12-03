@@ -1,6 +1,6 @@
 <template>
   <v-text-field
-    id="expiry"
+    :id="fieldId"
     :label="$t('date.expiry')"
     v-model="dateFormatted"
     prepend-inner-icon="mdi-calendar"
@@ -9,9 +9,8 @@
   ></v-text-field>
   <DatePicker
     v-model="Input"
-    @input="Input=$event"
     :locale="locale"
-    element="expiry"
+    :element="fieldId"
     compact-time
     type="datetime">
       <template v-slot:next-month>
@@ -41,38 +40,47 @@
 
 <script lang="ts">
 import DatePicker from 'vue3-persian-datetime-picker'
-import { i18n, locale } from '@/locales'
+import { i18n } from '@/locales'
 import 'moment/locale/ru'
 import 'moment/locale/vi'
 import 'moment/locale/zh-cn'
 import 'moment/locale/zh-tw'
+
+let nextDateTimeId = 1
 
 export default {
   props: ['expiry'],
   emits: ['submit'],
   data() {
     return {
+      fieldId: `expiry-${nextDateTimeId++}`,
       menu: false,
       input: new Date(),
     }
   },
   components: { DatePicker },
   computed: {
-    locale() {
-      return locale
+    locale(): string {
+      const l = i18n.global.locale.value
+      if (l === 'zhHans') return 'zh-cn'
+      if (l === 'zhHant') return 'zh-tw'
+      return l
     },
     dateFormatted() {
-      if (this.expDate == 0) return i18n.global.t('unlimited')
-      const date = new Date(this.expDate*1000)
-      return date.toLocaleString(locale)
+      if (this.expDate === 0) return i18n.global.t('unlimited')
+      const date = new Date(this.expDate * 1000)
+      return Number.isNaN(date.getTime()) ? i18n.global.t('unlimited') : date.toLocaleString(this.locale)
     },
-    expDate() {
-      return parseInt(this.expiry?? 0)
+    expDate(): number {
+      const n = Number(this.expiry ?? 0)
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
     },
     Input: {
-      get() { return this.expDate == 0 ? new Date() : new Date(this.expDate*1000) },
-      set(v:string) {
-        this.input = new Date(v)
+      get() { return this.expDate === 0 ? new Date() : new Date(this.expDate * 1000) },
+      set(v: string | Date) {
+        const parsed = new Date(v)
+        if (Number.isNaN(parsed.getTime())) return
+        this.input = parsed
         this.submit()
       }
     }
@@ -85,18 +93,20 @@ export default {
       this.input = new Date()
     },
     submit() {
-      this.$emit('submit',Math.floor(this.input.getTime()/1000))
+      const ms = this.input.getTime()
+      if (!Number.isFinite(ms)) return
+      this.$emit('submit', Math.floor(ms / 1000))
     },
     reset(vm:any) {
-      this.$emit('submit',0)
+      this.$emit('submit', 0)
       this.input = new Date()
-      vm.visible = false
+      if (vm) vm.visible = false
     }
   },
   watch: {
     menu(v) {
       if (v) {
-        this.input = this.expiry == 0 ? new Date() : new Date(this.expDate*1000)
+        this.input = this.expDate === 0 ? new Date() : new Date(this.expDate * 1000)
       }
     }
   }

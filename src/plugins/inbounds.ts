@@ -40,7 +40,7 @@ const GiB = 1024 * 1024 * 1024
 
 /** Cap in bytes from a GiB form value; empty, 0, negative or junk = unlimited (0). */
 export const gbToBytes = (gb: unknown): number => {
-  const n = typeof gb === 'string' ? parseFloat(gb) : Number(gb)
+  const n = typeof gb === 'string' ? Number(gb.trim()) : Number(gb)
   if (!Number.isFinite(n) || n <= 0) return 0
   return Math.round(n * GiB)
 }

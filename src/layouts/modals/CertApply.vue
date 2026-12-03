@@ -4,8 +4,9 @@
     transition="dialog-bottom-transition"
     width="100%"
     max-width="600"
+    :persistent="busy"
     :model-value="visible"
-    @update:model-value="v => { if (!v) emit('close') }"
+    @update:model-value="v => { if (!v && !busy) emit('close') }"
   >
     <v-card class="sui-modal-card" :loading="busy">
       <div class="sui-modal-header">
@@ -21,6 +22,7 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          :disabled="busy"
           :aria-label="$t('actions.close')"
           @click="emit('close')"
         />
@@ -122,7 +124,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="emit('close')">
+        <v-btn variant="text" :disabled="busy" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
@@ -130,7 +132,7 @@
           color="primary"
           variant="flat"
           :loading="busy"
-          :disabled="targets.length === 0"
+          :disabled="busy || targets.length === 0"
           @click="apply"
         >
           {{ $t('cert.apply') }}
@@ -163,6 +165,7 @@ const setDomain = ref(false)
 const force = ref(false)
 const busy = ref(false)
 const result = ref<ApplyResult | null>(null)
+let applySeq = 0
 
 const isWildcard = computed(() => (props.cert?.domain ?? '').startsWith('*.'))
 
@@ -182,7 +185,11 @@ const mismatch = computed((): string[] => {
 })
 
 watch(() => props.visible, (v) => {
-  if (!v) return
+  applySeq++
+  if (!v) {
+    busy.value = false
+    return
+  }
   result.value = null
   force.value = false
   const used = props.cert?.usedBy ?? []
@@ -192,18 +199,23 @@ watch(() => props.visible, (v) => {
 })
 
 const apply = async () => {
-  if (!props.cert) return
+  if (!props.cert || busy.value || targets.value.length === 0) return
+  const seq = ++applySeq
   busy.value = true
-  const msg = await HttpUtils.post('api/applyCert', {
-    domain: props.cert.domain,
-    targets: targetsField(targets.value),
-    setDomain: formBool(setDomain.value),
-    force: formBool(force.value),
-  })
-  busy.value = false
-  if (msg.success && msg.obj) {
-    result.value = <ApplyResult>msg.obj
-    emit('applied', result.value)
+  try {
+    const msg = await HttpUtils.post('api/applyCert', {
+      domain: props.cert.domain,
+      targets: targetsField(targets.value),
+      setDomain: formBool(setDomain.value),
+      force: formBool(force.value),
+    })
+    if (seq !== applySeq || !props.visible) return
+    if (msg.success && msg.obj) {
+      result.value = <ApplyResult>msg.obj
+      emit('applied', result.value)
+    }
+  } finally {
+    if (seq === applySeq) busy.value = false
   }
 }
 </script>

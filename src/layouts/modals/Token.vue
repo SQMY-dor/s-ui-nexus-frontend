@@ -96,10 +96,10 @@
                       <div class="px-4 py-3 text-body-2">{{ $t('confirm') }}</div>
                       <v-divider />
                       <div class="sui-modal-actions py-2 px-3">
-                        <v-btn variant="text" size="small" @click="delOverlay[index] = false">
+                        <v-btn variant="text" size="small" :disabled="loading" @click="delOverlay[index] = false">
                           {{ $t('no') }}
                         </v-btn>
-                        <v-btn color="error" variant="flat" size="small" @click="deleteToken(token.id)">
+                        <v-btn color="error" variant="flat" size="small" :loading="loading" :disabled="loading" @click="deleteToken(token.id)">
                           {{ $t('yes') }}
                         </v-btn>
                       </div>
@@ -158,10 +158,10 @@
             <v-divider />
 
             <div class="sui-modal-actions">
-              <v-btn variant="text" @click="showNewToken = false">
+              <v-btn variant="text" :disabled="loading" @click="showNewToken = false">
                 {{ $t('actions.close') }}
               </v-btn>
-              <v-btn color="primary" variant="flat" :loading="loading" @click="addToken">
+              <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading" @click="addToken">
                 {{ $t('actions.add') }}
               </v-btn>
             </div>
@@ -195,6 +195,7 @@ export default {
   data() {
     return {
       loading: false,
+      loadSeq: 0,
       tokens: <any[]>[],
       showNewToken: false,
       newToken: {
@@ -220,13 +221,18 @@ export default {
   },
   methods: {
     async loadData() {
+      const seq = ++this.loadSeq
       this.loading = true
-      const data = await HttpUtils.get('api/tokens')
-      if (data.success) {
-        this.tokens = data.obj ?? []
-        this.delOverlay = new Array<boolean>(this.tokens.length).fill(false)
+      try {
+        const data = await HttpUtils.get('api/tokens')
+        if (seq !== this.loadSeq || !this.$props.visible) return
+        if (data.success) {
+          this.tokens = Array.isArray(data.obj) ? data.obj : []
+          this.delOverlay = new Array<boolean>(this.tokens.length).fill(false)
+        }
+      } finally {
+        if (seq === this.loadSeq) this.loading = false
       }
-      this.loading = false
     },
     resetNewToken() {
       this.newToken = {
@@ -240,26 +246,38 @@ export default {
       this.showNewToken = true
     },
     async addToken() {
+      if (this.loading) return
       this.loading = true
-      this.newToken.expiry = this.newToken.expiry > 0 ? this.newToken.expiry : 0
-      const response = await HttpUtils.post('api/addToken', { desc: this.newToken.desc, expiry: this.newToken.expiry })
-      if (response.success) {
-        this.newToken.token = response.obj
-        this.loadData()
-        this.showNewToken = false
+      try {
+        const expiry = Number.isFinite(Number(this.newToken.expiry)) && Number(this.newToken.expiry) > 0
+          ? Math.floor(Number(this.newToken.expiry))
+          : 0
+        this.newToken.expiry = expiry
+        const response = await HttpUtils.post('api/addToken', { desc: this.newToken.desc, expiry })
+        if (response.success) {
+          this.newToken.token = String(response.obj ?? '')
+          this.showNewToken = false
+          await this.loadData()
+        }
+      } finally {
+        this.loading = false
       }
-      this.loading = false
     },
     async deleteToken(id: number) {
+      if (this.loading) return
+      this.delOverlay = this.delOverlay.map(() => false)
       this.loading = true
-      const response = await HttpUtils.post('api/deleteToken', { id: id })
-      if (response.success) {
-        this.loadData()
+      try {
+        const response = await HttpUtils.post('api/deleteToken', { id: id })
+        if (response.success) {
+          await this.loadData()
+        }
+      } finally {
+        this.loading = false
       }
-      this.loading = false
     },
     dateFormatted(expiry: number) {
-      if (expiry == 0) return i18n.global.t('unlimited')
+      if (!expiry || !Number.isFinite(expiry)) return i18n.global.t('unlimited')
       const date = new Date(expiry * 1000)
       return date.toLocaleString(this.locale, {
         year: 'numeric',
@@ -275,8 +293,14 @@ export default {
   watch: {
     visible(v) {
       if (v) {
+        this.showNewToken = false
         this.resetNewToken()
         this.loadData()
+      } else {
+        this.loadSeq++
+        this.loading = false
+        this.showNewToken = false
+        this.resetNewToken()
       }
     },
   },

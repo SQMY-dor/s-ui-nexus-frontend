@@ -18,7 +18,7 @@ export interface HTTP extends TransportBasics {
   host?: string[]
   path?: string
   method?: string
-  headers?: {}
+  headers?: Record<string, string | undefined>
   idle_timeout?: string
   ping_timeout?: string
 }
@@ -26,7 +26,8 @@ export interface HTTP extends TransportBasics {
 export interface WebSocket extends TransportBasics {
   path: string
   headers?: {
-    Host: string
+    Host?: string
+    [key: string]: string | undefined
   }
   max_early_data?: number
   early_data_header_name?: string
@@ -44,5 +45,5 @@ export interface gRPC extends TransportBasics {
 export interface HTTPUpgrade extends TransportBasics {
   host?: string
   path?: string
-  headers?: {}
+  headers?: Record<string, string | undefined>
 }

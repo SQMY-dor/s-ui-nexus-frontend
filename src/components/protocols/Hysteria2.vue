@@ -29,8 +29,20 @@
       <v-col cols="12" sm="6" md="4" v-if="data.obfs != undefined">
       <v-text-field
         :label="$t('types.hy.obfs')"
+        :type="showObfs ? 'text' : 'password'"
         hide-details
         v-model="data.obfs.password">
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showObfs ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showObfs ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showObfs"
+              @click="showObfs = !showObfs"
+            />
+          </template>
         </v-text-field>
       </v-col>
     </v-row>
@@ -104,8 +116,20 @@
         <v-col cols="12" sm="6" md="4">
           <v-text-field
           :label="$t('types.pw')"
+          :type="showPassword ? 'text' : 'password'"
           hide-details
           v-model="data.password">
+            <template #append-inner>
+              <v-btn
+                type="button"
+                :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              />
+            </template>
           </v-text-field>
         </v-col>
         <v-col cols="12" sm="6" md="4">
@@ -159,36 +183,43 @@
 <script lang="ts">
 import Network from '@/components/Network.vue'
 import Headers from '@/components/Headers.vue'
-import { i18n } from '@/locales'
+import { formatDuration, parseDuration } from '../helpers'
 
 export default {
   props: ['direction', 'data'],
   data() {
     return {
       menu: false,
-      masqTypes: [
-        { title: i18n.global.t('rule.simple'), value: '' },
+      showObfs: false,
+      showPassword: false,
+    }
+  },
+  computed: {
+    masqTypes() {
+      return [
+        { title: this.$t('rule.simple'), value: '' },
         { title: "File server", value: "file" },
         { title: "Reverse Proxy", value: "proxy" },
         { title: "Fixed response", value: "string" },
       ]
-    }
-  },
-  computed: {
+    },
     down_mbps: {
       get() { return this.$props.data.down_mbps?? 0 },
-      set(v:number) { this.$props.data.down_mbps = v>0 ? v : undefined }
+      set(v:number) { this.$props.data.down_mbps = Number.isFinite(v) && v > 0 ? v : undefined }
     },
     up_mbps: {
       get() { return this.$props.data.up_mbps?? 0 },
-      set(v:number) { this.$props.data.up_mbps = v>0 ? v : undefined }
+      set(v:number) { this.$props.data.up_mbps = Number.isFinite(v) && v > 0 ? v : undefined }
     },
     server_ports: {
-      get() { return this.$props.data.server_ports?.join(',')?? [] },
-      set(v:string) { this.$props.data.server_ports = v.length > 0 ? v.split(',') : undefined }
+      get(): string { return this.$props.data.server_ports?.join(',') ?? '' },
+      set(v:string) { this.$props.data.server_ports = v.length > 0 ? v.split(',') : [] }
     },
     masqueradeType: {
-      get() { return typeof this.$props.data.masquerade === 'object' ? this.$props.data.masquerade.type?? '' : '' },
+      get() {
+        const m = this.$props.data.masquerade
+        return m && typeof m === 'object' ? m.type ?? '' : ''
+      },
       set(v:string) {
         if (v == '') {
           this.$props.data.masquerade = ''
@@ -198,8 +229,8 @@ export default {
       }
     },
     hop_interval: {
-      get() { return this.$props.data.hop_interval? parseInt(this.$props.data.hop_interval.replace('s','')) : 0 },
-      set(v:number) { this.$props.data.hop_interval = v>0 ? v + 's' : undefined }
+      get() { return parseDuration(this.$props.data.hop_interval, 's', 0) },
+      set(v:number) { this.$props.data.hop_interval = formatDuration(v, 's', 1) }
     },
     optionObfs: {
       get(): boolean { return this.$props.data.obfs != undefined },

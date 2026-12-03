@@ -578,7 +578,16 @@ const clone = async (id: number) => {
     const inboundArray = await Data().loadInbounds([id])
     const inbound = inboundArray?.[0]
     if (!inbound) return
-    const newTag = inbound.type + '-' + RandomUtil.randomSeq(3)
+    const existingTags = new Set(inTags.value)
+    let newTag = inbound.type + '-' + RandomUtil.randomSeq(3)
+    for (let attempt = 0; attempt < 20 && existingTags.has(newTag); attempt++) {
+      newTag = inbound.type + '-' + RandomUtil.randomSeq(4)
+    }
+    const usedPorts = new Set(inbounds.value.map((i: any) => Number(i.listen_port ?? 0)))
+    let newPort = RandomUtil.randomIntRange(10000, 60000)
+    for (let attempt = 0; attempt < 20 && usedPorts.has(newPort); attempt++) {
+      newPort = RandomUtil.randomIntRange(10000, 60000)
+    }
     // A clone starts enabled and with its own (zero) traffic counters.
     const newInbound = createInbound(inbound.type, {
       ...inbound,
@@ -587,7 +596,7 @@ const clone = async (id: number) => {
       up: 0,
       down: 0,
       tag: newTag,
-      listen_port: RandomUtil.randomIntRange(10000, 60000),
+      listen_port: newPort,
     })
     await Data().save('inbounds', 'new', newInbound)
   } finally {

@@ -99,9 +99,10 @@
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
-import { logout } from '@/plugins/httputil'
+import { logout as logoutSession } from '@/plugins/httputil'
 import { NAV_GROUPS } from './navigation'
 
 const props = defineProps<{
@@ -115,6 +116,17 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const loggingOut = ref(false)
+
+const logout = async () => {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await logoutSession()
+  } finally {
+    loggingOut.value = false
+  }
+}
 
 const onNavItemClick = () => {
   if (props.isMobile) {

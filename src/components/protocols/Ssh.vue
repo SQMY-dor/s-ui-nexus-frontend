@@ -1,61 +1,88 @@
 <template>
   <v-card subtitle="SSH">
+    <v-row>
+      <v-col cols="12" sm="6" md="4">
+        <v-text-field v-model="data.user" :label="$t('types.un')" hide-details></v-text-field>
+      </v-col>
+      <v-col cols="12" sm="6" md="4" v-if="!optionKey">
+        <v-text-field
+          v-model="data.password"
+          :type="showPassword ? 'text' : 'password'"
+          :label="$t('types.pw')"
+          hide-details
+        >
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            />
+          </template>
+        </v-text-field>
+      </v-col>
+    </v-row>
     <template v-if="optionKey">
-        <v-row>
-          <v-col cols="auto">
-            <v-btn-toggle v-model="usePath"
-            class="rounded-xl"
-            density="compact"
-            variant="outlined"
-            shaped
-            mandatory>
+      <v-row>
+        <v-col cols="auto">
+          <v-btn-toggle v-model="usePath"
+          class="rounded-xl"
+          density="compact"
+          variant="outlined"
+          shaped
+          mandatory>
+            <v-btn
+              @click="data.private_key=undefined; data.private_key_path=''"
+            >{{ $t('tls.usePath') }}</v-btn>
+            <v-btn
+              @click="data.private_key_path=undefined; data.private_key=''"
+            >{{ $t('tls.useText') }}</v-btn>
+          </v-btn-toggle>
+        </v-col>
+      </v-row>
+      <v-row v-if="usePath == 0">
+        <v-col cols="12" sm="6">
+          <v-text-field
+            :label="$t('tls.keyPath')"
+            hide-details
+            v-model="data.private_key_path">
+          </v-text-field>
+        </v-col>
+      </v-row>
+      <v-row v-else>
+        <v-col cols="12" sm="6">
+          <v-textarea
+            :label="$t('tls.key')"
+            hide-details
+            v-model="data.private_key">
+          </v-textarea>
+        </v-col>
+      </v-row>
+      <v-row>
+        <v-col cols="12" sm="6">
+          <v-text-field
+            :label="$t('types.ssh.passphrase')"
+            :type="showPassphrase ? 'text' : 'password'"
+            hide-details
+            v-model="data.private_key_passphrase">
+            <template #append-inner>
               <v-btn
-                @click="data.private_key=undefined; data.private_key_path=''"
-              >{{ $t('tls.usePath') }}</v-btn>
-              <v-btn
-                @click="data.private_key_path=undefined; data.private_key=''"
-              >{{ $t('tls.useText') }}</v-btn>
-            </v-btn-toggle>
-          </v-col>
-        </v-row>
-        <v-row v-if="usePath == 0">
-          <v-col cols="12" sm="6">
-            <v-text-field
-              :label="$t('tls.keyPath')"
-              hide-details
-              v-model="data.private_key_path">
-            </v-text-field>
-          </v-col>
-        </v-row>
-        <v-row v-else>
-          <v-col cols="12" sm="6">
-            <v-textarea
-              :label="$t('tls.key')"
-              hide-details
-              v-model="data.private_key">
-            </v-textarea>
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col cols="12" sm="6">
-            <v-text-field
-              :label="$t('types.ssh.passphrase')"
-              hide-details
-              v-model="data.private_key_passphrase">
-            </v-text-field>
-          </v-col>
-        </v-row>
-      </template>
-      <template v-else>
-        <v-row>
-          <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="data.user" :label="$t('types.un')" hide-details></v-text-field>
-          </v-col>
-          <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="data.password" :label="$t('types.pw')" hide-details></v-text-field>
-          </v-col>
-        </v-row>
-      </template>
+                type="button"
+                :icon="showPassphrase ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showPassphrase ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="showPassphrase"
+                @click="showPassphrase = !showPassphrase"
+              />
+            </template>
+          </v-text-field>
+        </v-col>
+      </v-row>
+    </template>
     <v-row v-if="optionHostKey">
       <v-col cols="12" sm="6">
         <v-textarea
@@ -107,17 +134,25 @@ export default {
   data() {
     return {
       menu: false,
-      usePath: 0,
+      showPassword: false,
+      showPassphrase: false,
+      usePath: this.$props.data?.private_key != undefined && this.$props.data?.private_key_path == undefined ? 1 : 0,
+    }
+  },
+  watch: {
+    data(next: any) {
+      this.showPassword = false
+      this.showPassphrase = false
+      this.usePath = next?.private_key != undefined && next?.private_key_path == undefined ? 1 : 0
     }
   },
   computed: {
     optionKey: {
-      get(): boolean { return this.data.private_key != undefined || this.data.private_key_path != undefined },
+      get(): boolean { return this.data?.private_key != undefined || this.data?.private_key_path != undefined },
       set(v:boolean) {
         this.usePath = 0
         if (v) {
           this.$props.data.private_key_path = ""
-          delete this.$props.data.user
           delete this.$props.data.password
         } else {
           delete this.$props.data.private_key_path
@@ -127,24 +162,33 @@ export default {
       }
     },
     optionHostKey: {
-      get(): boolean { return this.data.host_key != undefined },
-      set(v:boolean) { this.data.host_key = v ? '' : undefined }
+      get(): boolean { return this.data?.host_key != undefined },
+      set(v:boolean) { this.data.host_key = v ? [] : undefined }
     },
     optionAlgorithms: {
-      get(): boolean { return this.data.host_key_algorithms != undefined },
+      get(): boolean { return this.data?.host_key_algorithms != undefined },
       set(v:boolean) { this.data.host_key_algorithms = v ? [] : undefined }
     },
     optionVer: {
-      get(): boolean { return this.data.client_version != undefined },
+      get(): boolean { return this.data?.client_version != undefined },
       set(v:boolean) { this.data.client_version = v ? 'SSH-2.0-OpenSSH_7.4p1' : undefined }
     },
     host_key: {
-      get(): string { return this.$props.data.host_key ? this.$props.data.host_key.join('\n') : '' },
-      set(v:string) { this.$props.data.host_key = v.split('\n') }
+      get(): string {
+        const hk = this.$props.data?.host_key
+        if (Array.isArray(hk)) return hk.join('\n')
+        return typeof hk === 'string' ? hk : ''
+      },
+      set(v:string) {
+        this.$props.data.host_key = v.length > 0 ? v.split('\n') : []
+      }
     },
     algorithms: {
-      get() { return this.$props.data.host_key_algorithms ? this.$props.data.host_key_algorithms.join(',') : '' },
-      set(v:string) { this.$props.data.host_key_algorithms = v.length > 0 ? v.split(',') : undefined }
+      get() {
+        const alg = this.$props.data?.host_key_algorithms
+        return Array.isArray(alg) ? alg.join(',') : ''
+      },
+      set(v:string) { this.$props.data.host_key_algorithms = v.length > 0 ? v.split(',') : [] }
     },
   },
 }

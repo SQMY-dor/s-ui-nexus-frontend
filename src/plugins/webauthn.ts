@@ -4,6 +4,9 @@ import { handleInvalidLogin } from './httputil'
 import { errorToMsg, isInvalidLogin, normalizeResponse } from './response'
 
 const decode = (value: string): ArrayBuffer => {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(i18n.global.t('security.webauthnFailed'))
+  }
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
@@ -107,6 +110,9 @@ const passkeyName = (credential: PublicKeyCredential, platform: ClientPlatform):
 }
 
 export async function registerPasskey(name = '') {
+  if (typeof window === 'undefined' || !window.PublicKeyCredential || !navigator.credentials?.create) {
+    throw new Error(i18n.global.t('security.webauthnFailed'))
+  }
   const begin = await call(api.get('api/passkey-register-begin'))
   const credential = await navigator.credentials.create({ publicKey: publicKeyOptions(begin.options, true) as PublicKeyCredentialCreationOptions }) as PublicKeyCredential | null
   if (!credential) throw new Error(i18n.global.t('security.passkeyCancelled'))
@@ -121,6 +127,9 @@ export async function registerPasskey(name = '') {
 }
 
 export async function loginWithPasskey(username: string) {
+  if (typeof window === 'undefined' || !window.PublicKeyCredential || !navigator.credentials?.get) {
+    throw new Error(i18n.global.t('security.webauthnFailed'))
+  }
   const begin = await call(api.get('api/passkey-login-begin', { params: { username } }))
   const credential = await navigator.credentials.get({ publicKey: publicKeyOptions(begin.options, false) as PublicKeyCredentialRequestOptions }) as PublicKeyCredential | null
   if (!credential) throw new Error(i18n.global.t('security.loginCancelled'))

@@ -32,7 +32,7 @@ export default {
     analytics: "Trafic et journaux",
     logs: "Journaux",
   },
-  actions: { ...en.actions, add: "Ajouter", edit: "Modifier", del: "Supprimer", save: "Enregistrer", saveApply: "Enregistrer et appliquer", close: "Fermer", submit: "Valider", generate: "Générer" },
+  actions: { ...en.actions, add: "Ajouter", edit: "Modifier", del: "Supprimer", save: "Enregistrer", saveApply: "Enregistrer et appliquer", close: "Fermer", submit: "Valider", generate: "Générer", apply: "Appliquer" },
   login: { title: "Connexion", username: "Nom d’utilisateur", unRules: "Le nom d’utilisateur est requis", password: "Mot de passe", pwRules: "Le mot de passe est requis" },
   menu: { logout: "Déconnexion" },
   types: {
@@ -110,6 +110,7 @@ export default {
     disableTotp: "Désactiver TOTP",
     currentPassword: "Mot de passe actuel",
     totpOrRecovery: "TOTP ou code de récupération",
+    passkey: "Passkey",
     passkeys: "Passkeys",
     passkeyEnabled: "Connexion sans mot de passe activée",
     passkeyDisabledHint: "Activez d’abord les passkeys dans les paramètres",

@@ -13,10 +13,10 @@
         </v-select>
       </v-col>
     </v-row>
-    <Http v-if="Transport.type == trspTypes.HTTP" :transport="Transport" />
-    <WebSocket v-if="Transport.type == trspTypes.WebSocket" :transport="Transport" />
-    <GRPC v-if="Transport.type == trspTypes.gRPC" :transport="Transport" />
-    <HttpUpgrade v-if="Transport.type == trspTypes.HTTPUpgrade" :transport="Transport" />
+    <Http v-if="Transport?.type == trspTypes.HTTP" :transport="Transport" />
+    <WebSocket v-if="Transport?.type == trspTypes.WebSocket" :transport="Transport" />
+    <GRPC v-if="Transport?.type == trspTypes.gRPC" :transport="Transport" />
+    <HttpUpgrade v-if="Transport?.type == trspTypes.HTTPUpgrade" :transport="Transport" />
   </v-card>
 </template>
 
@@ -34,16 +34,25 @@ export default {
     }
   },
   computed: {
-    Transport() {
-      return <Transport>this.$props.data.transport
+    Transport(): Partial<Transport> {
+      return (this.$props.data?.transport ?? {}) as Partial<Transport>
     },
     tpEnable: {
-      get() { return Object.hasOwn(this.$props.data.transport, 'type') },
-      set(newValue: boolean) { this.$props.data.transport = newValue ? { type: 'http' } : {} }
+      get() {
+        const transport = this.$props.data?.transport
+        return transport != null && typeof transport === 'object' && Object.hasOwn(transport, 'type')
+      },
+      set(newValue: boolean) {
+        if (!this.$props.data) return
+        this.$props.data.transport = newValue ? { type: 'http' } : {}
+      }
     },
     transportType: {
-      get() { return this.Transport.type },
-      set(newValue: string) { this.$props.data.transport = { type: newValue } }
+      get() { return this.Transport?.type },
+      set(newValue: string) {
+        if (!this.$props.data) return
+        this.$props.data.transport = { type: newValue }
+      }
     }
   },
   components: { Http, WebSocket, GRPC, HttpUpgrade }

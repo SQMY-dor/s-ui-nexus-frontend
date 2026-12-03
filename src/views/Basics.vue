@@ -306,17 +306,17 @@
               </v-col>
               <v-col cols="12" sm="6" md="4">
                 <v-switch
-                  v-model="appConfig.experimental.v2ray_api.stats.enabled"
+                  v-model="v2rayStatsEnabled"
                   color="primary"
                   :label="$t('stats.enable')"
                   hide-details
                 />
               </v-col>
             </v-row>
-            <v-row v-if="appConfig.experimental.v2ray_api?.stats?.enabled" class="mt-1">
+            <v-row v-if="v2rayStatsEnabled" class="mt-1">
               <v-col cols="12" md="4">
                 <v-select
-                  v-model="appConfig.experimental.v2ray_api.stats.inbounds"
+                  v-model="v2rayStatsInbounds"
                   hide-details
                   :label="$t('pages.inbounds')"
                   multiple
@@ -327,7 +327,7 @@
               </v-col>
               <v-col cols="12" md="4">
                 <v-select
-                  v-model="appConfig.experimental.v2ray_api.stats.outbounds"
+                  v-model="v2rayStatsOutbounds"
                   hide-details
                   :label="$t('pages.outbounds')"
                   multiple
@@ -338,7 +338,7 @@
               </v-col>
               <v-col cols="12" md="4">
                 <v-select
-                  v-model="appConfig.experimental.v2ray_api.stats.users"
+                  v-model="v2rayStatsUsers"
                   hide-details
                   :label="$t('pages.clients')"
                   multiple
@@ -358,26 +358,46 @@
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
 import Dial from '@/components/Dial.vue'
-import { computed, ref, onBeforeMount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Config, Ntp } from '@/types/config'
 import { FindDiff } from '@/plugins/utils'
 
+const cloneBasics = (cfg: any): Partial<Config> => {
+  const src = cfg && typeof cfg === 'object' ? JSON.parse(JSON.stringify(cfg)) : {}
+  const out: Record<string, any> = {}
+  if (src.log !== undefined) out.log = src.log
+  if (src.ntp !== undefined) out.ntp = src.ntp
+  if (src.experimental !== undefined) out.experimental = src.experimental
+  return out
+}
+
+const appConfig = ref<Config>({} as Config)
 const oldConfig = ref<Record<string, any>>({})
+const initialized = ref(false)
 const loading = ref(false)
 const showClashSecret = ref(false)
 
-const appConfig = computed((): Config => {
-  return <Config> Data().config
-})
+const syncFromStore = (cfg: any) => {
+  const snapshot = cloneBasics(cfg)
+  appConfig.value = JSON.parse(JSON.stringify(snapshot))
+  oldConfig.value = JSON.parse(JSON.stringify(snapshot))
+}
 
-onBeforeMount(async () => {
-  loading.value = true
-  while (Data().lastLoad === 0) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  oldConfig.value = JSON.parse(JSON.stringify(Data().config))
-  loading.value = false
-})
+watch(
+  () => [Data().lastLoad, Data().config] as const,
+  ([lastLoad, cfg]) => {
+    if (lastLoad === 0) {
+      if (!initialized.value) loading.value = true
+      return
+    }
+    if (!initialized.value || FindDiff.deepCompare(appConfig.value, oldConfig.value)) {
+      syncFromStore(cfg)
+      initialized.value = true
+    }
+    loading.value = false
+  },
+  { immediate: true },
+)
 
 const stateChange = computed(() => {
   return FindDiff.deepCompare(appConfig.value, oldConfig.value)
@@ -387,8 +407,18 @@ const saveConfig = async () => {
   if (loading.value) return
   loading.value = true
   try {
-    const success = await Data().save('config', 'set', appConfig.value)
-    if (success) oldConfig.value = JSON.parse(JSON.stringify(Data().config))
+    const nextConfig: Record<string, any> = JSON.parse(JSON.stringify(Data().config ?? {}))
+    if (appConfig.value.log !== undefined) nextConfig.log = JSON.parse(JSON.stringify(appConfig.value.log))
+    else delete nextConfig.log
+    if (appConfig.value.ntp !== undefined) nextConfig.ntp = JSON.parse(JSON.stringify(appConfig.value.ntp))
+    else delete nextConfig.ntp
+    if (appConfig.value.experimental !== undefined) {
+      nextConfig.experimental = JSON.parse(JSON.stringify(appConfig.value.experimental))
+    } else {
+      delete nextConfig.experimental
+    }
+    const success = await Data().save('config', 'set', nextConfig)
+    if (success) syncFromStore(Data().config)
   } finally {
     loading.value = false
   }
@@ -430,11 +460,14 @@ const enableNtp = computed({
 
 const ntpInterval = computed({
   get(): any {
-    return appConfig.value.ntp?.interval ? parseInt(appConfig.value.ntp.interval.replace('m', '')) : null
+    const raw = appConfig.value.ntp?.interval
+    if (!raw) return null
+    const parsed = parseInt(String(raw).replace(/m$/i, ''), 10)
+    return Number.isFinite(parsed) ? parsed : null
   },
   set(v: number) {
     if (!appConfig.value.ntp) return
-    if (v > 0) appConfig.value.ntp.interval = v + 'm'
+    if (Number.isFinite(v) && v > 0) appConfig.value.ntp.interval = Math.floor(v) + 'm'
     else delete appConfig.value.ntp.interval
   },
 })
@@ -472,6 +505,47 @@ const enableV2rayApi = computed({
     appConfig.value.experimental.v2ray_api = v
       ? { listen: '127.0.0.1:8080', stats: { enabled: false, inbounds: [], outbounds: [], users: [] } }
       : undefined
+  },
+})
+
+const ensureV2rayStats = () => {
+  const api = appConfig.value.experimental?.v2ray_api
+  if (!api) return null
+  if (!api.stats) {
+    api.stats = { enabled: false, inbounds: [], outbounds: [], users: [] }
+  }
+  return api.stats
+}
+
+const v2rayStatsEnabled = computed({
+  get: () => Boolean(appConfig.value.experimental?.v2ray_api?.stats?.enabled),
+  set: (v: boolean) => {
+    const stats = ensureV2rayStats()
+    if (stats) stats.enabled = v
+  },
+})
+
+const v2rayStatsInbounds = computed({
+  get: () => appConfig.value.experimental?.v2ray_api?.stats?.inbounds ?? [],
+  set: (v: string[]) => {
+    const stats = ensureV2rayStats()
+    if (stats) stats.inbounds = v
+  },
+})
+
+const v2rayStatsOutbounds = computed({
+  get: () => appConfig.value.experimental?.v2ray_api?.stats?.outbounds ?? [],
+  set: (v: string[]) => {
+    const stats = ensureV2rayStats()
+    if (stats) stats.outbounds = v
+  },
+})
+
+const v2rayStatsUsers = computed({
+  get: () => appConfig.value.experimental?.v2ray_api?.stats?.users ?? [],
+  set: (v: string[]) => {
+    const stats = ensureV2rayStats()
+    if (stats) stats.users = v
   },
 })
 

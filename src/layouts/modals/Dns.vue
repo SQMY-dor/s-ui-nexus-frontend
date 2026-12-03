@@ -85,8 +85,8 @@
             </v-btn>
           </div>
 
-          <div v-if="hostsPredefined.length > 0" class="d-flex flex-column ga-2">
-            <v-row v-for="(pd, index) in hostsPredefined" :key="index" align="center">
+          <div v-if="hostsPredefinedRows.length > 0" class="d-flex flex-column ga-2">
+            <v-row v-for="(pd, index) in hostsPredefinedRows" :key="pd.id" align="center">
               <v-col cols="12" sm="5">
                 <v-text-field
                   v-model="pd.name"
@@ -94,7 +94,7 @@
                   class="sui-mono"
                   :label="$t('setting.domain')"
                   hide-details
-                  @input="update_pds_key(index, $event.target.value)"
+                  @update:model-value="syncHostsPredefined"
                 />
               </v-col>
               <v-col cols="12" sm="7">
@@ -104,7 +104,7 @@
                   class="sui-mono"
                   :label="$t('types.tun.addr') + ' ' + $t('commaSeparated')"
                   hide-details
-                  @input="update_pds_value(index, $event.target.value)"
+                  @update:model-value="syncHostsPredefined"
                 >
                   <template #append>
                     <v-btn
@@ -182,6 +182,13 @@ import oTlsVue from '@/components/tls/OutTLS.vue'
 import Headers from '@/components/Headers.vue'
 import RandomUtil from '@/plugins/randomUtil'
 import { DnsTypes, createDnsServer } from '@/types/dns'
+import {
+  clonePlain,
+  nextUniqueHostName,
+  predefinedToRows,
+  rowsToPredefined,
+  type DnsPredefinedRow,
+} from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'index', 'tsTags', 'rslvdTags'],
@@ -189,7 +196,9 @@ export default {
   data() {
     return {
       title: 'add',
-      dnsServer: createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) }),
+      dnsServer: clonePlain(createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) })),
+      hostsPredefinedRows: [] as DnsPredefinedRow[],
+      nextRowId: 1,
       dnsTypes: Object.keys(DnsTypes).map((key, index) => ({ title: key, value: Object.values(DnsTypes)[index] })),
       HasServer: [DnsTypes.TCP, DnsTypes.UDP, DnsTypes.TLS, DnsTypes.QUIC, DnsTypes.HTTPS, DnsTypes.HTTP3],
       HasHeaders: [DnsTypes.HTTPS, DnsTypes.HTTP3],
@@ -198,76 +207,63 @@ export default {
     }
   },
   methods: {
+    hydratePredefinedRows() {
+      this.hostsPredefinedRows = predefinedToRows(this.dnsServer?.predefined, () => this.nextRowId++)
+    },
+    syncHostsPredefined() {
+      this.dnsServer.predefined = rowsToPredefined(this.hostsPredefinedRows)
+    },
     updateData() {
       if (this.$props.index != -1) {
-        this.dnsServer = JSON.parse(this.$props.data)
+        this.dnsServer = this.$props.data ? JSON.parse(this.$props.data) : clonePlain(createDnsServer('local', { tag: '' }))
         this.title = 'edit'
       } else {
-        this.dnsServer = createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) })
+        this.dnsServer = clonePlain(createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) }))
         this.title = 'add'
       }
+      this.hydratePredefinedRows()
     },
     changeType(dnsType: string) {
-      this.dnsServer = createDnsServer(dnsType, { tag: this.dnsServer.tag })
+      this.dnsServer = clonePlain(createDnsServer(dnsType, { tag: this.dnsServer.tag }))
+      this.hydratePredefinedRows()
     },
     close() {
       this.$emit('close')
     },
     save() {
-      this.$emit('save', this.dnsServer)
+      if (this.dnsServer.type === 'hosts') {
+        this.syncHostsPredefined()
+      }
+      const payload = clonePlain(this.dnsServer)
+      if (this.HasServer.includes(payload.type)) {
+        const port = Number(payload.server_port)
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          delete payload.server_port
+        } else {
+          payload.server_port = port
+        }
+      }
+      this.$emit('save', payload)
     },
     addHostsPredefined() {
-      const newPredefined = { name: 'localhost', value: '127.0.0.1,::1' }
-      this.hostsPredefined = [...this.hostsPredefined, newPredefined]
+      const name = nextUniqueHostName(this.hostsPredefinedRows)
+      this.hostsPredefinedRows.push({ id: this.nextRowId++, name, value: '127.0.0.1,::1' })
+      this.syncHostsPredefined()
     },
     delHostsPredefined(i: number) {
-      const pds = this.hostsPredefined
-      pds.splice(i, 1)
-      this.hostsPredefined = pds
-    },
-    update_pds_key(i: number, k: string) {
-      const pds = this.hostsPredefined
-      pds[i].name = k
-      this.hostsPredefined = pds
-    },
-    update_pds_value(i: number, v: string) {
-      const pds = this.hostsPredefined
-      pds[i].value = v
-      this.hostsPredefined = pds
+      this.hostsPredefinedRows.splice(i, 1)
+      this.syncHostsPredefined()
     },
   },
   computed: {
     hostsPath: {
-      get() { return this.dnsServer.path },
+      get(): string {
+        if (Array.isArray(this.dnsServer.path)) return this.dnsServer.path.join(', ')
+        return typeof this.dnsServer.path === 'string' ? this.dnsServer.path : ''
+      },
       set(v: string) {
-        this.dnsServer.path = v.length > 0 ? v.split(',').map((item: string) => item.trim()) : undefined
-      },
-    },
-    hostsPredefined: {
-      get(): any[] {
-        const pds: any[] = []
-        const h = this.dnsServer.predefined
-        if (h) {
-          Object.keys(h).forEach(key => {
-            if (Array.isArray(h[key])) {
-              pds.push({ name: key, value: h[key].join(',') })
-            } else {
-              pds.push({ name: key, value: h[key] })
-            }
-          })
-        }
-        return pds
-      },
-      set(v: any[]) {
-        if (v.length > 0) {
-          const pds: any = {}
-          v.forEach((pd: any) => {
-            pds[pd.name] = pd.value.split(',').map((item: string) => item.trim())
-          })
-          this.dnsServer.predefined = pds
-        } else {
-          this.dnsServer.predefined = undefined
-        }
+        const items = String(v ?? '').split(',').map((item: string) => item.trim()).filter(Boolean)
+        this.dnsServer.path = items.length > 0 ? items : undefined
       },
     },
   },
@@ -276,6 +272,9 @@ export default {
       if (v) {
         this.updateData()
       }
+    },
+    dnsServer() {
+      this.hydratePredefinedRows()
     },
   },
   components: { DialVue, oTlsVue, Headers },

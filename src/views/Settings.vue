@@ -496,6 +496,7 @@ import { i18n } from '@/locales'
 import { Ref, computed, inject, onMounted, ref } from 'vue'
 import HttpUtils from '@/plugins/httputil'
 import { FindDiff } from '@/plugins/utils'
+import { panelURL } from '@/plugins/certs'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import SubJsonExtVue from '@/components/SubJsonExt.vue'
 import SubClashExtVue from '@/components/SubClashExt.vue'
@@ -552,22 +553,24 @@ const settings = ref({
 })
 
 onMounted(async () => {
-  loading.value = true
   await loadData()
-  loading.value = false
 })
 
 const loadData = async () => {
   loading.value = true
-  const msg = await HttpUtils.get('api/settings')
-  loading.value = false
-  if (msg.success) {
-    setData(msg.obj)
+  try {
+    const msg = await HttpUtils.get('api/settings')
+    if (msg.success) {
+      setData(msg.obj)
+    }
+  } finally {
+    loading.value = false
   }
 }
 
 const setData = (data: any) => {
-  settings.value = data
+  if (!data || typeof data !== 'object') return
+  settings.value = { ...data }
   oldSettings.value = { ...data }
 }
 
@@ -577,21 +580,50 @@ const resetChanges = () => {
 }
 
 const save = async () => {
+  if (loading.value) return
   loading.value = true
-  const msg = await HttpUtils.post('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) })
-  if (msg.success) {
-    push.success({
-      title: i18n.global.t('success'),
-      duration: 5000,
-      message: i18n.global.t('actions.set') + ' ' + i18n.global.t('pages.settings'),
-    })
-    if (msg.obj?.settings) setData(msg.obj.settings)
-    else await loadData()
+  try {
+    const msg = await HttpUtils.post('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) })
+    if (msg.success) {
+      push.success({
+        title: i18n.global.t('success'),
+        duration: 5000,
+        message: i18n.global.t('actions.set') + ' ' + i18n.global.t('pages.settings'),
+      })
+      if (msg.obj?.settings) setData(msg.obj.settings)
+      else await loadData()
+    }
+  } finally {
+    loading.value = false
   }
-  loading.value = false
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+const resolveRestartUrl = (): string => {
+  const customUri = (settings.value.webURI ?? '').trim()
+  if (customUri !== '') {
+    try {
+      const parsed = new URL(customUri)
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString()
+      }
+    } catch {
+      // Fall through to panelURL when webURI is not a valid absolute HTTP(S) URL
+    }
+  }
+  const behindNginx = settings.value.webNginx === 'true'
+  const isTLS = behindNginx || ((settings.value.webCertFile ?? '') !== '' && (settings.value.webKeyFile ?? '') !== '')
+  return panelURL({
+    domain: (settings.value.webDomain ?? '').trim(),
+    port: String(settings.value.webPort ?? '').trim() || window.location.port,
+    path: settings.value.webPath || '/',
+    tls: isTLS,
+    behindNginx,
+    fallbackHost: window.location.hostname,
+    page: 'settings',
+  })
+}
 
 const confirmRestartApp = async () => {
   restartConfirm.value = false
@@ -599,33 +631,18 @@ const confirmRestartApp = async () => {
 }
 
 const restartApp = async () => {
+  if (loading.value) return
   loading.value = true
-  const msg = await HttpUtils.post('api/restartApp', {})
-  if (msg.success) {
-    let url = settings.value.webURI
-    if (url !== '') {
-      const isTLS = settings.value.webCertFile !== '' || settings.value.webKeyFile !== ''
-      url = buildURL(settings.value.webDomain, settings.value.webPort.toString(), isTLS, settings.value.webPath)
+  try {
+    const msg = await HttpUtils.post('api/restartApp', {})
+    if (msg.success) {
+      const url = resolveRestartUrl()
+      await sleep(3000)
+      window.location.replace(url)
     }
-    await sleep(3000)
-    window.location.replace(url)
+  } finally {
+    loading.value = false
   }
-  loading.value = false
-}
-
-const buildURL = (host: string, port: string, isTLS: boolean, path: string) => {
-  if (!host || host.length == 0) host = window.location.hostname
-  if (!port || port.length == 0) port = window.location.port
-
-  const protocol = isTLS ? 'https:' : 'http:'
-
-  if (port === '' || (isTLS && port === '443') || (!isTLS && port === '80')) {
-    port = ''
-  } else {
-    port = `:${port}`
-  }
-
-  return `${protocol}//${host}${port}${path}settings`
 }
 
 const subEncode = computed({
@@ -657,29 +674,34 @@ const subInfoItems = [
   { key: 'remaining', labelKey: 'setting.subInfoRemaining', model: subInfoRemaining },
 ]
 
+const parseIntSafe = (raw: string | undefined, fallback: number): number => {
+  const n = parseInt(raw ?? '', 10)
+  return Number.isFinite(n) ? n : fallback
+}
+
 const webPort = computed({
-  get: () => ((settings.value.webPort ?? '').length > 0 ? parseInt(settings.value.webPort) : 2095),
-  set: (v: number) => { settings.value.webPort = v > 0 ? v.toString() : '2095' },
+  get: () => parseIntSafe(settings.value.webPort, 2095),
+  set: (v: number) => { settings.value.webPort = Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2095' },
 })
 
 const sessionMaxAge = computed({
-  get: () => ((settings.value.sessionMaxAge ?? '').length > 0 ? parseInt(settings.value.sessionMaxAge) : 0),
-  set: (v: number) => { settings.value.sessionMaxAge = v > 0 ? v.toString() : '0' },
+  get: () => parseIntSafe(settings.value.sessionMaxAge, 0),
+  set: (v: number) => { settings.value.sessionMaxAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0' },
 })
 
 const trafficAge = computed({
-  get: () => ((settings.value.trafficAge ?? '').length > 0 ? parseInt(settings.value.trafficAge) : 0),
-  set: (v: number) => { settings.value.trafficAge = v > 0 ? v.toString() : '0' },
+  get: () => parseIntSafe(settings.value.trafficAge, 0),
+  set: (v: number) => { settings.value.trafficAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0' },
 })
 
 const subPort = computed({
-  get: () => ((settings.value.subPort ?? '').length > 0 ? parseInt(settings.value.subPort) : 2096),
-  set: (v: number) => { settings.value.subPort = v > 0 ? v.toString() : '2096' },
+  get: () => parseIntSafe(settings.value.subPort, 2096),
+  set: (v: number) => { settings.value.subPort = Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2096' },
 })
 
 const subUpdates = computed({
-  get: () => ((settings.value.subUpdates ?? '').length > 0 ? parseInt(settings.value.subUpdates) : 12),
-  set: (v: number) => { settings.value.subUpdates = v > 0 ? v.toString() : '12' },
+  get: () => parseIntSafe(settings.value.subUpdates, 12),
+  set: (v: number) => { settings.value.subUpdates = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '12' },
 })
 
 const stateChange = computed(() => {

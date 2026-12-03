@@ -677,7 +677,7 @@ import { Client, createClient, randomConfigs, shuffleConfigs, updateConfigs } fr
 import { HumanReadable } from '@/plugins/utils'
 import { isNodeLinkRemark, replicaNodeName } from '@/plugins/cluster'
 import { inboundPickerTitle } from '@/plugins/inbounds'
-import { locale } from '@/locales'
+import { i18n } from '@/locales'
 
 const { t } = useI18n()
 const { smAndDown } = useDisplay()
@@ -845,7 +845,16 @@ const headers = computed(() => [
   { title: t('actions.action'), key: 'actions', align: 'end' as const, sortable: false },
 ])
 
-const itemPerPage = ref<number>(Number(localStorage.getItem('items-per-page')) || 10)
+const readStoredItemsPerPage = (): number => {
+  try {
+    const raw = Number(localStorage.getItem('items-per-page'))
+    return Number.isFinite(raw) && raw !== 0 ? raw : 10
+  } catch {
+    return 10
+  }
+}
+
+const itemPerPage = ref<number>(readStoredItemsPerPage())
 
 const setItemPerPage = (items: number) => {
   itemPerPage.value = items
@@ -991,6 +1000,7 @@ const percent = (c: Client): number => {
 }
 
 const percentColor = (c: Client): string => {
+  if (!(c.volume > 0)) return 'primary'
   if (c.up + c.down >= c.volume) return 'error'
   if (percent(c) > 85) return 'warning'
   return 'primary'
@@ -1007,7 +1017,14 @@ const formatTotalUsage = (c: Client): string => {
 }
 
 const formatExpiryDate = (expiry: number): string => {
-  return new Date(expiry * 1000).toLocaleString(locale)
+  if (!Number.isFinite(expiry) || expiry <= 0) return '—'
+  const rawLocale = i18n.global.locale.value
+  const bcp47 = rawLocale === 'zhHans' ? 'zh-CN' : rawLocale === 'zhHant' ? 'zh-TW' : rawLocale
+  try {
+    return new Date(expiry * 1000).toLocaleString(bcp47)
+  } catch {
+    return new Date(expiry * 1000).toLocaleString()
+  }
 }
 
 const expiryColor = (expiry: number): string => {

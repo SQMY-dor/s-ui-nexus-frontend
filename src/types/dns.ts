@@ -53,7 +53,8 @@ const defaultValues: Record<DnsType, DnsServer> = {
   resolved: { type: 'resolved' },
 }
 export function createDnsServer<T extends DnsServer>(type: string, json?: Partial<T>): DnsServer {
-  const defaultObject: DnsServer = { ...defaultValues[type], ...(json || {}) }
+  const defaults = structuredClone(defaultValues[type] ?? { type })
+  const defaultObject: DnsServer = { ...defaults, ...(json || {}) }
   return defaultObject
 }
 

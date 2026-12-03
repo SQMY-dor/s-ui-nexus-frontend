@@ -57,10 +57,10 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :loading="loading" @click="saveChanges">
+        <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading" @click="saveChanges">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -78,13 +78,14 @@ import Ccm from '@/components/services/Ccm.vue'
 import InTLS from '@/components/tls/InTLS.vue'
 import SSMapi from '@/components/services/SSMAPI.vue'
 import Data from '@/store/modules/data'
+import { clonePlain } from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'id', 'inTags', 'tsTags', 'ssTags', 'tlsConfigs'],
   emits: ['close'],
   data() {
     return {
-      srv: createSrv('derp', { tag: '' }),
+      srv: clonePlain(createSrv('derp', { tag: '' })),
       title: 'add',
       tab: 't1',
       loading: false,
@@ -95,16 +96,16 @@ export default {
   methods: {
     async updateData(id: number) {
       if (id > 0) {
-        const newData = JSON.parse(this.$props.data)
-        this.srv = createSrv(newData.type, newData)
+        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
+        this.srv = clonePlain(createSrv(newData.type || 'derp', newData))
         this.title = 'edit'
       } else {
         const port = RandomUtil.randomIntRange(10000, 60000)
-        this.srv = createSrv('derp', {
+        this.srv = clonePlain(createSrv('derp', {
           tag: 'derp-' + RandomUtil.randomSeq(3),
           listen: '::',
           listen_port: port,
-        })
+        }))
         this.title = 'add'
       }
       this.tab = 't1'
@@ -113,25 +114,29 @@ export default {
       // Tag change only in add service
       const tag = this.$props.id > 0 ? this.srv.tag : this.srv.type + '-' + RandomUtil.randomSeq(3)
       // Use previous data
-      const prevConfig = { id: this.srv.id, tag: tag, listen: this.srv.listen, listen_port: this.srv.listen_port }
-      this.srv = createSrv(this.srv.type, prevConfig)
+      const prevConfig = { id: this.srv.id ?? this.$props.id ?? 0, tag: tag, listen: this.srv.listen, listen_port: this.srv.listen_port }
+      this.srv = clonePlain(createSrv(this.srv.type, prevConfig))
     },
     closeModal() {
+      if (this.loading) return
       this.updateData(0)
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible) return
+      if (!this.$props.visible || this.loading) return
 
       // check duplicate tag
-      const isDuplicatedTag = Data().checkTag('service', this.srv.id, this.srv.tag)
+      const isDuplicatedTag = Data().checkTag('service', this.srv.id ?? this.$props.id ?? 0, this.srv.tag)
       if (isDuplicatedTag) return
 
       // save data
       this.loading = true
-      const success = await Data().save('services', this.$props.id == 0 ? 'new' : 'edit', this.srv)
-      if (success) this.closeModal()
-      this.loading = false
+      try {
+        const success = await Data().save('services', this.$props.id == 0 ? 'new' : 'edit', this.srv)
+        if (success) this.$emit('close')
+      } finally {
+        this.loading = false
+      }
     },
   },
   watch: {

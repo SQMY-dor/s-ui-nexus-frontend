@@ -9,11 +9,23 @@
           v-model="version">
         </v-select>
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data.version > 1">
+      <v-col cols="12" sm="6" md="4" v-if="version > 1">
         <v-text-field
-        :label="$t('types.pw')"
-        hide-details
-        v-model="data.password">
+          :label="$t('types.pw')"
+          :type="showPassword ? 'text' : 'password'"
+          hide-details
+          v-model="data.password">
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            />
+          </template>
         </v-text-field>
       </v-col>
     </v-row>
@@ -25,16 +37,18 @@
 export default {
   props: ['data'],
   data() {
-    return {}
+    return {
+      showPassword: false,
+    }
   },
   computed: {
     version: {
-      get() { return this.$props.data.version ?? 3 },
+      get() { return this.$props.data?.version ?? 3 },
       set(v: number) {
         this.$props.data.version = v
-        if (v==1) {
+        if (v == 1) {
           delete this.$props.data.password
-        } else if (this.$props.data.password === undefined ) {
+        } else if (this.$props.data.password === undefined) {
           this.$props.data.password = ""
         }
       }

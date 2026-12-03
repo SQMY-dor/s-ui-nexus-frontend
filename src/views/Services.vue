@@ -151,7 +151,7 @@
             </v-btn>
             <v-spacer />
             <v-btn
-              icon="mdi-delete-outline"
+              icon
               variant="text"
               size="small"
               color="error"
@@ -206,11 +206,11 @@ const filteredServices = computed((): any[] => {
 })
 
 const tsTags = computed((): any[] => {
-  return Data().endpoints?.filter((o: any) => o.type == 'tailscale')?.map((o: any) => o.tag)
+  return (Data().endpoints ?? []).filter((o: any) => o.type == 'tailscale').map((o: any) => o.tag)
 })
 
 const ssTags = computed((): any[] => {
-  return Data().inbounds?.filter((o: any) => o.type == 'shadowsocks' && !o.users)?.map((o: any) => o.tag)
+  return (Data().inbounds ?? []).filter((o: any) => o.type == 'shadowsocks' && !o.users).map((o: any) => o.tag)
 })
 
 const inTags = computed((): any[] => {
@@ -239,7 +239,8 @@ const delDialog = ref({
 
 const showModal = (id: number) => {
   modal.value.id = id
-  modal.value.data = id == 0 ? '' : JSON.stringify(services.value.findLast(o => o.id == id))
+  const found = id == 0 ? undefined : services.value.findLast(o => o.id == id)
+  modal.value.data = found ? JSON.stringify(found) : ''
   modal.value.visible = true
 }
 
@@ -257,6 +258,7 @@ const askDelSrv = (item: any) => {
 }
 
 const confirmDelSrv = async () => {
+  if (delDialog.value.loading) return
   const index = services.value.findIndex(i => i.id == delDialog.value.id)
   const tag = index >= 0 ? services.value[index].tag : delDialog.value.tag
   if (!tag) {
@@ -264,9 +266,12 @@ const confirmDelSrv = async () => {
     return
   }
   delDialog.value.loading = true
-  const success = await Data().save('services', 'del', tag)
-  delDialog.value.loading = false
-  if (success) delDialog.value.visible = false
+  try {
+    const success = await Data().save('services', 'del', tag)
+    if (success) delDialog.value.visible = false
+  } finally {
+    delDialog.value.loading = false
+  }
 }
 </script>
 

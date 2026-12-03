@@ -181,7 +181,7 @@
         <v-btn variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :loading="loading" @click="saveChanges">
+        <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading || !validate" @click="saveChanges">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -213,15 +213,17 @@ import OutJsonVue from '@/components/OutJson.vue'
 import Data from '@/store/modules/data'
 import { HumanReadable } from '@/plugins/utils'
 import { bindableClients, bytesToGb, gbToBytes } from '@/plugins/inbounds'
+import { clonePlain, validateInbound } from './modalUtils'
 
 export default {
   props: ['visible', 'id', 'inTags', 'tlsConfigs'],
   emits: ['close'],
   data() {
     return {
-      inbound: createInbound('direct', { id: 0, tag: '' }),
+      inbound: clonePlain(createInbound('direct', { id: 0, tag: '' })),
       title: 'add',
       loading: false,
+      loadSeq: 0,
       resetting: false,
       HumanReadable,
       side: 's',
@@ -268,21 +270,29 @@ export default {
   },
   methods: {
     async loadData(id: number) {
+      const seq = ++this.loadSeq
       this.loading = true
-      const inboundArray = await Data().loadInbounds([id])
-      this.inbound = inboundArray[0]
-      if (this.HasInData.includes(this.inbound.type) && this.inbound.out_json == null) {
-        this.inbound.out_json = {}
+      try {
+        const inboundArray = await Data().loadInbounds([id])
+        if (seq !== this.loadSeq || !this.$props.visible) return
+        if (inboundArray?.[0]) {
+          this.inbound = clonePlain(inboundArray[0])
+          if (this.HasInData.includes(this.inbound.type) && this.inbound.out_json == null) {
+            this.inbound.out_json = {}
+          }
+        }
+      } finally {
+        if (seq === this.loadSeq) this.loading = false
       }
-      this.loading = false
     },
     updateData(id: number) {
       if (id > 0) {
         this.loadData(id)
         this.title = 'edit'
       } else {
+        this.loadSeq++
         const port = RandomUtil.randomIntRange(10000, 60000)
-        this.inbound = createInbound('direct', { id: 0, tag: 'direct-' + port, listen: '::', listen_port: port, enable: true })
+        this.inbound = clonePlain(createInbound('direct', { id: 0, tag: 'direct-' + port, listen: '::', listen_port: port, enable: true }))
         if (this.HasInData.includes(this.inbound.type)) {
           this.inbound.addrs = []
           this.inbound.out_json = {}
@@ -305,8 +315,9 @@ export default {
       const tag = this.$props.id > 0 ? this.inbound.tag : this.inbound.type + '-' + this.inbound.listen_port
       // The switch and the cap belong to the inbound, not its type: kept.
       const keep = { enable: this.inbound.enable ?? true, volume: this.inbound.volume ?? 0 }
-      const prevConfig = { id: this.inbound.id, tag: tag, listen: this.inbound.listen ?? '::', listen_port: this.inbound.listen_port, ...keep }
-      this.inbound = createInbound(this.inbound.type, this.inbound.type != this.inTypes.Tun ? prevConfig : { tag: tag, ...keep })
+      const id = this.inbound.id ?? this.$props.id ?? 0
+      const prevConfig = { id, tag: tag, listen: this.inbound.listen ?? '::', listen_port: this.inbound.listen_port, ...keep }
+      this.inbound = clonePlain(createInbound(this.inbound.type, this.inbound.type != this.inTypes.Tun ? prevConfig : { id, tag: tag, ...keep }))
       if (this.HasInData.includes(this.inbound.type)) {
         this.inbound.addrs = []
         this.inbound.out_json = {}
@@ -317,59 +328,65 @@ export default {
       this.side = 's'
     },
     add_addr() {
-      this.inbound.addrs?.push(<Addr>{ server: location.hostname, server_port: this.inbound.listen_port })
+      if (!Array.isArray(this.inbound.addrs)) this.inbound.addrs = []
+      this.inbound.addrs.push(<Addr>{ server: location.hostname, server_port: this.inbound.listen_port })
     },
     async resetTraffic() {
+      if (this.resetting || this.loading) return
       // Zeroes the counters; an inbound the cap had switched off comes back on.
       this.resetting = true
-      const success = await Data().save('inbounds', 'resetTraffic', this.inbound.tag)
-      this.resetting = false
-      if (success) {
-        const fresh = await Data().loadInbounds([this.inbound.id])
-        if (fresh?.[0]) {
-          this.inbound.up = fresh[0].up ?? 0
-          this.inbound.down = fresh[0].down ?? 0
-          this.inbound.enable = fresh[0].enable ?? true
+      try {
+        const success = await Data().save('inbounds', 'resetTraffic', this.inbound.tag)
+        if (success) {
+          const fresh = await Data().loadInbounds([this.inbound.id])
+          if (fresh?.[0]) {
+            this.inbound.up = fresh[0].up ?? 0
+            this.inbound.down = fresh[0].down ?? 0
+            this.inbound.enable = fresh[0].enable ?? true
+          }
         }
+      } finally {
+        this.resetting = false
       }
     },
     closeModal() {
-      this.updateData(0)
+      this.loadSeq++
+      this.loading = false
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible) return
+      if (!this.$props.visible || this.loading || !this.validate) return
       // check duplicate tag
-      const isDuplicatedTag = Data().checkTag('inbound', this.inbound.id, this.inbound.tag)
+      const isDuplicatedTag = Data().checkTag('inbound', this.inbound.id ?? this.$props.id ?? 0, this.inbound.tag)
       if (isDuplicatedTag) return
 
       // save data
       this.loading = true
-      let clientIds = []
-      if (this.hasUser) {
-        switch (this.initUsers.model) {
-          case 'all':
-            clientIds = this.clients.map((c: any) => c.id)
-            break
-          case 'group':
-            clientIds = this.clients.filter((c: any) => this.initUsers.values.includes(c.group)).map((c: any) => c.id)
-            break
-          case 'client':
-            clientIds = this.initUsers.values
+      try {
+        let clientIds = []
+        if (this.hasUser) {
+          switch (this.initUsers.model) {
+            case 'all':
+              clientIds = this.clients.map((c: any) => c.id)
+              break
+            case 'group':
+              clientIds = this.clients.filter((c: any) => this.initUsers.values.includes(c.group)).map((c: any) => c.id)
+              break
+            case 'client':
+              clientIds = this.initUsers.values
+              break
+          }
         }
+        const success = await Data().save('inbounds', this.$props.id == 0 ? 'new' : 'edit', this.inbound, clientIds)
+        if (success) this.closeModal()
+      } finally {
+        this.loading = false
       }
-      const success = await Data().save('inbounds', this.$props.id == 0 ? 'new' : 'edit', this.inbound, clientIds)
-      if (success) this.closeModal()
-      this.loading = false
     },
   },
   computed: {
-    validate() {
-      if (this.inbound == undefined) return false
-      if (this.inbound.tag == '') return false
-      if (this.inbound.listen_port > 65535 || this.inbound.listen_port < 1) return false
-      if (this.OnlyTLS.includes(this.inbound.type) && this.inbound.tls_id == 0) return false
-      return true
+    validate(): boolean {
+      return validateInbound(this.inbound, this.OnlyTLS)
     },
     clients() {
       // @cluster clients are pushed here by an upstream master and are never
@@ -397,6 +414,9 @@ export default {
     visible(newValue) {
       if (newValue) {
         this.loading = true
+      } else {
+        this.loadSeq++
+        this.loading = false
       }
     },
   },

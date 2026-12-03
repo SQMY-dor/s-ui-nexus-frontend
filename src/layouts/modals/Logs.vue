@@ -20,7 +20,7 @@
           variant="text"
           size="small"
           :aria-label="$t('actions.close')"
-          @click="control.visible = false"
+          @click="closeModal"
         />
       </div>
 
@@ -66,7 +66,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="control.visible = false">
+        <v-btn variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -84,6 +84,7 @@ export default {
   data() {
     return {
       loading: false,
+      requestSeq: 0,
       lines: [] as string[],
       logLevel: 'info',
       logLevels: [
@@ -96,20 +97,28 @@ export default {
     }
   },
   methods: {
+    closeModal() {
+      this.requestSeq++
+      if (this.control) this.control.visible = false
+    },
     async loadData() {
+      const seq = ++this.requestSeq
       this.loading = true
       try {
         const data = await HttpUtils.get('api/logs', { c: this.logCount, l: this.logLevel })
+        if (seq !== this.requestSeq || !this.$props.visible) return
         if (data.success) {
           this.lines = Array.isArray(data.obj) ? data.obj.map(String) : []
         }
       } finally {
-        this.loading = false
+        if (seq === this.requestSeq) this.loading = false
       }
     },
   },
   watch: {
     visible(v) {
+      this.requestSeq++
+      this.loading = false
       this.lines = []
       this.logLevel = 'info'
       this.logCount = 10

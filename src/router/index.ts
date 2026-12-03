@@ -89,6 +89,10 @@ const routes = [
 	  { path: '/rules', redirect: { path: '/config', query: { tab: 'route' } } },
     ],
   },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/',
+  },
 ]
 
 const router = createRouter({
@@ -96,7 +100,21 @@ const router = createRouter({
   routes,
 })
 
-let intervalId:any
+let intervalId: ReturnType<typeof setInterval> | undefined
+
+export const stopDataPolling = (clearStore = false) => {
+  if (intervalId !== undefined) {
+    clearInterval(intervalId)
+    intervalId = undefined
+  }
+  if (clearStore) {
+    try {
+      Data().resetSession()
+    } catch {
+      // Pinia may not be initialized yet in isolated test contexts
+    }
+  }
+}
 
 // Navigation guard to check authentication state
 const checkAuthenticated = async () => {
@@ -114,6 +132,7 @@ router.beforeEach(async (to) => {
 
   // If the route requires authentication and the user is not authenticated, redirect to /login
   if (requiresAuth && !isAuthenticated) {
+    stopDataPolling(true)
     return '/login'
   }
   if (to.path === '/login' && isAuthenticated) {
@@ -121,19 +140,16 @@ router.beforeEach(async (to) => {
     return '/'
   }
 
-  // Load default data
-  if (to.path !== '/login') {
+  // Load default data only when authenticated and off the login page
+  if (isAuthenticated && to.path !== '/login') {
     loadDataInterval()
   } else {
-    if (intervalId) {
-      clearInterval(intervalId)
-      intervalId = undefined
-    }
+    stopDataPolling(true)
   }
 })
 
 const loadDataInterval = () => {
-  if (intervalId) return
+  if (intervalId !== undefined) return
   Data().loadData()
   intervalId = setInterval(() => {
     Data().loadData()

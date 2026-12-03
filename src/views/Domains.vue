@@ -364,7 +364,7 @@
               </td>
               <td class="text-end text-no-wrap">
                 <v-btn
-                  icon="mdi-check-decagram-outline"
+                  icon
                   variant="text"
                   size="small"
                   color="primary"
@@ -377,7 +377,7 @@
                 </v-btn>
                 <v-btn
                   v-if="c.managed && !c.domain.startsWith('*.')"
-                  icon="mdi-autorenew"
+                  icon
                   variant="text"
                   size="small"
                   :disabled="!acme.supported"
@@ -389,7 +389,7 @@
                 </v-btn>
                 <v-btn
                   v-if="!c.managed"
-                  icon="mdi-pencil-outline"
+                  icon
                   variant="text"
                   size="small"
                   :aria-label="$t('cert.editPaths')"
@@ -399,7 +399,7 @@
                   <v-tooltip activator="parent" location="top" :text="$t('cert.editPaths')" />
                 </v-btn>
                 <v-btn
-                  icon="mdi-content-copy"
+                  icon
                   variant="text"
                   size="small"
                   :aria-label="$t('cert.copyPaths')"
@@ -410,7 +410,7 @@
                 </v-btn>
                 <span class="d-inline-block">
                   <v-btn
-                    icon="mdi-delete-outline"
+                    icon
                     variant="text"
                     size="small"
                     color="error"
@@ -566,7 +566,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import { push } from 'notivue'
-import { i18n, locale } from '@/locales'
+import { i18n } from '@/locales'
 import HttpUtils from '@/plugins/httputil'
 import { writeClipboard } from '@/plugins/clipboard'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -606,9 +606,11 @@ const statusText = (c: CertInfo): string => {
   return i18n.global.t('cert.status_' + s)
 }
 const fmtDate = (unix: number): string => {
-  if (!unix) return '-'
+  if (!Number.isFinite(unix) || unix <= 0) return '-'
+  const rawLocale = i18n.global.locale.value
+  const bcp47 = rawLocale === 'zhHans' ? 'zh-CN' : rawLocale === 'zhHant' ? 'zh-TW' : rawLocale
   try {
-    return new Date(unix * 1000).toLocaleDateString(locale, { year: 'numeric', month: '2-digit', day: '2-digit' })
+    return new Date(unix * 1000).toLocaleDateString(bcp47, { year: 'numeric', month: '2-digit', day: '2-digit' })
   } catch {
     return new Date(unix * 1000).toLocaleDateString()
   }
@@ -624,18 +626,24 @@ const proxiedDomains = computed((): string[] => {
 
 const loadStatus = async () => {
   statusLoading.value = true
-  const [a, n] = await Promise.all([HttpUtils.get('api/acmeStatus'), HttpUtils.get('api/detectNginx')])
-  if (a.success && a.obj) acme.value = a.obj
-  if (n.success && n.obj) nginx.value = n.obj
-  statusLoading.value = false
-  statusLoaded.value = true
+  try {
+    const [a, n] = await Promise.all([HttpUtils.get('api/acmeStatus'), HttpUtils.get('api/detectNginx')])
+    if (a.success && a.obj) acme.value = a.obj
+    if (n.success && n.obj) nginx.value = n.obj
+    statusLoaded.value = true
+  } finally {
+    statusLoading.value = false
+  }
 }
 
 const loadCerts = async () => {
   certsLoading.value = true
-  const msg = await HttpUtils.get('api/certs')
-  certsLoading.value = false
-  if (msg.success) certs.value = Array.isArray(msg.obj) ? msg.obj : []
+  try {
+    const msg = await HttpUtils.get('api/certs')
+    if (msg.success) certs.value = Array.isArray(msg.obj) ? msg.obj : []
+  } finally {
+    certsLoading.value = false
+  }
   await loadSettings()
 }
 
@@ -653,12 +661,16 @@ onMounted(async () => {
 })
 
 const installAcme = async () => {
+  if (installing.value) return
   installing.value = true
-  const msg = await HttpUtils.post('api/installAcme', {}, { timeout: 10 * 60 * 1000 })
-  installing.value = false
-  if (msg.success && msg.obj) {
-    acme.value = msg.obj
-    push.success({ title: i18n.global.t('success'), duration: 5000, message: i18n.global.t('cert.acmeInstalledOk') })
+  try {
+    const msg = await HttpUtils.post('api/installAcme', {}, { timeout: 10 * 60 * 1000 })
+    if (msg.success && msg.obj) {
+      acme.value = msg.obj
+      push.success({ title: i18n.global.t('success'), duration: 5000, message: i18n.global.t('cert.acmeInstalledOk') })
+    }
+  } finally {
+    installing.value = false
   }
 }
 
@@ -674,17 +686,20 @@ const onApplied = async () => { await loadCerts() }
 const renew = ref<{ visible: boolean, cert: CertInfo | null, force: boolean, busy: boolean }>({ visible: false, cert: null, force: false, busy: false })
 const openRenew = (c: CertInfo) => { renew.value = { visible: true, cert: c, force: false, busy: false } }
 const doRenew = async () => {
-  if (!renew.value.cert) return
+  if (!renew.value.cert || renew.value.busy) return
   renew.value.busy = true
-  const msg = await HttpUtils.post('api/renewCert', { domain: renew.value.cert.domain, force: renew.value.force ? 'true' : 'false' }, { timeout: 10 * 60 * 1000 })
-  renew.value.busy = false
-  if (msg.success) {
-    push.success({
-      title: i18n.global.t('success'),
-      duration: 6000,
-      message: msg.obj?.renewed ? i18n.global.t('cert.renewed') : i18n.global.t('cert.notDue'),
-    })
-    renew.value.visible = false
+  try {
+    const msg = await HttpUtils.post('api/renewCert', { domain: renew.value.cert.domain, force: renew.value.force ? 'true' : 'false' }, { timeout: 10 * 60 * 1000 })
+    if (msg.success) {
+      push.success({
+        title: i18n.global.t('success'),
+        duration: 6000,
+        message: msg.obj?.renewed ? i18n.global.t('cert.renewed') : i18n.global.t('cert.notDue'),
+      })
+      renew.value.visible = false
+    }
+  } finally {
+    renew.value.busy = false
   }
   await loadCerts()
 }
@@ -695,11 +710,14 @@ const openDelete = (c: CertInfo) => {
   del.value = { visible: true, cert: c, busy: false }
 }
 const doDelete = async () => {
-  if (!del.value.cert) return
+  if (!del.value.cert || del.value.busy) return
   del.value.busy = true
-  const msg = await HttpUtils.post('api/deleteCert', { domain: del.value.cert.domain })
-  del.value.busy = false
-  if (msg.success) del.value.visible = false
+  try {
+    const msg = await HttpUtils.post('api/deleteCert', { domain: del.value.cert.domain })
+    if (msg.success) del.value.visible = false
+  } finally {
+    del.value.busy = false
+  }
   await loadCerts()
 }
 
@@ -713,15 +731,26 @@ const restarting = ref(false)
 const restartTarget = ref('')
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
+const isSafeHttpUrl = (value: string): boolean => {
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 const restartPanel = async (url: string) => {
+  if (restarting.value) return
   apply.value.visible = false
   // Settings were saved by applyCert / save; re-read them to know where the
   // panel will listen after the restart.
   await loadSettings()
   const s = settings.value
-  if (!url) {
+  let targetUrl = (url ?? '').trim()
+  if (!targetUrl || !isSafeHttpUrl(targetUrl)) {
     const behindNginx = s.webNginx === 'true'
-    url = panelURL({
+    targetUrl = panelURL({
       domain: s.webDomain ?? '',
       port: s.webPort ?? '',
       path: s.webPath ?? '/',
@@ -731,15 +760,20 @@ const restartPanel = async (url: string) => {
       page: 'domains',
     })
   }
-  restartTarget.value = url
+  restartTarget.value = targetUrl
   restarting.value = true
-  const msg = await HttpUtils.post('api/restartApp', {})
-  if (!msg.success) {
+  try {
+    const msg = await HttpUtils.post('api/restartApp', {})
+    if (!msg.success) {
+      restarting.value = false
+      return
+    }
+  } catch {
     restarting.value = false
     return
   }
   await sleep(4000)
-  window.location.replace(url)
+  window.location.replace(targetUrl)
 }
 </script>
 

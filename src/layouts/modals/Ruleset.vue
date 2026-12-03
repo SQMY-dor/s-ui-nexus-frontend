@@ -106,6 +106,7 @@
 <script lang="ts">
 import RandomUtil from '@/plugins/randomUtil'
 import { ruleset } from '@/types/rules'
+import { clonePlain } from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'index', 'outTags'],
@@ -121,7 +122,7 @@ export default {
     updateData() {
       if (this.$props.index != -1) {
         this.title = 'edit'
-        this.rule_set = <ruleset>JSON.parse(this.$props.data)
+        this.rule_set = <ruleset>(this.$props.data ? JSON.parse(this.$props.data) : { type: 'local', tag: '', format: 'binary' })
       } else {
         this.title = 'add'
         this.rule_set = <ruleset>{ type: 'local', tag: 'rs-' + RandomUtil.randomSeq(3), format: 'binary' }
@@ -141,14 +142,24 @@ export default {
     },
     saveChanges() {
       this.loading = true
-      this.$emit('save', this.rule_set)
-      this.loading = false
+      try {
+        this.$emit('save', clonePlain(this.rule_set))
+      } finally {
+        this.loading = false
+      }
     },
   },
   computed: {
     update_intervals: {
-      get() { return this.rule_set.update_interval != undefined ? parseInt(this.rule_set.update_interval.replace('d', '')) : 0 },
-      set(v: number) { this.rule_set.update_interval = v > 0 ? v + 'd' : undefined },
+      get() {
+        if (this.rule_set.update_interval == undefined) return 0
+        const parsed = Number.parseInt(String(this.rule_set.update_interval).replace('d', ''), 10)
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+      },
+      set(v: number) {
+        const parsed = Number(v)
+        this.rule_set.update_interval = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) + 'd' : undefined
+      },
     },
   },
   watch: {

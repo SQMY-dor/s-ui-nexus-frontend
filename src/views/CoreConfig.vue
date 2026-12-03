@@ -110,12 +110,20 @@ const tab = computed({
 const raw = ref('{}')
 const error = ref('')
 const loading = ref(false)
+let loadRequest = 0
 
 const load = async () => {
-  const response = await HttpUtils.get('api/config')
-  if (response.success) {
-    raw.value = JSON.stringify(response.obj?.config ?? response.obj ?? {}, null, 2)
-    error.value = ''
+  const requestId = ++loadRequest
+  loading.value = true
+  try {
+    const response = await HttpUtils.get('api/config')
+    if (requestId !== loadRequest) return
+    if (response.success) {
+      raw.value = JSON.stringify(response.obj?.config ?? response.obj ?? {}, null, 2)
+      error.value = ''
+    }
+  } finally {
+    if (requestId === loadRequest) loading.value = false
   }
 }
 

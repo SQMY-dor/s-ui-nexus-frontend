@@ -91,7 +91,7 @@
         <v-btn
           color="primary"
           variant="flat"
-          :disabled="!newData.oldPass || !newData.newUsername || !newData.newPass"
+          :disabled="!newData.oldPass || !newData.newUsername.trim() || !newData.newPass"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -135,7 +135,7 @@ export default {
     resetData() {
       this.showOldPass = false
       this.showNewPass = false
-      this.newData.id = this.$props.user.id
+      this.newData.id = this.$props.user?.id ?? 0
       this.newData.oldPass = ''
       this.newData.newUsername = ''
       this.newData.newPass = ''
@@ -145,14 +145,15 @@ export default {
       this.$emit('close')
     },
     saveChanges() {
-      if (this.newData.oldPass == '' || this.newData.newUsername == '' || this.newData.newPass == '') return
-      this.$emit('save', this.newData)
+      if (!this.newData.oldPass || !this.newData.newUsername.trim() || !this.newData.newPass) return
+      this.$emit('save', { ...this.newData, newUsername: this.newData.newUsername.trim() })
     },
   },
   watch: {
     visible(newValue) {
-      if (newValue) {
-        this.resetData()
+      this.resetData()
+      if (!newValue) {
+        this.newData.id = 0
       }
     },
   },

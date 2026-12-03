@@ -150,7 +150,7 @@ export interface Hysteria2 extends InboundBasics {
     url?: string
     rewrite_host?: boolean
     status_code?: number
-    headers?: Headers[]
+    headers?: Record<string, string>
     content?: string
   }
   brutal_debug?: boolean
@@ -191,7 +191,7 @@ type InterfaceMap = {
   direct: Direct
   mixed: Mixed
   socks: SOCKS
-  http: SOCKS
+  http: HTTP
   shadowsocks: Shadowsocks
   vmess: VMess
   trojan: Trojan
@@ -241,7 +241,8 @@ const defaultValues: Record<InType, Inbound> = {
   tproxy: <TProxy>{ type: InTypes.TProxy },
 }
 
-export function createInbound<T extends Inbound>(type: InType,json?: Partial<T>): Inbound {
-  const defaultObject: Inbound = { ...defaultValues[type] ?? {}, ...(json ?? {}) }
+export function createInbound<T extends Inbound>(type: InType, json?: Partial<T>): Inbound {
+  const defaults = structuredClone(defaultValues[type] ?? ({ type } as Inbound))
+  const defaultObject: Inbound = { ...defaults, ...(json ?? {}) }
   return defaultObject
 }

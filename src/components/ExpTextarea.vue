@@ -16,7 +16,7 @@
               rows="16"
               :counter="$t('count')"
               persistent-counter
-              :counter-value="(v: string) => v.split('\n').filter((l: string) => l.trim().length > 0).length"
+              :counter-value="(v: string) => (v || '').split('\n').filter((l: string) => l.trim().length > 0).length"
               spellcheck="false"
             ></v-textarea>
           </v-col>
@@ -33,30 +33,40 @@
 </template>
 
 <script lang="ts">
-
 export default {
-  props: ['visible', 'label', 'content'],
-  emits: ['update', 'close'],
+  props: ['modelValue', 'visible', 'label', 'content'],
+  emits: ['update:modelValue', 'update', 'close'],
   data() {
     return {
-      dialog: false,
       localText: '',
     }
   },
-  watch: {
-    visible(v) {
-      if (v) {
-        this.localText = this.content
-      }
+  computed: {
+    dialog: {
+      get(): boolean {
+        return Boolean(this.modelValue ?? this.visible)
+      },
+      set(value: boolean) {
+        this.$emit('update:modelValue', value)
+        if (!value) this.$emit('close')
+      },
     },
   },
-  computed: {
+  watch: {
+    dialog: {
+      immediate: true,
+      handler(v: boolean) {
+        if (v) {
+          this.localText = this.content ?? ''
+        }
+      },
+    },
   },
   methods: {
     saveChanges() {
       const unique = [
         ...new Set(
-          this.localText
+          (this.localText || '')
             .split('\n')
             .map((l: string) => l.trim())
             .filter((l: string) => l.length > 0)
@@ -66,10 +76,10 @@ export default {
       this.dialog = false
     },
     resetChanges() {
-      this.localText = this.content
+      this.localText = this.content ?? ''
     },
     closeModal() {
-      this.$emit('close')
+      this.dialog = false
     },
   },
 }

@@ -1,6 +1,6 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="780">
-    <v-card class="sui-modal-card">
+  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="780" :persistent="loading">
+    <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
@@ -14,6 +14,7 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          :disabled="loading"
           :aria-label="$t('actions.close')"
           @click="closeModal"
         />
@@ -141,13 +142,14 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
           color="primary"
           variant="flat"
           :loading="loading"
+          :disabled="loading || !isCountValid"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -164,6 +166,7 @@ import RandomUtil from '@/plugins/randomUtil'
 import { Client, createClient, randomConfigs } from '@/types/clients'
 import { i18n } from '@/locales'
 import Data from '@/store/modules/data'
+import { sortNumericIds } from './modalUtils'
 
 export default {
   props: ['visible', 'inboundTags', 'groups'],
@@ -176,19 +179,30 @@ export default {
         name: <any[]>[],
         desc: <any[]>[],
         group: '',
-        clientInbounds: [],
+        clientInbounds: <number[]>[],
         expiry: 0,
         Volume: 0,
         delayStart: false,
         autoReset: false,
         resetDays: 0,
       },
-      patterns: [
-        { title: i18n.global.t('bulk.random'), value: 'random' },
-        { title: i18n.global.t('bulk.order'), value: 'order' },
-      ],
       loading: false,
     }
+  },
+  computed: {
+    patterns() {
+      return [
+        { title: i18n.global.t('bulk.random'), value: 'random' },
+        { title: i18n.global.t('bulk.order'), value: 'order' },
+      ]
+    },
+    normalizedCount(): number {
+      const parsed = Number(this.count)
+      return Number.isInteger(parsed) ? parsed : Math.floor(parsed)
+    },
+    isCountValid(): boolean {
+      return Number.isInteger(this.normalizedCount) && this.normalizedCount >= 1 && this.normalizedCount <= 100
+    },
   },
   methods: {
     resetData() {
@@ -207,61 +221,71 @@ export default {
       }
     },
     closeModal() {
+      if (this.loading) return
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible) return
-      if (this.bulkData.name.findIndex(n => typeof n == 'object') == -1) {
+      if (!this.$props.visible || this.loading || !this.isCountValid) return
+      const count = this.normalizedCount
+      const hasDynamicNameToken = this.bulkData.name.some(n => n != null && typeof n === 'object')
+      if (count > 1 && this.bulkData.name.length > 0 && !hasDynamicNameToken) {
         push.error(i18n.global.t('error.dplData'))
         return
       }
       this.clients = []
       this.loading = true
-      for (let i = 0; i < this.count; i++) {
-        const name = this.genByPattern(this.bulkData.name, i)
-        this.clients.push(createClient({
-          enable: true,
-          name: name,
-          config: randomConfigs(name),
-          inbounds: this.bulkData.clientInbounds.length > 0 ? this.bulkData.clientInbounds.sort() : [],
-          links: [],
-          volume: this.bulkData.Volume * (1024 ** 3),
-          expiry: (this.bulkData.delayStart && !this.bulkData.autoReset) ? 0 : this.bulkData.expiry,
-          up: 0,
-          down: 0,
-          desc: this.genByPattern(this.bulkData.desc, i),
-          group: this.bulkData.group,
-          delayStart: this.bulkData.delayStart,
-          autoReset: this.bulkData.autoReset,
-          resetDays: this.bulkData.resetDays,
-        }))
-      }
-      // Check duplicate names
-      const isDuplicateName = Data().checkBulkClientNames(this.clients.map(c => c.name))
-      if (isDuplicateName) {
+      try {
+        const sortedInbounds = sortNumericIds(this.bulkData.clientInbounds)
+        const volume = Number.isFinite(Number(this.bulkData.Volume)) && Number(this.bulkData.Volume) > 0
+          ? Math.round(Number(this.bulkData.Volume) * (1024 ** 3))
+          : 0
+        const needsResetDays = this.bulkData.delayStart || this.bulkData.autoReset
+        const resetDays = needsResetDays
+          ? Math.max(1, Number.isFinite(Number(this.bulkData.resetDays)) ? Math.floor(Number(this.bulkData.resetDays)) : 1)
+          : 0
+        for (let i = 0; i < count; i++) {
+          const name = this.genByPattern(this.bulkData.name, i)
+          this.clients.push(createClient({
+            enable: true,
+            name: name,
+            config: randomConfigs(name),
+            inbounds: [...sortedInbounds],
+            links: [],
+            volume,
+            expiry: (this.bulkData.delayStart && !this.bulkData.autoReset) ? 0 : this.bulkData.expiry,
+            up: 0,
+            down: 0,
+            desc: this.bulkData.desc.length > 0 ? this.genByPattern(this.bulkData.desc, i) : '',
+            group: this.bulkData.group,
+            delayStart: this.bulkData.delayStart,
+            autoReset: this.bulkData.autoReset,
+            resetDays,
+          }))
+        }
+        // Check duplicate names
+        const isDuplicateName = Data().checkBulkClientNames(this.clients.map(c => c.name))
+        if (isDuplicateName) return
+        const success = await Data().save('clients', 'addbulk', this.clients)
+        if (success) this.$emit('close')
+      } finally {
         this.loading = false
-        return
       }
-      const success = await Data().save('clients', 'addbulk', this.clients)
-      if (success) this.closeModal()
-      this.loading = false
     },
     genByPattern(pattern: any[], order: number) {
-      if (pattern.length == 0) return RandomUtil.randomSeq(8)
+      if (!Array.isArray(pattern) || pattern.length == 0) return RandomUtil.randomSeq(8)
       let result = ''
       pattern.forEach(p => {
-        switch (typeof p) {
-          case 'object':
-            switch (p.value) {
-              case 'random':
-                result += RandomUtil.randomSeq(8)
-                break
-              case 'order':
-                result += order + 1
-            }
-            break
-          default:
-            result += p
+        if (p != null && typeof p === 'object') {
+          switch (p.value) {
+            case 'random':
+              result += RandomUtil.randomSeq(8)
+              break
+            case 'order':
+              result += order + 1
+              break
+          }
+        } else if (p != null) {
+          result += String(p)
         }
       })
       return result
@@ -270,10 +294,9 @@ export default {
       this.bulkData.expiry = v
     },
     setAllInbounds() {
-      this.bulkData.clientInbounds = this.inboundTags.map((i: any) => i.value).sort()
+      this.bulkData.clientInbounds = sortNumericIds((this.inboundTags ?? []).map((i: any) => i.value))
     },
   },
-  computed: {},
   watch: {
     visible(newValue) {
       if (newValue) {

@@ -5,7 +5,23 @@
         <v-text-field v-model="data.uuid" label="UUID" hide-details></v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-text-field v-model="data.password" :label="$t('types.pw')" hide-details></v-text-field>
+        <v-text-field
+          v-model="data.password"
+          :type="showPassword ? 'text' : 'password'"
+          :label="$t('types.pw')"
+          hide-details>
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showPassword"
+              @click="showPassword = !showPassword"
+            />
+          </template>
+        </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <Network :data="data" />
@@ -40,22 +56,22 @@
     <v-row>
       <v-col cols="12" sm="6" md="4" v-if="direction == 'in'">
         <v-text-field
-        :label="$t('types.tuic.authTimeout')"
-        hide-details
-        type="number"
-        :suffix="$t('date.s')"
-        min="1"
-        v-model.number="auth_timeout">
+          :label="$t('types.tuic.authTimeout')"
+          hide-details
+          type="number"
+          :suffix="$t('date.s')"
+          min="1"
+          v-model.number="auth_timeout">
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
-        :label="$t('types.tuic.hb')"
-        hide-details
-        type="number"
-        :suffix="$t('date.s')"
-        min="1"
-        v-model.number="heartbeat">
+          :label="$t('types.tuic.hb')"
+          hide-details
+          type="number"
+          :suffix="$t('date.s')"
+          min="1"
+          v-model.number="heartbeat">
         </v-text-field>
       </v-col>
     </v-row>
@@ -64,11 +80,13 @@
 
 <script lang="ts">
 import Network from '@/components/Network.vue'
+import { formatDuration, parseDuration } from '../helpers'
 
 export default {
   props: ['direction', 'data'],
   data() {
     return {
+      showPassword: false,
       congestion_controls: [
         "cubic","new_reno", "bbr"
       ]
@@ -76,12 +94,12 @@ export default {
   },
   computed: {
     auth_timeout: {
-      get() { return this.$props.data.auth_timeout ? parseInt(this.$props.data.auth_timeout.replace('s','')) : '' },
-      set(newValue:number) { this.$props.data.auth_timeout = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.$props.data?.auth_timeout, 's', '') },
+      set(newValue: number) { this.$props.data.auth_timeout = formatDuration(newValue, 's', 1) }
     },
     heartbeat: {
-      get() { return this.$props.data.heartbeat ? parseInt(this.$props.data.heartbeat.replace('s','')) : '' },
-      set(newValue:number) { this.$props.data.heartbeat = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.$props.data?.heartbeat, 's', '') },
+      set(newValue: number) { this.$props.data.heartbeat = formatDuration(newValue, 's', 1) }
     }
   },
   components: { Network }

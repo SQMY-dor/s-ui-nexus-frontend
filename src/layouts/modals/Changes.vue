@@ -31,7 +31,7 @@
               v-model="user"
               hide-details
               :label="$t('admin.actor')"
-              :items="['', 'DepleteJob', ...admins]"
+              :items="['', 'DepleteJob', ...(admins ?? [])]"
               @update:model-value="loadData"
             />
           </v-col>
@@ -87,7 +87,7 @@
             </template>
             <template v-slot:item.action="{ value }">
               <v-chip :color="actionColor(value)" variant="outlined" size="small">
-                {{ $t('actions.' + value) }}
+                {{ $te('actions.' + value) ? $t('actions.' + value) : value }}
               </v-chip>
             </template>
             <template v-slot:expanded-row="{ columns, item }">
@@ -127,33 +127,29 @@ export default {
   data() {
     return {
       loading: false,
+      requestSeq: 0,
       changes: <any[]>[],
       user: '',
       key: '',
       chngCount: 10,
-      expanded: [],
-      changesHeaders: [
-        { title: 'ID', key: 'id' },
-        { title: i18n.global.t('admin.date') + ' - ' + i18n.global.t('admin.time'), key: 'dateTime' },
-        { title: i18n.global.t('admin.actor'), key: 'Actor' },
-        { title: i18n.global.t('admin.key'), key: 'key' },
-        { title: i18n.global.t('admin.action'), key: 'action' },
-      ],
     }
   },
   methods: {
     async loadData() {
+      const seq = ++this.requestSeq
       this.loading = true
       try {
         const data = await HttpUtils.get('api/changes', { a: this.user, k: this.key, c: this.chngCount })
+        if (seq !== this.requestSeq || !this.$props.visible) return
         if (data.success) {
-          this.changes = data.obj ?? []
+          this.changes = Array.isArray(data.obj) ? data.obj : []
         }
       } finally {
-        this.loading = false
+        if (seq === this.requestSeq) this.loading = false
       }
     },
     dateFormatted(dt: number): string {
+      if (!dt || !Number.isFinite(dt)) return '-'
       const date = new Date(dt * 1000)
       return date.toLocaleString(this.locale)
     },
@@ -179,6 +175,15 @@ export default {
     },
   },
   computed: {
+    changesHeaders() {
+      return [
+        { title: 'ID', key: 'id' },
+        { title: i18n.global.t('admin.date') + ' - ' + i18n.global.t('admin.time'), key: 'dateTime' },
+        { title: i18n.global.t('admin.actor'), key: 'Actor' },
+        { title: i18n.global.t('admin.key'), key: 'key' },
+        { title: i18n.global.t('admin.action'), key: 'action' },
+      ]
+    },
     locale() {
       const l = i18n.global.locale.value
       switch (l) {
@@ -193,8 +198,10 @@ export default {
   },
   watch: {
     visible(newValue) {
+      this.requestSeq++
+      this.loading = false
       this.changes = []
-      this.user = this.$props.actor
+      this.user = this.$props.actor ?? ''
       this.key = ''
       this.chngCount = 10
       if (newValue) {

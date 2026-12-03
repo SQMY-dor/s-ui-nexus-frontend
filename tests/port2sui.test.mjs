@@ -57,6 +57,7 @@ test('inbound cap: GiB form value round-trips, junk is unlimited', () => {
   assert.equal(gbToBytes(''), 0)
   assert.equal(gbToBytes(-3), 0)
   assert.equal(gbToBytes('abc'), 0)
+  assert.equal(gbToBytes('1.5abc'), 0)
   assert.equal(bytesToGb(1610612736), 1.5)
   assert.equal(bytesToGb(0), 0)
   assert.equal(bytesToGb(undefined), 0)

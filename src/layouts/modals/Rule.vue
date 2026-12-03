@@ -82,6 +82,7 @@
               :items="actions"
               :label="$t('admin.action')"
               hide-details
+              @update:model-value="onActionChange"
             />
           </v-col>
           <v-col v-if="logical" cols="12" sm="6" md="4">
@@ -132,7 +133,7 @@
                 v-model.number="ruleData.override_port"
                 type="number"
                 min="0"
-                max="65534"
+                max="65535"
                 :label="$t('types.direct.overridePort')"
                 hide-details
               />
@@ -247,6 +248,9 @@
 <script lang="ts">
 import { logicalRule, rule, actionKeys } from '@/types/rules'
 import RuleOptions from '@/components/Rule.vue'
+import { clonePlain } from './modalUtils'
+
+const routeActionKeys = [...actionKeys, 'network_strategy', 'fallback_delay']
 
 export default {
   props: ['visible', 'data', 'index', 'clients', 'inTags', 'outTags', 'rsTags'],
@@ -293,11 +297,20 @@ export default {
     }
   },
   methods: {
+    onActionChange(action: string) {
+      if (action === 'route' && !this.ruleData.outbound) {
+        this.ruleData.outbound = this.$props.outTags?.[0] ?? 'direct'
+      }
+    },
     updateData() {
       if (this.$props.index != -1) {
-        const newData = JSON.parse(this.$props.data)
+        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
         if (newData.type) {
           this.ruleData = newData
+          if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
+            this.ruleData.rules = [<rule>{}]
+          }
+          if (!this.ruleData.mode) this.ruleData.mode = 'and'
         } else {
           this.ruleData = {
             type: 'simple',
@@ -305,7 +318,7 @@ export default {
             rules: <rule[]>[{}],
           }
           Object.keys(newData).forEach(key => {
-            if (actionKeys.includes(key)) {
+            if (routeActionKeys.includes(key)) {
               this.ruleData[key] = newData[key]
             } else {
               this.ruleData.rules[0][key] = newData[key]
@@ -320,60 +333,64 @@ export default {
           rules: <rule[]>[{}],
           invert: false,
           action: 'route',
-          outbound: this.$props.outTags[0] ?? 'direct',
+          outbound: this.$props.outTags?.[0] ?? 'direct',
         }
         this.title = 'add'
       }
     },
     closeModal() {
-      this.updateData()
       this.$emit('close')
     },
     saveChanges() {
       this.loading = true
-      let newRule = <any>{
-        action: this.ruleData.action,
-        invert: this.ruleData.invert ? this.ruleData.invert : undefined,
-      }
+      try {
+        let newRule = <any>{
+          action: this.ruleData.action,
+          invert: this.ruleData.invert ? this.ruleData.invert : undefined,
+        }
 
-      // Filter action data
-      switch (newRule.action) {
-        case 'route':
-          newRule.outbound = this.ruleData.outbound
-          break
-        case 'route-options':
-          newRule.override_address = this.ruleData.override_address?.length > 0 ? this.ruleData.override_address : undefined
-          newRule.override_port = this.ruleData?.override_port > 0 ? this.ruleData.override_port : undefined
-          newRule.network_strategy = this.ruleData.network_strategy?.length > 0 ? this.ruleData.network_strategy : undefined
-          newRule.fallback_delay = this.ruleData.fallback_delay?.length > 0 ? this.ruleData.fallback_delay : undefined
-          newRule.udp_disable_domain_unmapping = this.ruleData.udp_disable_domain_unmapping ? true : undefined
-          newRule.udp_connect = this.ruleData.udp_connect ? true : undefined
-          newRule.udp_timeout = this.ruleData.udp_timeout?.length > 0 ? this.ruleData.udp_timeout : undefined
-          break
-        case 'reject':
-          newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
-          newRule.no_drop = this.ruleData.no_drop ? true : undefined
-          break
-        case 'sniff':
-          newRule.sniffer = this.ruleData.sniffer?.length > 0 ? this.ruleData.sniffer : undefined
-          newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
-          break
-        case 'resolve':
-          newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
-          newRule.server = this.ruleData.server?.length > 0 ? this.ruleData.server : undefined
-          break
-      }
+        // Filter action data
+        switch (newRule.action) {
+          case 'route':
+            newRule.outbound = this.ruleData.outbound
+            break
+          case 'route-options': {
+            const overridePort = Number(this.ruleData?.override_port)
+            newRule.override_address = this.ruleData.override_address?.length > 0 ? this.ruleData.override_address : undefined
+            newRule.override_port = Number.isInteger(overridePort) && overridePort >= 1 && overridePort <= 65535 ? overridePort : undefined
+            newRule.network_strategy = this.ruleData.network_strategy?.length > 0 ? this.ruleData.network_strategy : undefined
+            newRule.fallback_delay = this.ruleData.fallback_delay?.length > 0 ? this.ruleData.fallback_delay : undefined
+            newRule.udp_disable_domain_unmapping = this.ruleData.udp_disable_domain_unmapping ? true : undefined
+            newRule.udp_connect = this.ruleData.udp_connect ? true : undefined
+            newRule.udp_timeout = this.ruleData.udp_timeout?.length > 0 ? this.ruleData.udp_timeout : undefined
+            break
+          }
+          case 'reject':
+            newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
+            newRule.no_drop = this.ruleData.no_drop ? true : undefined
+            break
+          case 'sniff':
+            newRule.sniffer = this.ruleData.sniffer?.length > 0 ? [...this.ruleData.sniffer] : undefined
+            newRule.timeout = this.ruleData.timeout?.length > 0 ? this.ruleData.timeout : undefined
+            break
+          case 'resolve':
+            newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
+            newRule.server = this.ruleData.server?.length > 0 ? this.ruleData.server : undefined
+            break
+        }
 
-      // Add rules
-      if (this.ruleData.type == 'simple') {
-        newRule = { ...this.ruleData.rules[0], ...newRule }
-      } else {
-        newRule.type = 'logical'
-        newRule.mode = this.ruleData.mode
-        newRule.rules = this.ruleData.rules
+        // Add rules
+        if (this.ruleData.type == 'simple') {
+          newRule = { ...clonePlain(this.ruleData.rules?.[0] ?? {}), ...newRule }
+        } else {
+          newRule.type = 'logical'
+          newRule.mode = this.ruleData.mode || 'and'
+          newRule.rules = clonePlain(this.ruleData.rules ?? [{}])
+        }
+        this.$emit('save', newRule)
+      } finally {
+        this.loading = false
       }
-      this.$emit('save', newRule)
-      this.loading = false
     },
     deleteRule(index: number) {
       this.ruleData.rules.splice(index, 1)
@@ -384,6 +401,10 @@ export default {
       get() { return this.ruleData.type == 'logical' },
       set(v: boolean) {
         this.ruleData.type = v ? 'logical' : 'simple'
+        if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
+          this.ruleData.rules = [<rule>{}]
+        }
+        if (v && !this.ruleData.mode) this.ruleData.mode = 'and'
       },
     },
   },

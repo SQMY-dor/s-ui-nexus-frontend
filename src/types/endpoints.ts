@@ -57,6 +57,7 @@ export interface WireGuard extends EndpointBasics, Dial {
   mtu?: number
   address: string[]
   private_key: string
+  private_key_set?: boolean
   listen_port: number
   tunnel_ipv4_cidr?: string
   tunnel_ipv6_cidr?: string
@@ -136,8 +137,8 @@ const defaultValues: Record<EpType, Endpoint> = {
   tailscale: { type: EpTypes.Tailscale, domain_resolver: 'local' },
 }
 
-export function createEndpoint<T extends Endpoint>(type: string,json?: Partial<T>): Endpoint {
-  const defaults = JSON.parse(JSON.stringify(defaultValues[type] || { type }))
+export function createEndpoint<T extends Endpoint>(type: string, json?: Partial<T>): Endpoint {
+  const defaults = structuredClone(defaultValues[type] ?? { type })
   const defaultObject: Endpoint = { ...defaults, ...(json || {}) }
   return defaultObject
 }

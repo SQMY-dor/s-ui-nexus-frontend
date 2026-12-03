@@ -53,6 +53,7 @@
 <script lang="ts">
 import { HTTP } from '../../types/transport'
 import Headers from '../Headers.vue'
+import { formatDuration, parseDuration } from '../helpers'
 export default {
   props: ['transport'],
   data() {
@@ -62,19 +63,19 @@ export default {
   },
   computed: {
     Http(): HTTP {
-      return <HTTP> this.$props.transport?? {}
+      return <HTTP> (this.$props.transport ?? {})
     },
     hosts: {
       get() { return this.Http.host ? this.Http.host.join(',') : '' },
       set(newValue:string) { this.$props.transport.host = newValue.length>0 ? newValue.split(',') : [] }
     },
     idle_timeout: {
-      get() { return this.Http.idle_timeout ? parseInt(this.Http.idle_timeout.replace('s','')) : '' },
-      set(newValue:number) { this.$props.transport.idle_timeout = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.Http.idle_timeout, 's', '') },
+      set(newValue: number) { this.$props.transport.idle_timeout = formatDuration(newValue, 's', 1) }
     },
     ping_timeout: {
-      get() { return this.Http.ping_timeout ? parseInt(this.Http.ping_timeout.replace('s','')) : '' },
-      set(newValue:number) { this.$props.transport.ping_timeout = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.Http.ping_timeout, 's', '') },
+      set(newValue: number) { this.$props.transport.ping_timeout = formatDuration(newValue, 's', 1) }
     }
   },
   components: { Headers }

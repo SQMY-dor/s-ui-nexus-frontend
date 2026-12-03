@@ -246,14 +246,14 @@
 
 <script lang="ts">
 import { oTls, defaultOutTls } from '@/types/tls'
+import { cloneDefault, formatDuration, parseDuration } from '../helpers'
 export default {
   props: ['outbound'],
   data() {
     return {
       menu: false,
-      usePath: this.$props.outbound?.tls?.certificate? 1:0,
-      useEchPath: this.$props.outbound?.tls.ech?.config? 1:0,
-      defaults: defaultOutTls,
+      usePath: this.$props.outbound?.tls?.certificate ? 1 : 0,
+      useEchPath: this.$props.outbound?.tls?.ech?.config ? 1 : 0,
       alpn: [
         { title: "H3", value: 'h3' },
         { title: "H2", value: 'h2' },
@@ -293,32 +293,55 @@ export default {
       ]
     }
   },
+  watch: {
+    outbound(next: any) {
+      this.usePath = next?.tls?.certificate ? 1 : 0
+      this.useEchPath = next?.tls?.ech?.config ? 1 : 0
+    }
+  },
   computed: {
     tls(): oTls {
-      return <oTls> this.$props.outbound.tls
+      return (this.$props.outbound?.tls ?? {}) as oTls
     },
     tlsEnable: {
-      get() { return Object.hasOwn(this.tls, 'enabled') ? this.tls.enabled : false },
-      set(newValue: boolean) { this.$props.outbound.tls = newValue ? { enabled: true } : { enabled: false } }
+      get() {
+        const raw = this.$props.outbound?.tls
+        return raw != null && typeof raw === 'object' && Object.hasOwn(raw, 'enabled') ? Boolean(raw.enabled) : false
+      },
+      set(newValue: boolean) {
+        if (!this.$props.outbound) return
+        this.$props.outbound.tls = newValue ? { enabled: true } : { enabled: false }
+      }
     },
     disable_sni: {
       get() { return this.tls.disable_sni ?? false },
-      set(newValue: boolean) { this.$props.outbound.tls.disable_sni = newValue ? true : undefined }
+      set(newValue: boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.disable_sni = newValue ? true : undefined
+      }
     },
     insecure: {
       get() { return this.tls.insecure ?? false },
-      set(newValue: boolean) { this.$props.outbound.tls.insecure = newValue ? true : undefined }
+      set(newValue: boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.insecure = newValue ? true : undefined
+      }
     },
     tlsOptional(): boolean {
-      return !['hysteria','hysteria2','tuic','shadowtls', 'anytls', 'naive'].includes(this.$props.outbound.type)
+      return !['hysteria','hysteria2','tuic','shadowtls', 'anytls', 'naive'].includes(this.$props.outbound?.type)
     },
     echConfigText: {
       get(): string { return this.tls.ech?.config ? this.tls.ech.config.join('\n') : '' },
-      set(newValue:string) { if (this.tls.ech) this.tls.ech.config = newValue.split('\n') }
+      set(newValue:string) {
+        if (this.tls.ech) {
+          this.tls.ech.config = newValue.trim().length > 0 ? newValue.split('\n') : undefined
+        }
+      }
     },
     optionCert: {
       get(): boolean { return this.tls.certificate != undefined || this.tls.certificate_path != undefined },
       set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
         this.usePath = 0
         if (v) {
           this.$props.outbound.tls.certificate_path = ""
@@ -330,39 +353,65 @@ export default {
     },
     optionSNI: {
       get(): boolean { return this.tls.server_name != undefined },
-      set(v:boolean) { this.$props.outbound.tls.server_name = v ? '' : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.server_name = v ? '' : undefined
+      }
     },
     optionALPN: {
       get(): boolean { return this.tls.alpn != undefined },
-      set(v:boolean) { this.$props.outbound.tls.alpn = v ? defaultOutTls.alpn : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.alpn = v ? cloneDefault(defaultOutTls.alpn) : undefined
+      }
     },
     optionMinV: {
       get(): boolean { return this.tls.min_version != undefined },
-      set(v:boolean) { this.$props.outbound.tls.min_version = v ? defaultOutTls.min_version : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.min_version = v ? defaultOutTls.min_version : undefined
+      }
     },
     optionMaxV: {
       get(): boolean { return this.tls.max_version != undefined },
-      set(v:boolean) { this.$props.outbound.tls.max_version = v ? defaultOutTls.max_version : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.max_version = v ? defaultOutTls.max_version : undefined
+      }
     },
     optionCS: {
       get(): boolean { return this.tls.cipher_suites != undefined },
-      set(v:boolean) { this.$props.outbound.tls.cipher_suites = v ? defaultOutTls.cipher_suites : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.cipher_suites = v ? cloneDefault(defaultOutTls.cipher_suites) : undefined
+      }
     },
     optionFP: {
       get(): boolean { return this.tls.utls != undefined },
-      set(v:boolean) { this.$props.outbound.tls.utls = v ? defaultOutTls.utls : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.utls = v ? cloneDefault(defaultOutTls.utls) : undefined
+      }
     },
     optionReality: {
       get(): boolean { return this.tls.reality != undefined },
-      set(v:boolean) { this.$props.outbound.tls.reality = v ? defaultOutTls.reality : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.reality = v ? cloneDefault(defaultOutTls.reality) : undefined
+      }
     },
     optionEch: {
       get(): boolean { return this.tls.ech != undefined },
-      set(v:boolean) { this.$props.outbound.tls.ech = v ? defaultOutTls.ech : undefined }
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
+        this.useEchPath = 0
+        this.$props.outbound.tls.ech = v ? cloneDefault(defaultOutTls.ech) : undefined
+      }
     },
     optionFragment: {
       get(): boolean { return this.tls.fragment != undefined },
-      set(v:boolean) { 
+      set(v:boolean) {
+        if (!this.$props.outbound?.tls) return
         if (v) {
           this.$props.outbound.tls.fragment = false
         } else {
@@ -373,8 +422,11 @@ export default {
       }
     },
     fragmentFallbackDelay: {
-      get(): number { return parseInt(this.tls.fragment_fallback_delay?.replace('ms','')?? '500')?? 500 },
-      set(v:number) { this.$props.outbound.tls.fragment_fallback_delay = v>0 ? `${v}ms` : undefined }
+      get(): number { return parseDuration(this.tls.fragment_fallback_delay, 'ms', 500) },
+      set(v:number) {
+        if (!this.$props.outbound?.tls) return
+        this.$props.outbound.tls.fragment_fallback_delay = formatDuration(v, 'ms', 1)
+      }
     }
   }
 }

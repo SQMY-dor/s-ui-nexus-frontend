@@ -6,6 +6,7 @@
         :label="$t('stats.upload')"
         hide-details
         type="number"
+        min="0"
         :suffix="$t('stats.Mbps')"
         v-model.number="up_mbps">
         </v-text-field>
@@ -25,15 +26,39 @@
       <v-col cols="12" sm="6" md="4">
        <v-text-field
        :label="$t('types.hy.obfs')"
+        :type="showObfs ? 'text' : 'password'"
         hide-details
         v-model="data.obfs">
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showObfs ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showObfs ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showObfs"
+              @click="showObfs = !showObfs"
+            />
+          </template>
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="direction=='out'">
         <v-text-field
         :label="$t('types.hy.auth')"
+        :type="showAuth ? 'text' : 'password'"
         hide-details
         v-model="data.auth_str">
+          <template #append-inner>
+            <v-btn
+              type="button"
+              :icon="showAuth ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+              variant="text"
+              size="x-small"
+              :aria-label="showAuth ? $t('ui.hidePassword') : $t('ui.showPassword')"
+              :aria-pressed="showAuth"
+              @click="showAuth = !showAuth"
+            />
+          </template>
         </v-text-field>
       </v-col>
     </v-row>
@@ -118,6 +143,8 @@ export default {
   data() {
     return {
       menu: false,
+      showObfs: false,
+      showAuth: false,
     }
   },
   computed: {
@@ -139,19 +166,20 @@ export default {
     },
     down_mbps: {
       get() { return this.$props.data.down_mbps ? this.$props.data.down_mbps : 0 },
-      set(newValue:any) {
-        if (newValue.length != 0 ){
-          this.$props.data.down_mbps = newValue
-          this.$props.data.down = "" + newValue + " Mbps"
+      set(newValue: any) {
+        const n = newValue === '' || newValue == null ? Number.NaN : Number(newValue)
+        if (Number.isFinite(n) && n > 0) {
+          this.$props.data.down_mbps = n
+          this.$props.data.down = `${n} Mbps`
         } else {
           this.$props.data.down_mbps = 0
-          this.$props.data.down = "0 Mbps"
+          this.$props.data.down = '0 Mbps'
         }
       }
     },
     up_mbps: {
       get() { return this.$props.data.up_mbps ? this.$props.data.up_mbps : 0 },
-      set(newValue:number) { this.$props.data.up_mbps = newValue > 0 ? newValue : 0 }
+      set(newValue: number) { this.$props.data.up_mbps = Number.isFinite(newValue) && newValue > 0 ? newValue : 0 }
     },
   },
   components: { Network }

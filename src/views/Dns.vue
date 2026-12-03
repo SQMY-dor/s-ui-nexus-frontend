@@ -482,49 +482,53 @@
 
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
-import { computed, ref, watch, onBeforeMount } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DnsVue from '@/layouts/modals/Dns.vue'
 import DnsRuleVue from '@/layouts/modals/DnsRule.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { Config } from '@/types/config'
 import { actionDnsRuleKeys, dnsRule } from '@/types/dns'
 import { FindDiff } from '@/plugins/utils'
 
-const oldConfig = ref<Record<string, any>>({})
+const cloneDns = (rawDns: any): Record<string, any> => {
+  const copy = rawDns && typeof rawDns === 'object' ? JSON.parse(JSON.stringify(rawDns)) : {}
+  if (!Array.isArray(copy.servers)) copy.servers = []
+  if (!Array.isArray(copy.rules)) copy.rules = []
+  return copy
+}
+
+const dns = ref<Record<string, any>>({ servers: [], rules: [] })
+const oldDns = ref<Record<string, any>>({ servers: [], rules: [] })
+const initialized = ref(false)
 const loading = ref(false)
 
-const appConfig = computed((): Config => {
-  return <Config> Data().config
-})
+const syncFromStore = (cfg: any) => {
+  const snapshot = cloneDns(cfg?.dns)
+  dns.value = JSON.parse(JSON.stringify(snapshot))
+  oldDns.value = JSON.parse(JSON.stringify(snapshot))
+}
 
 const ensureDnsStructure = () => {
-  const cfg = appConfig.value as any
-  if (!cfg || typeof cfg !== 'object') return
-  if (!cfg.dns) cfg.dns = { servers: [], rules: [] }
-  if (!Array.isArray(cfg.dns.servers)) cfg.dns.servers = []
-  if (!Array.isArray(cfg.dns.rules)) cfg.dns.rules = []
+  if (!dns.value || typeof dns.value !== 'object') dns.value = { servers: [], rules: [] }
+  if (!Array.isArray(dns.value.servers)) dns.value.servers = []
+  if (!Array.isArray(dns.value.rules)) dns.value.rules = []
 }
 
 watch(
-  () => Data().lastLoad,
-  () => {
-    ensureDnsStructure()
+  () => [Data().lastLoad, Data().config] as const,
+  ([lastLoad, cfg]) => {
+    if (lastLoad === 0) {
+      if (!initialized.value) loading.value = true
+      return
+    }
+    if (!initialized.value || FindDiff.deepCompare(dns.value, oldDns.value)) {
+      syncFromStore(cfg)
+      initialized.value = true
+    }
+    loading.value = false
   },
   { immediate: true },
 )
-
-onBeforeMount(async () => {
-  ensureDnsStructure()
-
-  loading.value = true
-  while (Data().lastLoad === 0) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  ensureDnsStructure()
-  oldConfig.value = JSON.parse(JSON.stringify(Data().config))
-  loading.value = false
-})
 
 const tsTags = computed((): string[] => {
   return (Data().endpoints ?? []).filter((e: any) => e.type === 'tailscale').map((e: any) => e.tag)
@@ -539,15 +543,18 @@ const clients = computed((): string[] => {
 })
 
 const stateChange = computed(() => {
-  return FindDiff.deepCompare(appConfig.value.dns, oldConfig.value.dns)
+  return FindDiff.deepCompare(dns.value, oldDns.value)
 })
 
 const saveConfig = async () => {
   if (loading.value) return
   loading.value = true
   try {
-    const success = await Data().save('config', 'set', appConfig.value)
-    if (success) oldConfig.value = JSON.parse(JSON.stringify(Data().config))
+    ensureDnsStructure()
+    const nextConfig: Record<string, any> = JSON.parse(JSON.stringify(Data().config ?? {}))
+    nextConfig.dns = JSON.parse(JSON.stringify(dns.value))
+    const success = await Data().save('config', 'set', nextConfig)
+    if (success) syncFromStore(Data().config)
   } finally {
     loading.value = false
   }
@@ -558,10 +565,6 @@ const inboundTags = computed((): string[] => {
     ...(Data().inbounds ?? []).map((o: any) => o.tag),
     ...(Data().endpoints ?? []).filter((e: any) => e.listen_port > 0).map((e: any) => e.tag),
   ]
-})
-
-const dns = computed((): any => {
-  return appConfig.value?.dns ?? { servers: [], rules: [] }
 })
 
 const dnsServers = computed((): any[] => {
@@ -578,7 +581,7 @@ const finalDns = computed({
   },
   set(v: string) {
     ensureDnsStructure()
-    appConfig.value.dns.final = v.length > 0 ? v : undefined
+    dns.value.final = v.length > 0 ? v : undefined
   },
 })
 
@@ -587,7 +590,7 @@ const dnsRules = computed((): any[] => {
 })
 
 const ruleSets = computed((): string[] => {
-  return appConfig.value?.route?.rule_set?.map((r: any) => r.tag) ?? []
+  return Data().config?.route?.rule_set?.map((r: any) => r.tag) ?? []
 })
 
 const formatDnsServerAddress = (item: any): string => {
@@ -662,6 +665,7 @@ const dnsModal = ref({
 })
 
 const showDnsModal = (index: number) => {
+  if (index !== -1 && (index < 0 || index >= dnsServers.value.length)) return
   dnsModal.value.index = index
   dnsModal.value.data = index === -1 ? '' : JSON.stringify(dnsServers.value[index])
   dnsModal.value.visible = true
@@ -674,9 +678,9 @@ const closeDnsModal = () => {
 const saveDnsModal = (data: any) => {
   ensureDnsStructure()
   if (dnsModal.value.index === -1) {
-    appConfig.value.dns.servers.push(data)
-  } else {
-    appConfig.value.dns.servers[dnsModal.value.index] = data
+    dns.value.servers.push(data)
+  } else if (dnsModal.value.index >= 0 && dnsModal.value.index < dns.value.servers.length) {
+    dns.value.servers[dnsModal.value.index] = data
   }
   dnsModal.value.visible = false
 }
@@ -688,6 +692,7 @@ const dnsRuleModal = ref({
 })
 
 const showDnsRuleModal = (index: number) => {
+  if (index !== -1 && (index < 0 || index >= dnsRules.value.length)) return
   dnsRuleModal.value.index = index
   dnsRuleModal.value.data = index === -1 ? '' : JSON.stringify(dnsRules.value[index])
   dnsRuleModal.value.visible = true
@@ -700,9 +705,9 @@ const closeDnsRuleModal = () => {
 const saveDnsRuleModal = (data: dnsRule) => {
   ensureDnsStructure()
   if (dnsRuleModal.value.index === -1) {
-    appConfig.value.dns.rules.push(data)
-  } else {
-    appConfig.value.dns.rules[dnsRuleModal.value.index] = data
+    dns.value.rules.push(data)
+  } else if (dnsRuleModal.value.index >= 0 && dnsRuleModal.value.index < dns.value.rules.length) {
+    dns.value.rules[dnsRuleModal.value.index] = data
   }
   dnsRuleModal.value.visible = false
 }
@@ -720,6 +725,7 @@ const deleteDialog = ref<{
 })
 
 const promptDeleteServer = (index: number, tag?: string) => {
+  if (index < 0 || index >= dnsServers.value.length) return
   deleteDialog.value = {
     visible: true,
     kind: 'server',
@@ -729,6 +735,7 @@ const promptDeleteServer = (index: number, tag?: string) => {
 }
 
 const promptDeleteRule = (index: number) => {
+  if (index < 0 || index >= dnsRules.value.length) return
   const item = dnsRules.value[index]
   deleteDialog.value = {
     visible: true,
@@ -741,17 +748,17 @@ const promptDeleteRule = (index: number) => {
 const confirmDelete = () => {
   ensureDnsStructure()
   const { kind, index } = deleteDialog.value
-  if (index >= 0) {
-    if (kind === 'server') appConfig.value.dns.servers.splice(index, 1)
-    else appConfig.value.dns.rules.splice(index, 1)
+  const list = kind === 'server' ? dns.value.servers : dns.value.rules
+  if (index >= 0 && index < list.length) {
+    list.splice(index, 1)
   }
   deleteDialog.value.visible = false
 }
 
 const moveDnsRule = (fromIndex: number, toIndex: number) => {
   ensureDnsStructure()
-  const list = appConfig.value.dns.rules
-  if (toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return
+  const list = dns.value.rules
+  if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return
   const [moved] = list.splice(fromIndex, 1)
   list.splice(toIndex, 0, moved)
 }

@@ -217,16 +217,16 @@ export interface SSH extends OutboundBasics, Dial  {
 
 export interface Selector extends OutboundBasics {
   outbounds: string[]
-  url?: string
-  interval?: string
-  tolerance?: number
-  idle_timeout?: string
+  default?: string
   interrupt_exist_connections?: boolean
 }
 
 export interface URLTest extends OutboundBasics {
   outbounds: string[]
-  default?: string
+  url?: string
+  interval?: string
+  tolerance?: number
+  idle_timeout?: string
   interrupt_exist_connections?: boolean
 }
 
@@ -262,7 +262,8 @@ const defaultValues: Record<OutType, Outbound> = {
   urltest: { type: OutTypes.URLTest },
 }
 
-export function createOutbound<T extends Outbound>(type: string,json?: Partial<T>): Outbound {
-  const defaultObject: Outbound = { ...defaultValues[type], ...(json || {}) }
+export function createOutbound<T extends Outbound>(type: string, json?: Partial<T>): Outbound {
+  const defaults = structuredClone(defaultValues[type] ?? { type })
+  const defaultObject: Outbound = { ...defaults, ...(json || {}) }
   return defaultObject
 }

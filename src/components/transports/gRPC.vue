@@ -42,6 +42,7 @@
 
 <script lang="ts">
 import { gRPC } from '../../types/transport'
+import { formatDuration, parseDuration } from '../helpers'
 export default {
   props: ['transport'],
   data() {
@@ -50,15 +51,15 @@ export default {
   },
   computed: {
     GRPC(): gRPC {
-      return <gRPC> this.$props.transport?? {}
+      return <gRPC> (this.$props.transport ?? {})
     },
     idle_timeout: {
-      get() { return this.GRPC.idle_timeout ? parseInt(this.GRPC.idle_timeout.replace('s','')) : '' },
-      set(newValue:number) { this.$props.transport.idle_timeout = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.GRPC.idle_timeout, 's', '') },
+      set(newValue: number) { this.$props.transport.idle_timeout = formatDuration(newValue, 's', 1) }
     },
     ping_timeout: {
-      get() { return this.GRPC.ping_timeout ? parseInt(this.GRPC.ping_timeout.replace('s','')) : '' },
-      set(newValue:number) { this.$props.transport.ping_timeout = newValue ? newValue + 's' : '' }
+      get() { return parseDuration(this.GRPC.ping_timeout, 's', '') },
+      set(newValue: number) { this.$props.transport.ping_timeout = formatDuration(newValue, 's', 1) }
     }
   }
 }

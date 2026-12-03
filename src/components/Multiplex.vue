@@ -58,6 +58,7 @@
         :label="$t('stats.upload')"
         hide-details
         type="number"
+        min="0"
         :suffix="$t('stats.Mbps')"
         v-model.number="up_mbps">
         </v-text-field>
@@ -85,7 +86,7 @@ export default {
   },
   computed: {
     mux(): oMultiplex {
-      return <oMultiplex> this.$props.data.multiplex ?? null
+      return <oMultiplex> (this.$props.data?.multiplex ?? null)
     },
     muxEnable: {
       get(): boolean { return this.mux ? this.mux.enabled : false },
@@ -93,15 +94,15 @@ export default {
     },
     max_connections: {
       get(): number { return this.mux?.max_connections ? this.mux.max_connections : 0 },
-      set(newValue:number) { this.mux.max_connections = newValue > 0 ? newValue : undefined }
+      set(newValue:number) { this.mux.max_connections = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : undefined }
     },
     min_streams: {
       get(): number { return this.mux?.min_streams ? this.mux.min_streams : 0 },
-      set(newValue:number) { this.mux.min_streams = newValue > 0 ? newValue : undefined }
+      set(newValue:number) { this.mux.min_streams = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : undefined }
     },
     max_streams: {
       get(): number { return this.mux?.max_streams ? this.mux.max_streams : 0 },
-      set(newValue:number) { this.mux.max_streams = newValue > 0 ? newValue : undefined }
+      set(newValue:number) { this.mux.max_streams = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : undefined }
     },
     padding: {
       get(): boolean { return this.mux?.padding ? this.mux.padding : false },
@@ -113,17 +114,19 @@ export default {
     },
     down_mbps: {
       get() { return this.mux?.brutal && this.mux.brutal.down_mbps ? this.mux.brutal.down_mbps : 0 },
-      set(newValue:any) { 
-        if (this.mux.brutal){
-          this.mux.brutal.down_mbps = newValue.length != 0 ? newValue : 0
+      set(newValue:any) {
+        if (this.mux?.brutal) {
+          const n = newValue === '' || newValue == null ? Number.NaN : Number(newValue)
+          this.mux.brutal.down_mbps = Number.isFinite(n) && n > 0 ? n : 0
         }
       }
     },
     up_mbps: {
       get() { return this.mux?.brutal && this.mux.brutal.up_mbps ? this.mux.brutal.up_mbps : 0 },
       set(newValue:any) {
-        if (this.mux.brutal){
-          this.mux.brutal.up_mbps = newValue.length != 0 ? newValue : 0
+        if (this.mux?.brutal) {
+          const n = newValue === '' || newValue == null ? Number.NaN : Number(newValue)
+          this.mux.brutal.up_mbps = Number.isFinite(n) && n > 0 ? n : 0
         }
       }
     },

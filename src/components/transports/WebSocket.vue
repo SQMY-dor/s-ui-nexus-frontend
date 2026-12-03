@@ -39,6 +39,7 @@
 <script lang="ts">
 import { WebSocket } from '../../types/transport'
 import Headers from '../Headers.vue'
+import { updateWebSocketHostHeader } from '../helpers'
 export default {
   props: ['transport'],
   data() {
@@ -47,20 +48,29 @@ export default {
   },
   computed: {
     WS(): WebSocket {
-      return <WebSocket> this.$props.transport
+      return <WebSocket> (this.$props.transport ?? {})
     },
     max_early_data: {
       get() { return this.WS.max_early_data ? this.WS.max_early_data : '' },
-      set(newValue:number) { this.$props.transport.max_early_data = newValue != 0 ? newValue : undefined }
+      set(newValue: number) {
+        if (!this.$props.transport) return
+        this.$props.transport.max_early_data = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : undefined
+      }
     },
     host: {
-      get() { return this.WS.headers?.Host ? this.WS.headers.Host : '' },
-      set(newValue:string) {
-        this.$props.transport.headers = newValue != "" ? { Host: newValue } : undefined
+      get() {
+        const value = (this.WS.headers as Record<string, any> | undefined)?.Host
+        if (Array.isArray(value)) return value[0] ?? ''
+        return value ? String(value) : ''
+      },
+      set(newValue: string) {
+        if (!this.$props.transport) return
+        this.$props.transport.headers = updateWebSocketHostHeader(this.WS.headers, newValue)
       }
     },
   },
   mounted() {
+    if (!this.$props.transport) return
     this.WS.early_data_header_name ??= 'Sec-WebSocket-Protocol'
     this.WS.path ??= '/'
   },

@@ -346,7 +346,7 @@ const endpointTags = computed((): string[] => {
 })
 
 const onlines = computed((): string[] => {
-  return [...(Data().onlines.inbound ?? []), ...(Data().onlines.outbound ?? [])]
+  return [...(Data().onlines?.inbound ?? []), ...(Data().onlines?.outbound ?? [])]
 })
 
 const endpointIcon = (type: string): string => {
@@ -370,7 +370,8 @@ const modal = ref({
 
 const showModal = (id: number, type = 'wireguard') => {
   modal.value.id = id
-  modal.value.data = id === 0 ? '' : JSON.stringify(endpoints.value.findLast((o) => o.id === id))
+  const found = id === 0 ? undefined : endpoints.value.findLast((o) => o.id === id)
+  modal.value.data = found ? JSON.stringify(found) : ''
   modal.value.type = type
   modal.value.visible = true
 }
@@ -422,7 +423,9 @@ const qrcode = ref({
 })
 
 const showQrCode = (id: number) => {
-  qrcode.value.data = endpoints.value.findLast((o) => o.id === id)
+  const found = endpoints.value.findLast((o) => o.id === id)
+  if (!found) return
+  qrcode.value.data = found
   qrcode.value.visible = true
 }
 

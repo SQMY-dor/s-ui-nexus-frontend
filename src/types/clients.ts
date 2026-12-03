@@ -28,25 +28,27 @@ export interface Client {
   totalDown?: number
 }
 
-const defaultClient: Client = {
-  enable: true,
-  name: "",
-  subId: "",
-  config: {},
-  inbounds: [],
-  links: [],
-  volume: 0,
-  expiry: 0,
-  up: 0,
-  down: 0,
-  desc: "",
-  group: "",
-  delayStart: false,
-  autoReset: false,
-  resetDays: 0,
-  nextReset: 0,
-  totalUp: 0,
-  totalDown: 0,
+function defaultClient(): Client {
+  return {
+    enable: true,
+    name: RandomUtil.randomSeq(8),
+    subId: '',
+    config: {},
+    inbounds: [],
+    links: [],
+    volume: 0,
+    expiry: 0,
+    up: 0,
+    down: 0,
+    desc: '',
+    group: '',
+    delayStart: false,
+    autoReset: false,
+    resetDays: 0,
+    nextReset: 0,
+    totalUp: 0,
+    totalDown: 0,
+  }
 }
 
 type Config = {
@@ -72,8 +74,10 @@ export function updateConfigs(configs: Config, newUserName: string): Config {
 }
 
 export function shuffleConfigs(configs: Config, key?: string) {
+  if (!configs) return
   const keys = key ? [key] : Object.keys(configs)
   keys.forEach(k => {
+    if (!configs[k]) return
     switch (k) {
       case "mixed":
       case "socks":
@@ -177,11 +181,16 @@ export function randomConfigs(user: string): Config {
 }
 
 export function createClient<T extends Client>(json?: Partial<T>): Client {
-  defaultClient.name = RandomUtil.randomSeq(8)
-  const defaultObject: Client = { ...defaultClient, ...(json || {}) }
+  const base = defaultClient()
+  const defaultObject: Client = {
+    ...base,
+    ...(json || {}),
+    inbounds: Array.isArray(json?.inbounds) ? [...json.inbounds] : base.inbounds,
+    links: Array.isArray(json?.links) ? json.links.map(link => ({ ...link })) : base.links,
+  }
 
   // Add missing config
-  defaultObject.config = { ...randomConfigs(defaultObject.name), ...defaultObject.config }
-  
+  defaultObject.config = { ...randomConfigs(defaultObject.name), ...(defaultObject.config || {}) }
+
   return defaultObject
 }

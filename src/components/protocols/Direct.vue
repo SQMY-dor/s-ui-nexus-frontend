@@ -34,8 +34,11 @@ export default {
   },
   computed: {
     override_port: {
-        get() { return this.$props.data.override_port ? this.$props.data.override_port : '' },
-        set(newValue: any) { this.$props.data.override_port = newValue.length == 0 || newValue == 0 ? undefined : parseInt(newValue) }
+      get() { return this.$props.data?.override_port ? this.$props.data.override_port : '' },
+      set(newValue: any) {
+        const n = newValue === '' || newValue == null ? Number.NaN : Number(newValue)
+        this.$props.data.override_port = Number.isInteger(n) && n >= 1 && n <= 65535 ? n : undefined
+      }
     },
   },
   components: { Network }

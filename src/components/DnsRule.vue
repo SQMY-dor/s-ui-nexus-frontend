@@ -105,6 +105,21 @@
           v-model="srcIPOption">
         </v-select>
       </v-col>
+      <v-col cols="12" sm="6" v-if="rule.source_ip_cidr != undefined">
+        <v-text-field
+          :label="$t('rule.srcCidr') + ' ' + $t('commaSeparated')"
+          hide-details
+          v-model="source_ip_cidr"
+        ></v-text-field>
+      </v-col>
+      <v-col cols="12" sm="6" v-if="rule.source_ip_is_private != undefined">
+        <v-switch
+          v-model="rule.source_ip_is_private"
+          color="primary"
+          :label="$t('rule.srcPrivateIp')"
+          hide-details
+        ></v-switch>
+      </v-col>
     </v-row>
     <v-row v-if="optionSrcPort">
       <v-col cols="12" sm="6" md="4">
@@ -183,6 +198,7 @@
 </template>
 
 <script lang="ts">
+import { parsePortList } from './helpers'
 export default {
   props: ['rule', 'clients', 'inTags', 'rsTags', 'deleteable', 'ruleSets'],
   data() {
@@ -199,6 +215,16 @@ export default {
     }
   },
   methods: {
+    syncOptions() {
+      const rule = this.$props.rule
+      if (!rule) return
+      const activeKey = (keys: string[], fallback: string) =>
+        keys.find(k => rule[k] !== undefined) ?? fallback
+      if (this.optionDomain) this.domainOption = activeKey(this.domainKeys, 'domain')
+      if (this.optionPort) this.portOption = activeKey(this.portKeys, 'port')
+      if (this.optionSrcIP) this.srcIPOption = activeKey(this.srcIPKeys, 'source_ip_cidr')
+      if (this.optionSrcPort) this.srcPortOption = activeKey(this.srcPortKeys, 'source_port')
+    },
     updateDomainOption(option:string) {
       this.domainKeys.forEach(k => delete this.$props.rule[k])
       this.$props.rule[option] = []
@@ -218,24 +244,24 @@ export default {
   },
   computed: {
     optionInbound: {
-      get() { return this.$props.rule.inbound != undefined },
+      get() { return this.$props.rule?.inbound != undefined },
       set(v:boolean) { this.$props.rule.inbound = v ? [] : undefined }
     },
     optionClient: {
-      get() { return this.$props.rule.auth_user != undefined },
+      get() { return this.$props.rule?.auth_user != undefined },
       set(v:boolean) { this.$props.rule.auth_user = v ? [] : undefined }
     },
     optionIPver: {
-      get() { return this.$props.rule.ip_version != undefined },
+      get() { return this.$props.rule?.ip_version != undefined },
       set(v:boolean) { this.$props.rule.ip_version = v ? 4 : undefined }
     },
     optionProtocol: {
-      get() { return this.$props.rule.protocol != undefined },
+      get() { return this.$props.rule?.protocol != undefined },
       set(v:boolean) { this.$props.rule.protocol = v ? ['http'] : undefined }
     },
     optionDomain: {
-      get() { return Object.keys(this.$props.rule).some(r => this.domainKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.domainKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.domain = []
         } else {
@@ -245,8 +271,8 @@ export default {
       }
     },
     optionPort: {
-      get() { return Object.keys(this.$props.rule).some(r => this.portKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.portKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.port = []
         } else {
@@ -256,8 +282,8 @@ export default {
       }
     },
     optionSrcIP: {
-      get() { return Object.keys(this.$props.rule).some(r => this.srcIPKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.srcIPKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.source_ip_cidr = []
         } else {
@@ -267,8 +293,8 @@ export default {
       }
     },
     optionSrcPort: {
-      get() { return Object.keys(this.$props.rule).some(r => this.srcPortKeys.includes(r)) },
-      set(v:boolean) { 
+      get() { return this.srcPortKeys.some(k => this.$props.rule?.[k] !== undefined) },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.source_port = []
         } else {
@@ -278,8 +304,8 @@ export default {
       }
     },
     optionRuleSet: {
-      get() { return this.$props.rule.rule_set != undefined },
-      set(v:boolean) { 
+      get() { return this.$props.rule?.rule_set != undefined },
+      set(v:boolean) {
         if (v) {
           this.$props.rule.rule_set = []
         } else {
@@ -288,72 +314,59 @@ export default {
       }
     },
     domain: {
-      get() { return this.$props.rule.domain?.join(',') },
+      get() { return this.$props.rule?.domain?.join(',') ?? '' },
       set(v:string) { this.$props.rule.domain = v.length>0 ? v.split(',') : [] }
     },
     domain_suffix: {
-      get() { return this.$props.rule.domain_suffix?.join(',') },
+      get() { return this.$props.rule?.domain_suffix?.join(',') ?? '' },
       set(v:string) { this.$props.rule.domain_suffix = v.length>0 ? v.split(',') : [] }
     },
     domain_keyword: {
-      get() { return this.$props.rule.domain_keyword?.join(',') },
+      get() { return this.$props.rule?.domain_keyword?.join(',') ?? '' },
       set(v:string) { this.$props.rule.domain_keyword = v.length>0 ? v.split(',') : [] }
     },
     domain_regex: {
-      get() { return this.$props.rule.domain_regex?.join(',') },
+      get() { return this.$props.rule?.domain_regex?.join(',') ?? '' },
       set(v:string) { this.$props.rule.domain_regex = v.length>0 ? v.split(',') : [] }
     },
     ip_cidr: {
-      get() { return this.$props.rule.ip_cidr?.join(',') },
+      get() { return this.$props.rule?.ip_cidr?.join(',') ?? '' },
       set(v:string) { this.$props.rule.ip_cidr = v.length>0 ? v.split(',') : [] }
     },
     port: {
-      get() { return this.$props.rule.port?.join(',') },
+      get() { return this.$props.rule?.port?.join(',') ?? '' },
       set(v:string) {
-        if(!v.endsWith(',')) {
-          this.$props.rule.port = v.length > 0 ? v.split(',').map(str => parseInt(str, 10)) : []
+        if (!v.endsWith(',')) {
+          this.$props.rule.port = parsePortList(v, ',')
         }
       }
     },
     port_range: {
-      get() { return this.$props.rule.port_range?.join(',') },
+      get() { return this.$props.rule?.port_range?.join(',') ?? '' },
       set(v:string) { this.$props.rule.port_range = v.length>0 ? v.split(',') : [] }
     },
     source_ip_cidr: {
-      get() { return this.$props.rule.source_ip_cidr?.join(',') },
+      get() { return this.$props.rule?.source_ip_cidr?.join(',') ?? '' },
       set(v:string) { this.$props.rule.source_ip_cidr = v.length>0 ? v.split(',') : [] }
     },
     source_port: {
-      get() { return this.$props.rule.source_port?.join(',') },
+      get() { return this.$props.rule?.source_port?.join(',') ?? '' },
       set(v:string) {
-        if(!v.endsWith(',')) {
-          this.$props.rule.source_port = v.length > 0 ? v.split(',').map(str => parseInt(str, 10)) : []
+        if (!v.endsWith(',')) {
+          this.$props.rule.source_port = parsePortList(v, ',')
         }
       }
     },
     source_port_range: {
-      get() { return this.$props.rule.source_port_range?.join(',') },
+      get() { return this.$props.rule?.source_port_range?.join(',') ?? '' },
       set(v:string) { this.$props.rule.source_port_range = v.length>0 ? v.split(',') : [] }
     },
   },
-  mounted() {
-    const ruleKeys = Object.keys(this.$props.rule)
-    if (this.optionDomain) {
-      const enabledOption = this.domainKeys.filter(k => ruleKeys.includes(k))
-      this.domainOption = enabledOption.length>0 ? enabledOption[0] : 'domain'
-    }
-    if (this.optionPort) {
-      const enabledOption = this.portKeys.filter(k => ruleKeys.includes(k))
-      this.portOption = enabledOption.length>0 ? enabledOption[0] : 'port'
-    }
-    if (this.optionSrcIP) {
-      const enabledOption = this.srcIPKeys.filter(k => ruleKeys.includes(k))
-      this.srcIPOption = enabledOption.length>0 ? enabledOption[0] : 'source_ip_cidr'
-    }
-    if (this.optionSrcPort) {
-      const enabledOption = this.srcPortKeys.filter(k => ruleKeys.includes(k))
-      this.srcPortOption = enabledOption.length>0 ? enabledOption[0] : 'source_port'
-    }
-  }
+  watch: {
+    rule: {
+      immediate: true,
+      handler() { this.syncOptions() },
+    },
+  },
 }
 </script>

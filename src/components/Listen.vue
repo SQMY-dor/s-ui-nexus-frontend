@@ -91,6 +91,7 @@
 </template>
 
 <script lang="ts">
+import { formatDuration, parseDuration } from './helpers'
 export default {
   props: ['data', 'inTags'],
   data() {
@@ -100,13 +101,13 @@ export default {
   },
   computed: {
     udpTimeout: {
-      get() { return this.$props.data.udp_timeout ? parseInt(this.$props.data.udp_timeout.replace('m','')) : 5 },
-      set(newValue:number) { this.$props.data.udp_timeout = newValue > 0 ? newValue + 'm' : '5m' }
+      get() { return parseDuration(this.$props.data?.udp_timeout, 'm', 5) },
+      set(newValue:number) { this.$props.data.udp_timeout = formatDuration(newValue, 'm', 1) ?? '5m' }
     },
     optionTCP: {
-      get(): boolean { 
-        return this.$props.data.tcp_fast_open != undefined && 
-               this.$props.data.tcp_multi_path != undefined
+      get(): boolean {
+        return this.$props.data?.tcp_fast_open != undefined ||
+               this.$props.data?.tcp_multi_path != undefined
       },
       set(v:boolean) {
         this.$props.data.tcp_fast_open = v ? false : undefined
@@ -114,18 +115,18 @@ export default {
       }
     },
     optionUDP: {
-      get(): boolean { 
-        return this.$props.data.udp_fragment != undefined &&
-               this.$props.data.udp_timeout != undefined
+      get(): boolean {
+        return this.$props.data?.udp_fragment != undefined ||
+               this.$props.data?.udp_timeout != undefined
       },
       set(v:boolean) {
         this.$props.data.udp_fragment = v ? false : undefined
-        this.$props.data.udp_timeout = v ? '5m' : undefined 
+        this.$props.data.udp_timeout = v ? '5m' : undefined
       }
     },
     optionDetour: {
-      get(): boolean { return this.$props.data.detour != undefined },
-      set(v:boolean) { this.$props.data.detour = v ? this.inTags[0]?? '' : undefined }
+      get(): boolean { return this.$props.data?.detour != undefined },
+      set(v:boolean) { this.$props.data.detour = v ? (this.inTags?.[0] ?? '') : undefined }
     },
     optionTcpKeepAlive: {
       get(): boolean {

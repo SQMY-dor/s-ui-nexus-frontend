@@ -33,8 +33,19 @@
           <v-text-field
             :label="$t('types.pw')"
             hide-details
-            type="password"
+            :type="showPassword ? 'text' : 'password'"
             v-model="data.password">
+            <template #append-inner>
+              <v-btn
+                type="button"
+                :icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                variant="text"
+                size="x-small"
+                :aria-label="showPassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                :aria-pressed="showPassword"
+                @click="showPassword = !showPassword"
+              />
+            </template>
           </v-text-field>
         </v-col>
       </v-row>
@@ -80,6 +91,7 @@ export default {
   props: ['data', 'direction'],
   data() {
     return {
+      showPassword: false,
       inbCngs: [
         { title: 'BBR', value: 'bbr'},
         { title: 'BBR Standard', value: 'bbr_standard'},
@@ -100,7 +112,7 @@ export default {
     udpOverTcp: {
       get(): boolean {
         const d = this.$props.data
-        return d?.udp_over_tcp === true || (d?.udp_over_tcp && (d.udp_over_tcp as any)?.enabled)
+        return d?.udp_over_tcp === true || Boolean(d?.udp_over_tcp && (d.udp_over_tcp as any)?.enabled)
       },
       set(v: boolean) {
         if (v) {
@@ -113,19 +125,19 @@ export default {
     insecure_concurrency: {
       get(): number { return this.$props.data?.insecure_concurrency ?? 0 },
       set(v: number) {
-        this.$props.data.insecure_concurrency = v > 0 ? v : undefined
+        this.$props.data.insecure_concurrency = Number.isFinite(v) && v > 0 ? Math.trunc(v) : undefined
       }
     },
     extra_headers(): any {
       const d = this.$props.data
       return new Proxy({}, {
         get(_, prop) {
-          if (prop === 'headers') return d?.extra_headers ?? {}
+          if (prop === 'headers') return d?.extra_headers
           return undefined
         },
         set(_, prop, value) {
           if (prop === 'headers') {
-            d.extra_headers = value
+            if (d) d.extra_headers = value
             return true
           }
           return false

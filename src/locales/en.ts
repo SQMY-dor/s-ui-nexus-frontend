@@ -171,6 +171,7 @@ export default {
     close: "Close",
     restartApp: "Restart App",
     restartSb: "Restart Singbox",
+    apply: "Apply",
   },
   login: {
     title: "Login",
@@ -776,6 +777,7 @@ export default {
     disableTotp: "Disable TOTP",
     currentPassword: "Current password",
     totpOrRecovery: "TOTP or recovery code",
+    passkey: "Passkey",
     passkeys: "Passkeys",
     passkeyEnabled: "Passwordless login enabled",
     passkeyDisabledHint: "Enable passkeys in Settings first",

@@ -132,8 +132,21 @@ export const validateNode = (node: Partial<Node>, isNew: boolean, originalName =
   if (name === '') errors.push('node.err.nameRequired')
   else if (/[[\]]/.test(name) && (isNew || name !== originalName)) errors.push('node.err.nameBrackets')
   const baseUrl = (node.baseUrl ?? '').trim()
-  if (!/^https?:\/\/[^/\s]+/i.test(baseUrl)) errors.push('node.err.baseUrl')
-  else if (/^https?:\/\/[^/]+\/.+/i.test(baseUrl)) errors.push('node.err.baseUrlPath')
+  if (!/^https?:\/\/[^/\s]+/i.test(baseUrl)) {
+    errors.push('node.err.baseUrl')
+  } else {
+    let parsed: URL | null
+    try {
+      parsed = new URL(baseUrl)
+    } catch {
+      parsed = null
+    }
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password || parsed.search || parsed.hash) {
+      errors.push('node.err.baseUrl')
+    } else if ((parsed.pathname && parsed.pathname !== '/') || /^https?:\/\/[^/]+\/.+/i.test(baseUrl)) {
+      errors.push('node.err.baseUrlPath')
+    }
+  }
   const token = (node.token ?? '').trim()
   if (token === '' && (isNew || !node.tokenSet)) errors.push('node.err.tokenRequired')
   const pin = (node.certPin ?? '').replace(/[:\s]/g, '')

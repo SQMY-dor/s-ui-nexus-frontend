@@ -72,6 +72,7 @@ const defaultValues: Record<SrvType, Srv> = {
 }
 
 export function createSrv<T extends Srv>(type: string, json?: Partial<T>): Srv {
-  const defaultObject: Srv = { ...defaultValues[type], ...(json || {}) }
+  const defaults = structuredClone(defaultValues[type] ?? ({ type } as Srv))
+  const defaultObject: Srv = { ...defaults, ...(json || {}) }
   return defaultObject
 }

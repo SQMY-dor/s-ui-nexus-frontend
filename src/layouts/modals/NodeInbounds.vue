@@ -96,7 +96,7 @@
           color="primary"
           variant="flat"
           :loading="adopting"
-          :disabled="selected.length === 0 || (assignable && incomplete)"
+          :disabled="adopting || selected.length === 0 || (assignable && incomplete)"
           @click="adopt"
         >
           <span>{{ $t('node.adopt') }}</span>
@@ -123,6 +123,7 @@ const selected = ref<string[]>([])
 const loading = ref(false)
 const adopting = ref(false)
 const loadError = ref('')
+let loadSeq = 0
 // Same shape the inbound drawer's Users picker edits (none/all/group/client).
 const initUsers = ref({ model: 'none', values: <any[]>[] })
 
@@ -131,8 +132,8 @@ const pickerClients = computed((): any[] => bindableClients(<any[]>(Data().clien
 const assignable = computed((): boolean => inbounds.value.some(ib => !ib.adopted && ib.takesUsers && selected.value.includes(ib.tag)))
 const incomplete = computed((): boolean => initUsersIncomplete(initUsers.value.model, initUsers.value.values))
 
-// Tags are unique on the master: adopting a tag that already exists locally fails.
-const localTags = computed((): string[] => (Data().inbounds ?? []).filter((i: any) => !i.node_id).map((i: any) => i.tag))
+// Tags are globally unique on the master: adopting a tag held locally or by another node fails.
+const localTags = computed((): string[] => (Data().inbounds ?? []).filter((i: any) => i.node_id !== props.nodeId).map((i: any) => i.tag))
 
 const toggle = (ib: RemoteInbound) => {
   if (ib.adopted) return
@@ -143,34 +144,51 @@ const toggle = (ib: RemoteInbound) => {
 
 const load = async () => {
   if (!props.nodeId) return
+  const seq = ++loadSeq
   loading.value = true
   loadError.value = ''
   selected.value = []
   initUsers.value = { model: 'none', values: [] }
-  const msg = await HttpUtils.get('api/nodeInbounds', { id: props.nodeId }, { timeout: 60000 })
-  loading.value = false
-  if (msg.success) inbounds.value = Array.isArray(msg.obj) ? msg.obj : []
-  else {
-    inbounds.value = []
-    loadError.value = msg.msg
+  try {
+    const msg = await HttpUtils.get('api/nodeInbounds', { id: props.nodeId }, { timeout: 60000 })
+    if (seq !== loadSeq || !props.visible) return
+    if (msg.success) inbounds.value = Array.isArray(msg.obj) ? msg.obj : []
+    else {
+      inbounds.value = []
+      loadError.value = msg.msg
+    }
+  } finally {
+    if (seq === loadSeq) loading.value = false
   }
 }
 
 const adopt = async () => {
+  if (adopting.value || selected.value.length === 0 || (assignable.value && incomplete.value)) return
   adopting.value = true
-  // Same comma-separated field api/save takes for a new local inbound; empty
-  // means import only.
-  const ids = assignable.value ? resolveInitUsers(initUsers.value.model, initUsers.value.values, pickerClients.value) : []
-  const msg = await HttpUtils.post('api/adoptInbounds', { id: props.nodeId, tags: JSON.stringify(selected.value), initUsers: ids.join(',') }, { timeout: 60000 })
-  adopting.value = false
-  if (msg.success) {
-    Data().lastLoad = 0
-    await Data().loadData()
-    emit('close')
+  try {
+    // Same comma-separated field api/save takes for a new local inbound; empty
+    // means import only.
+    const ids = assignable.value ? resolveInitUsers(initUsers.value.model, initUsers.value.values, pickerClients.value) : []
+    const msg = await HttpUtils.post('api/adoptInbounds', { id: props.nodeId, tags: JSON.stringify(selected.value), initUsers: ids.join(',') }, { timeout: 60000 })
+    if (msg.success) {
+      Data().lastLoad = 0
+      await Data().loadData()
+      emit('close')
+    }
+  } finally {
+    adopting.value = false
   }
 }
 
-watch(() => props.visible, (v) => { if (v) { inbounds.value = []; load() } }, { immediate: true })
+watch(() => props.visible, (v) => {
+  if (v) {
+    inbounds.value = []
+    load()
+  } else {
+    loadSeq++
+    loading.value = false
+  }
+}, { immediate: true })
 </script>
 
 <style scoped>

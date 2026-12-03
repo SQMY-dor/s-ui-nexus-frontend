@@ -330,8 +330,8 @@ const modal = ref({
 
 const showModal = (id: number) => {
   modal.value.id = id
-  modal.value.data =
-    id == 0 ? '{}' : JSON.stringify(tlsConfigs.value.find((t: any) => t.id == id))
+  const found = id == 0 ? undefined : tlsConfigs.value.find((t: any) => t.id == id)
+  modal.value.data = found ? JSON.stringify(found) : '{}'
   modal.value.visible = true
 }
 
@@ -352,10 +352,11 @@ const clone = async (obj: any) => {
   try {
     const data = JSON.parse(JSON.stringify(obj))
     data.id = 0
+    data.name = String(data.name ?? 'tls')
     while (tlsConfigs.value.findIndex((item: any) => item.name == data.name) != -1) {
       data.name += '-copy'
     }
-    await saveModal(data)
+    await Data().save('tls', 'new', data)
   } finally {
     cloningId.value = null
   }

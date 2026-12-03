@@ -183,13 +183,14 @@ import UrlTest from '@/components/protocols/UrlTest.vue'
 import HttpUtils from '@/plugins/httputil'
 import AnyTls from '@/components/protocols/AnyTls.vue'
 import Data from '@/store/modules/data'
+import { clonePlain } from './modalUtils'
 
 export default {
   props: ['visible', 'data', 'id', 'tags'],
   emits: ['close'],
   data() {
     return {
-      outbound: createOutbound('direct', { tag: '' }),
+      outbound: clonePlain(createOutbound('direct', { tag: '' })),
       title: 'add',
       tab: 't1',
       link: '',
@@ -202,23 +203,29 @@ export default {
   methods: {
     updateData(id: number) {
       if (id > 0) {
-        const newData = JSON.parse(this.$props.data)
-        this.outbound = createOutbound(newData.type, newData)
+        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
+        this.outbound = clonePlain(createOutbound(newData.type || 'direct', newData))
         this.title = 'edit'
       } else {
-        this.outbound = createOutbound('direct', { tag: 'direct-' + RandomUtil.randomSeq(3) })
+        this.outbound = clonePlain(createOutbound('direct', { tag: 'direct-' + RandomUtil.randomSeq(3) }))
         this.title = 'add'
       }
+      this.link = ''
       this.tab = 't1'
     },
     changeType() {
       // Tag change only in add outbound
       const tag = this.$props.id > 0 ? this.outbound.tag : this.outbound.type + '-' + RandomUtil.randomSeq(3)
-      // Use previous data
-      const prevConfig = { id: this.outbound.id, tag: tag, listen: this.outbound.listen, listen_port: this.outbound.listen_port }
-      this.outbound = createOutbound(this.outbound.type, prevConfig)
+      // Preserve id, tag, and server fields only for server-bearing outbound types
+      const prevConfig: Record<string, any> = { id: this.outbound.id ?? this.$props.id ?? 0, tag }
+      if (!this.NoServer.includes(this.outbound.type)) {
+        if (this.outbound.server !== undefined) prevConfig.server = this.outbound.server
+        if (this.outbound.server_port !== undefined) prevConfig.server_port = this.outbound.server_port
+      }
+      this.outbound = clonePlain(createOutbound(this.outbound.type, prevConfig))
     },
     closeModal() {
+      if (this.loading) return
       this.updateData(0)
       this.$emit('close')
     },
@@ -232,22 +239,25 @@ export default {
       this.loading = true
       try {
         const success = await Data().save('outbounds', this.$props.id == 0 ? 'new' : 'edit', this.outbound)
-        if (success) this.closeModal()
+        if (success) this.$emit('close')
       } finally {
         this.loading = false
       }
     },
     async linkConvert() {
-      if (this.link.length > 0) {
-        this.loading = true
-        const msg = await HttpUtils.post('api/linkConvert', { link: this.link })
-        this.loading = false
-        if (msg.success) {
-          this.outbound = msg.obj
+      const trimmedLink = this.link.trim()
+      if (!trimmedLink || this.loading) return
+      this.loading = true
+      try {
+        const msg = await HttpUtils.post('api/linkConvert', { link: trimmedLink })
+        if (msg.success && msg.obj && typeof msg.obj === 'object') {
+          this.outbound = clonePlain(msg.obj)
           if (this.$props.id > 0) this.outbound.id = this.$props.id
           this.tab = 't1'
           this.link = ''
         }
+      } finally {
+        this.loading = false
       }
     },
   },

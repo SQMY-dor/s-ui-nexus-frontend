@@ -603,15 +603,22 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
 const theme = useTheme()
 const palette = computed(() => getChartPalette(theme))
 
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const t = (key: string, params?: any) => i18n.global.t(key, params)
 const tab = ref('usage')
 const loading = ref(false)
-const search = ref('')
-const tag = ref('')
+const search = ref<string | null>('')
+const tag = ref<string | null>('')
 const resource = ref('all')
 const logLevel = ref('ALL')
-const start = ref(new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
-const end = ref(new Date().toISOString().slice(0, 10))
+const start = ref<string | null>(formatLocalDate(new Date(Date.now() - 7 * 86400000)))
+const end = ref<string | null>(formatLocalDate(new Date()))
 const usageItems = ref<any[]>([])
 const statItems = ref<any[]>([])
 const usage = ref<any>({ upload: 0, download: 0 })
@@ -624,6 +631,8 @@ const detailLoading = ref(false)
 const connectionLogVisible = ref(false)
 const connectionLogResolving = ref(false)
 const selectedConnection = ref<any>(null)
+let loadRequest = 0
+let detailRequest = 0
 let connectionLogRequest = 0
 
 const levels = ['ALL', 'DEBUG', 'INFO', 'WARNING', 'ERROR']
@@ -641,52 +650,63 @@ const tagLabel = computed(() =>
   tab.value === 'usage' || tab.value === 'logs' ? t('analytics.user') : t('analytics.tag'),
 )
 
-const unix = (value: string, last = false) =>
-  Math.floor(new Date(`${value}T${last ? '23:59:59' : '00:00:00'}`).getTime() / 1000)
+const unix = (value: string | null | undefined, last = false): number => {
+  const trimmed = String(value ?? '').trim()
+  if (!trimmed) return 0
+  const ms = new Date(`${trimmed}T${last ? '23:59:59' : '00:00:00'}`).getTime()
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0
+}
 
 const query = (limit = 2000) => ({
-  search: search.value,
+  search: (search.value ?? '').trim(),
   start: unix(start.value),
   end: unix(end.value, true),
   limit,
 })
 
 const load = async () => {
+  const requestId = ++loadRequest
+  const activeTab = tab.value
+  const tagText = (tag.value ?? '').trim()
   loading.value = true
   try {
-    if (tab.value === 'usage') {
-      const response = await HttpUtils.get('api/analytics-usage', { ...query(2000), user: tag.value })
+    if (activeTab === 'usage') {
+      const response = await HttpUtils.get('api/analytics-usage', { ...query(2000), user: tagText })
+      if (requestId !== loadRequest) return
       usageItems.value = response.success ? response.obj?.items ?? [] : []
       usage.value = response.success ? response.obj ?? {} : { upload: 0, download: 0 }
-    } else if (tab.value === 'stats') {
+    } else if (activeTab === 'stats') {
       const response = await HttpUtils.get('api/analytics-stats', {
         ...query(2000),
-        tag: tag.value,
+        tag: tagText,
         resource: resource.value,
       })
+      if (requestId !== loadRequest) return
       statItems.value = response.success ? response.obj?.items ?? [] : []
-    } else if (tab.value === 'connections') {
+    } else if (activeTab === 'connections') {
       const response = await HttpUtils.get('api/analytics-connections', {
         ...query(500),
-        tag: tag.value,
+        tag: tagText,
         resource: resource.value,
       })
+      if (requestId !== loadRequest) return
       connectionData.value = response.success
         ? response.obj ?? { items: [], summary: {}, scanned: 0 }
         : { items: [], summary: {}, scanned: 0 }
     } else {
       const response = await HttpUtils.get('api/structured-logs', {
         level: logLevel.value,
-        user: tag.value,
-        search: search.value,
+        user: tagText,
+        search: (search.value ?? '').trim(),
         start: unix(start.value),
         end: unix(end.value, true),
         limit: 1000,
       })
+      if (requestId !== loadRequest) return
       logItems.value = response.success ? response.obj?.items ?? [] : []
     }
   } finally {
-    loading.value = false
+    if (requestId === loadRequest) loading.value = false
   }
 }
 
@@ -715,24 +735,34 @@ const summaries = computed(() => [
 ])
 
 const bytes = (value: any) => HumanReadable.sizeFormat(Number(value || 0))
-const formatTime = (value: number) => (value ? new Date(value * 1000).toLocaleString() : '—')
+const formatTime = (value: number) =>
+  Number.isFinite(value) && value > 0 ? new Date(value * 1000).toLocaleString() : '—'
 
 const chartData = computed<ChartData<'line'>>(() => {
   const p = palette.value
-  const times = [...new Set(statItems.value.map((item) => item.dateTime))].sort()
-  const labels = times.map((value) => new Date(Number(value) * 1000).toLocaleString())
-  const values = (direction: boolean) =>
-    times.map((time) =>
-      statItems.value
-        .filter((item) => item.dateTime === time && item.direction === direction)
-        .reduce((sum, item) => sum + Number(item.traffic || 0), 0),
-    )
+  const uploadByTime = new Map<number, number>()
+  const downloadByTime = new Map<number, number>()
+  const timeSet = new Set<number>()
+  for (const item of statItems.value) {
+    const ts = Number(item?.dateTime)
+    if (!Number.isFinite(ts)) continue
+    timeSet.add(ts)
+    const amount = Number(item?.traffic || 0)
+    if (!Number.isFinite(amount)) continue
+    if (item.direction) {
+      uploadByTime.set(ts, (uploadByTime.get(ts) ?? 0) + amount)
+    } else {
+      downloadByTime.set(ts, (downloadByTime.get(ts) ?? 0) + amount)
+    }
+  }
+  const times = [...timeSet].sort((a, b) => a - b)
+  const labels = times.map((value) => new Date(value * 1000).toLocaleString())
   return {
     labels,
     datasets: [
       {
         label: t('analytics.upload'),
-        data: values(true),
+        data: times.map((time) => uploadByTime.get(time) ?? 0),
         borderColor: p.upload,
         backgroundColor: p.uploadFill,
         borderWidth: 2,
@@ -744,7 +774,7 @@ const chartData = computed<ChartData<'line'>>(() => {
       },
       {
         label: t('analytics.download'),
-        data: values(false),
+        data: times.map((time) => downloadByTime.get(time) ?? 0),
         borderColor: p.download,
         backgroundColor: p.downloadFill,
         borderWidth: 2,
@@ -892,6 +922,7 @@ const endpointSections = (item: any) => {
 }
 
 const openConnections = async (nextResource: string, nextTag: string) => {
+  const requestId = ++detailRequest
   detailTitle.value = `${t('analytics.connectionDetails')} · ${nextResource}/${nextTag}`
   detailVisible.value = true
   detailItems.value = []
@@ -902,9 +933,10 @@ const openConnections = async (nextResource: string, nextTag: string) => {
       resource: nextResource,
       tag: nextTag,
     })
+    if (requestId !== detailRequest) return
     detailItems.value = response.success ? response.obj?.items ?? [] : []
   } finally {
-    detailLoading.value = false
+    if (requestId === detailRequest) detailLoading.value = false
   }
 }
 

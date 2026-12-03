@@ -1,6 +1,6 @@
 import api from './api'
 import { i18n } from '@/locales'
-import router from '@/router'
+import router, { stopDataPolling } from '@/router'
 import { push } from 'notivue'
 import type { AxiosRequestConfig } from 'axios'
 
@@ -9,19 +9,19 @@ export type { Msg } from './response'
 
 function _handleMsg(msg: Msg): void {
   if (msg.warning) push.warning({ message: i18n.global.t('feedback.' + msg.warning) })
-  if(msg.msg){
+  if (msg.msg) {
     if (isInvalidLogin(msg)) {
       handleInvalidLogin()
       return
     }
     if (msg.success) {
       push.success({
-        message: i18n.global.t('success') + ": " + i18n.global.t('actions.' + msg.msg),
+        message: i18n.global.t('success') + ': ' + i18n.global.t('actions.' + msg.msg),
       })
     } else {
       push.error({
         title: i18n.global.t('failed'),
-        message: msg.msg
+        message: msg.msg,
       })
     }
   }
@@ -31,7 +31,7 @@ let invalidLoginPending = false
 
 // handleInvalidLogin runs once per expired session (the panel polls several
 // endpoints at a time), shows the toast and sends the user to the login page.
-// router.push('/login') resolves under the configured base path.
+// router.replace('/login') resolves under the configured base path.
 export const handleInvalidLogin = async () => {
   if (invalidLoginPending) return
   invalidLoginPending = true
@@ -39,18 +39,27 @@ export const handleInvalidLogin = async () => {
     push.error({
       title: i18n.global.t('invalidLogin'),
     })
-    await HttpUtils.get('api/logout')
-    // The session is already gone; go to the login page even if logout fails.
-    router.push('/login')
+    stopDataPolling(true)
+    if (router.currentRoute.value.path === '/login') {
+      return
+    }
+    try {
+      await api.post('api/logout', {})
+    } catch {
+      // The session is already gone; go to the login page even if logout fails.
+    }
+    await router.replace('/login')
   } finally {
     invalidLoginPending = false
   }
 }
 
 export const logout = async () => {
-  const response = await HttpUtils.get('api/logout')
-  if(response.success){
-    router.push('/login')
+  stopDataPolling()
+  const response = await HttpUtils.post('api/logout', {})
+  if (response.success) {
+    stopDataPolling(true)
+    await router.replace('/login')
   }
 }
 

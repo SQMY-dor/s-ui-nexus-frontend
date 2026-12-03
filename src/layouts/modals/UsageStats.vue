@@ -142,17 +142,28 @@ export default {
       ...usageRows.value,
     ])
 
+    let requestSeq = 0
     const refresh = async () => {
+      const seq = ++requestSeq
       loading.value = true
-      const data = await HttpUtils.get('api/status', { r: 'db' })
-      if (data.success && data.obj) {
-        info.value = data.obj.db ?? data.obj
+      try {
+        const data = await HttpUtils.get('api/status', { r: 'db' })
+        if (seq !== requestSeq || !props.visible) return
+        if (data.success && data.obj) {
+          info.value = data.obj.db ?? data.obj
+        }
+      } finally {
+        if (seq === requestSeq) loading.value = false
       }
-      loading.value = false
     }
 
     watch(() => props.visible, (v) => {
-      if (v) refresh()
+      if (v) {
+        refresh()
+      } else {
+        requestSeq++
+        loading.value = false
+      }
     })
 
     return {

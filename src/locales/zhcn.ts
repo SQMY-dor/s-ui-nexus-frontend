@@ -171,6 +171,7 @@ export default {
     close: "关闭",
     restartApp: "重启面板",
     restartSb: "重启 Singbox",
+    apply: "应用",
   },
   login: {
     title: "登录",
@@ -774,6 +775,7 @@ export default {
     disableTotp: "关闭 TOTP",
     currentPassword: "当前密码",
     totpOrRecovery: "验证码或恢复码",
+    passkey: "通行密钥",
     passkeys: "通行密钥",
     passkeyEnabled: "已启用免密码登录",
     passkeyDisabledHint: "请先在设置中启用通行密钥",
