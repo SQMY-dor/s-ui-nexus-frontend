@@ -1,5 +1,8 @@
-import { Dial } from "./dial"
+import { type Dial } from './dial.ts'
 
+/**
+ * Stored TLS template pairing inbound server and outbound client TLS configs.
+ */
 export interface tls {
   id: number
   name: string
@@ -7,6 +10,9 @@ export interface tls {
   client: oTls
 }
 
+/**
+ * Inbound (server-side) TLS configuration.
+ */
 export interface iTls {
   enabled?: boolean
   server_name?: string
@@ -31,6 +37,9 @@ export interface iTls {
   kernel_rx?: boolean
 }
 
+/**
+ * ACME automatic certificate management settings for inbound TLS.
+ */
 export interface acme {
   domain: string[]
   data_directory?: string
@@ -51,32 +60,44 @@ export interface acme {
   }
 }
 
+/**
+ * Encrypted Client Hello (ECH) server configuration.
+ */
 export interface ech {
   enabled: boolean
   key?: string[]
   key_path?: string
 }
 
-interface realityHanshake extends Dial {
+interface RealityHandshake extends Dial {
   server: string
   server_port: number
 }
 
+/**
+ * Reality server-side TLS configuration.
+ */
 export interface reality {
   enabled: boolean
-  handshake: realityHanshake
+  handshake: RealityHandshake
   private_key: string
   short_id: string[]
   max_time_difference?: string
 }
 
+/**
+ * Default values for inbound TLS configuration forms.
+ */
 export const defaultInTls: iTls = {
   alpn: ['h3', 'h2', 'http/1.1'],
-  min_version: "1.2",
-  max_version: "1.3",
+  min_version: '1.2',
+  max_version: '1.3',
   cipher_suites: [],
 }
 
+/**
+ * Outbound (client-side) TLS configuration.
+ */
 export interface oTls {
   enabled?: boolean
   disable_sni?: boolean
@@ -104,11 +125,11 @@ export interface oTls {
     config?: string[]
     config_path?: string
     query_server_name?: string
-  },
+  }
   utls?: {
     enabled: boolean
     fingerprint: string
-  },
+  }
   reality?: {
     enabled: boolean
     public_key: string
@@ -116,24 +137,27 @@ export interface oTls {
   }
 }
 
+/**
+ * Default values for outbound TLS configuration forms.
+ */
 export const defaultOutTls: oTls = {
   alpn: ['h3', 'h2', 'http/1.1'],
-  min_version: "1.2",
-  max_version: "1.3",
+  min_version: '1.2',
+  max_version: '1.3',
   cipher_suites: [],
   utls: {
     enabled: true,
-    fingerprint: "chrome",
+    fingerprint: 'chrome',
   },
   reality: {
     enabled: true,
-    public_key: "",
-    short_id: "",
+    public_key: '',
+    short_id: '',
   },
   ech: {
     enabled: true,
     pq_signature_schemes_enabled: false,
     dynamic_record_sizing_disabled: false,
-    config_path: "",
-  }
+    config_path: '',
+  },
 }

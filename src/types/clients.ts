@@ -1,21 +1,46 @@
-import RandomUtil from "@/plugins/randomUtil"
+import RandomUtil from '@/plugins/randomUtil'
 
+/**
+ * Subscription or external link attached to a client.
+ */
 export interface Link {
-  type: "local" | "external" | "sub"
+  type: 'local' | 'external' | 'sub'
   remark?: string
   uri: string
 }
 
+/**
+ * Per-protocol credential configuration stored on a client.
+ */
+export interface ClientProtocolConfig {
+  name?: string
+  username?: string
+  password?: string
+  uuid?: string
+  alterId?: number
+  flow?: string
+  auth_str?: string
+  [key: string]: unknown
+}
+
+/**
+ * Map of protocol keys to their credential configuration objects.
+ */
+export type Config = Record<string, ClientProtocolConfig>
+
+/**
+ * Panel client record with quota, expiry, links, and protocol credentials.
+ */
 export interface Client {
   id?: number
-	enable: boolean
-	name: string
-	subId?: string
-	config?: Config
-	inbounds: number[]
+  enable: boolean
+  name: string
+  subId?: string
+  config?: Config
+  inbounds: number[]
   links?: Link[]
-	volume: number
-	expiry: number
+  volume: number
+  expiry: number
   up: number
   down: number
   desc: string
@@ -51,67 +76,76 @@ function defaultClient(): Client {
   }
 }
 
-type Config = {
-  [key: string]: {
-    name?: string
-    username?: string
-    [key: string]: any
-  }
-}
-
+/**
+ * Updates the username or name property across all protocol configs in place.
+ */
 export function updateConfigs(configs: Config, newUserName: string): Config {
-  for (const key in configs) {
-    if (Object.hasOwn(configs, key)) {
-      const config = configs[key]
-      if (Object.hasOwn(config, "name")) {
-        config.name = newUserName
-      } else if (Object.hasOwn(config, "username")) {
-        config.username = newUserName
-      }
+  for (const key of Object.keys(configs)) {
+    const config = configs[key]
+    if (!config) {
+      continue
+    }
+    if (Object.hasOwn(config, 'name')) {
+      config.name = newUserName
+    } else if (Object.hasOwn(config, 'username')) {
+      config.username = newUserName
     }
   }
   return configs
 }
 
-export function shuffleConfigs(configs: Config, key?: string) {
-  if (!configs) return
+/**
+ * Regenerates randomized secrets (passwords, UUIDs, auth strings) for one or all protocols.
+ */
+export function shuffleConfigs(configs: Config, key?: string): void {
+  if (!configs) {
+    return
+  }
   const keys = key ? [key] : Object.keys(configs)
-  keys.forEach(k => {
-    if (!configs[k]) return
+  keys.forEach((k) => {
+    const entry = configs[k]
+    if (!entry) {
+      return
+    }
     switch (k) {
-      case "mixed":
-      case "socks":
-      case "http":
-      case "anytls":
-      case "trojan":
-      case "naive":
-      case "hysteria2":
-        configs[k].password = RandomUtil.randomSeq(10)
+      case 'mixed':
+      case 'socks':
+      case 'http':
+      case 'anytls':
+      case 'trojan':
+      case 'naive':
+      case 'hysteria2':
+        entry.password = RandomUtil.randomSeq(10)
         break
-      case "shadowsocks":
-        configs[k].password = RandomUtil.randomShadowsocksPassword(32)
+      case 'shadowsocks':
+        entry.password = RandomUtil.randomShadowsocksPassword(32)
         break
-      case "shadowsocks16":
-        configs[k].password = RandomUtil.randomShadowsocksPassword(16)
+      case 'shadowsocks16':
+        entry.password = RandomUtil.randomShadowsocksPassword(16)
         break
-      case "shadowtls":
-        configs[k].password = RandomUtil.randomShadowsocksPassword(32)
+      case 'shadowtls':
+        entry.password = RandomUtil.randomShadowsocksPassword(32)
         break
-      case "hysteria":
-        configs[k].auth_str = RandomUtil.randomSeq(10)
+      case 'hysteria':
+        entry.auth_str = RandomUtil.randomSeq(10)
         break
-      case "tuic":
-        configs[k].password = RandomUtil.randomSeq(10)
-        configs[k].uuid = RandomUtil.randomUUID()
+      case 'tuic':
+        entry.password = RandomUtil.randomSeq(10)
+        entry.uuid = RandomUtil.randomUUID()
         break
-      case "vmess":
-      case "vless":
-        configs[k].uuid = RandomUtil.randomUUID()
+      case 'vmess':
+      case 'vless':
+        entry.uuid = RandomUtil.randomUUID()
+        break
+      default:
         break
     }
   })
 }
 
+/**
+ * Builds a complete set of randomized per-protocol credentials for a client username.
+ */
 export function randomConfigs(user: string): Config {
   const mixedPassword = RandomUtil.randomSeq(10)
   const ssPassword16 = RandomUtil.randomShadowsocksPassword(16)
@@ -144,13 +178,13 @@ export function randomConfigs(user: string): Config {
     },
     vmess: {
       name: user,
-      uuid: uuid,
+      uuid,
       alterId: 0,
     },
     vless: {
       name: user,
-      uuid: uuid,
-      flow: "xtls-rprx-vision",
+      uuid,
+      flow: 'xtls-rprx-vision',
     },
     anytls: {
       name: user,
@@ -170,7 +204,7 @@ export function randomConfigs(user: string): Config {
     },
     tuic: {
       name: user,
-      uuid: uuid,
+      uuid,
       password: mixedPassword,
     },
     hysteria2: {
@@ -180,17 +214,20 @@ export function randomConfigs(user: string): Config {
   }
 }
 
+/**
+ * Creates a client object merged with defaults and backfilled protocol configs.
+ */
 export function createClient<T extends Client>(json?: Partial<T>): Client {
   const base = defaultClient()
   const defaultObject: Client = {
     ...base,
-    ...(json || {}),
+    ...(json ?? {}),
     inbounds: Array.isArray(json?.inbounds) ? [...json.inbounds] : base.inbounds,
-    links: Array.isArray(json?.links) ? json.links.map(link => ({ ...link })) : base.links,
+    links: Array.isArray(json?.links) ? json.links.map((link) => ({ ...link })) : base.links,
   }
 
   // Add missing config
-  defaultObject.config = { ...randomConfigs(defaultObject.name), ...(defaultObject.config || {}) }
+  defaultObject.config = { ...randomConfigs(defaultObject.name), ...(defaultObject.config ?? {}) }
 
   return defaultObject
 }

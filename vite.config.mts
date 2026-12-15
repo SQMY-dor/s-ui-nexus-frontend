@@ -10,22 +10,46 @@ import mdiWoff2 from './scripts/vite-mdi-woff2.mjs'
 // Vendor groups for code splitting. A group chunk is only loaded by the chunks
 // that use it, so chart/qr/yaml/date-picker code stays off the login page.
 const vendorGroups = [
-  { name: 'vendor-vue', test: /[\\/]node_modules[\\/](@vue|vue|vue-router|pinia|vue-i18n|@intlify)[\\/]/, priority: 30 },
-  { name: 'vendor-vuetify', test: /[\\/]node_modules[\\/](@vuetify|vuetify)[\\/]/, priority: 25 },
-  { name: 'vendor-chart', test: /[\\/]node_modules[\\/](chart\.js|vue-chartjs|@kurkle)[\\/]/, priority: 20 },
-  { name: 'vendor-qr', test: /[\\/]node_modules[\\/](qrcode\.vue|qrcode)[\\/]/, priority: 20 },
-  { name: 'vendor-datepicker', test: /[\\/]node_modules[\\/](vue3-persian-datetime-picker|moment|moment-jalaali|jalaali-js)[\\/]/, priority: 20 },
-  { name: 'vendor-yaml', test: /[\\/]node_modules[\\/]yaml[\\/]/, priority: 20 },
+  {
+    name: 'vendor-vue',
+    test: /[\\/]node_modules[\\/](@vue|vue|vue-router|pinia|vue-i18n|@intlify)[\\/]/,
+    priority: 30,
+  },
+  {
+    name: 'vendor-vuetify',
+    test: /[\\/]node_modules[\\/](@vuetify|vuetify)[\\/]/,
+    priority: 25,
+  },
+  {
+    name: 'vendor-chart',
+    test: /[\\/]node_modules[\\/](chart\.js|vue-chartjs|@kurkle)[\\/]/,
+    priority: 20,
+  },
+  {
+    name: 'vendor-qr',
+    test: /[\\/]node_modules[\\/](qrcode\.vue|qrcode)[\\/]/,
+    priority: 20,
+  },
+  {
+    name: 'vendor-datepicker',
+    test: /[\\/]node_modules[\\/](vue3-persian-datetime-picker|moment|moment-jalaali|jalaali-js)[\\/]/,
+    priority: 20,
+  },
+  {
+    name: 'vendor-yaml',
+    test: /[\\/]node_modules[\\/]yaml[\\/]/,
+    priority: 20,
+  },
 ]
 
 // The Go backend embeds dist/ with `//go:embed *`, which skips files whose
 // names start with '.' or '_' (e.g. Vite's `_plugin-vue_export-helper`).
 // Strip such prefixes so every chunk actually ships.
-const embedSafe = (name: string) => name.replace(/^[._]+/, '') || 'chunk'
-const jsFileName = (chunk: { name: string }) => 'assets/' + embedSafe(chunk.name) + '-[hash].js'
+const embedSafe = (name: string): string => name.replace(/^[._]+/, '') || 'chunk'
+const jsFileName = (chunk: { name: string }): string => `assets/${embedSafe(chunk.name)}-[hash].js`
 
 export default defineConfig({
-  base: '',
+  base: './',
   plugins: [
     vue({
       template: { transformAssetUrls },
@@ -36,11 +60,12 @@ export default defineConfig({
       styles: {
         configFile: 'src/styles/settings.scss',
       },
-    })
+    }),
   ],
   build: {
     manifest: false,
     outDir: 'dist',
+    assetsDir: 'assets',
     rolldownOptions: {
       output: {
         codeSplitting: { groups: vendorGroups },
@@ -49,14 +74,15 @@ export default defineConfig({
         entryFileNames: jsFileName,
         chunkFileNames: jsFileName,
         assetFileNames: (assetInfo) => {
-          const rawName = assetInfo.names.find(name => name.endsWith('.css')) ?? assetInfo.names[0] ?? 'asset'
+          const rawName =
+            assetInfo.names.find((name) => name.endsWith('.css')) ?? assetInfo.names[0] ?? 'asset'
           const dotIdx = rawName.lastIndexOf('.')
           const base = dotIdx > 0 ? rawName.slice(0, dotIdx) : rawName
           const ext = dotIdx > 0 ? rawName.slice(dotIdx) : ''
-          return 'assets/' + embedSafe(base) + '-[hash]' + ext
+          return `assets/${embedSafe(base)}-[hash]${ext}`
         },
       },
-    }
+    },
   },
   define: { 'process.env': {} },
   resolve: {
@@ -73,5 +99,5 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-  }
+  },
 })

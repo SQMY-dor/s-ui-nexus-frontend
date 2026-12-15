@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url'
 export const LEVELS = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 }
 
 const PACKAGE_NAME_RE = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
-const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/
+const SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/
 
 export function validatePackageName(name) {
   if (typeof name !== 'string' || !PACKAGE_NAME_RE.test(name)) {
@@ -23,7 +24,9 @@ export function validatePackageName(name) {
 export function parseSemver(version) {
   const trimmed = String(version ?? '').trim()
   const match = SEMVER_RE.exec(trimmed)
-  if (!match) throw new Error(`invalid SemVer version: ${trimmed}`)
+  if (!match) {
+    throw new Error(`invalid SemVer version: ${trimmed}`)
+  }
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
@@ -36,24 +39,42 @@ export function compareSemver(a, b) {
   const va = parseSemver(a)
   const vb = parseSemver(b)
   for (const field of ['major', 'minor', 'patch']) {
-    if (va[field] !== vb[field]) return va[field] > vb[field] ? 1 : -1
+    if (va[field] !== vb[field]) {
+      return va[field] > vb[field] ? 1 : -1
+    }
   }
   const pa = va.prerelease
   const pb = vb.prerelease
-  if (pa.length === 0 && pb.length === 0) return 0
-  if (pa.length === 0) return 1
-  if (pb.length === 0) return -1
+  if (pa.length === 0 && pb.length === 0) {
+    return 0
+  }
+  if (pa.length === 0) {
+    return 1
+  }
+  if (pb.length === 0) {
+    return -1
+  }
   const len = Math.max(pa.length, pb.length)
   for (let i = 0; i < len; i++) {
-    if (i >= pa.length) return -1
-    if (i >= pb.length) return 1
+    if (i >= pa.length) {
+      return -1
+    }
+    if (i >= pb.length) {
+      return 1
+    }
     const ia = pa[i]
     const ib = pb[i]
-    if (ia === ib) continue
+    if (ia === ib) {
+      continue
+    }
     const aNum = /^\d+$/.test(ia)
     const bNum = /^\d+$/.test(ib)
-    if (aNum && bNum) return Number(ia) > Number(ib) ? 1 : -1
-    if (aNum !== bNum) return aNum ? -1 : 1
+    if (aNum && bNum) {
+      return Number(ia) > Number(ib) ? 1 : -1
+    }
+    if (aNum !== bNum) {
+      return aNum ? -1 : 1
+    }
     return ia > ib ? 1 : -1
   }
   return 0
@@ -76,17 +97,30 @@ export function parseAuditReport(raw) {
     if (typeof report.error === 'string') {
       throw new Error(`npm audit failed (${report.error})`)
     }
-    const code = report.error.code ? `${report.error.code}: ` : (report.statusCode ? `HTTP ${report.statusCode}: ` : '')
-    const summary = report.error.summary || report.error.message || report.error.detail || report.message || 'unknown audit endpoint error'
+    const code = report.error.code
+      ? `${report.error.code}: `
+      : report.statusCode
+        ? `HTTP ${report.statusCode}: `
+        : ''
+    const summary =
+      report.error.summary ||
+      report.error.message ||
+      report.error.detail ||
+      report.message ||
+      'unknown audit endpoint error'
     throw new Error(`npm audit failed (${code}${summary})`)
   }
-  if (!report.vulnerabilities || typeof report.vulnerabilities !== 'object' || Array.isArray(report.vulnerabilities)) {
+  if (
+    !report.vulnerabilities ||
+    typeof report.vulnerabilities !== 'object' ||
+    Array.isArray(report.vulnerabilities)
+  ) {
     throw new Error('npm audit JSON is missing vulnerabilities map')
   }
   return report
 }
 
-const ghsa = url => (typeof url === 'string' ? url.split('/').pop() : '')
+const ghsa = (url) => (typeof url === 'string' ? url.split('/').pop() : '')
 
 export function evaluateAudit({ report, allow, auditLevel = 'high', getLatestVersion }) {
   if (!Object.hasOwn(LEVELS, auditLevel)) {
@@ -97,11 +131,15 @@ export function evaluateAudit({ report, allow, auditLevel = 'high', getLatestVer
 
   const leaves = new Map()
   for (const v of Object.values(vulns)) {
-    if (!Array.isArray(v?.via)) continue
+    if (!Array.isArray(v?.via)) {
+      continue
+    }
     for (const via of v.via) {
       if (via && typeof via === 'object') {
         const id = ghsa(via.url) || String(via.source ?? via.title ?? via.name ?? '')
-        if (id) leaves.set(id, via)
+        if (id) {
+          leaves.set(id, via)
+        }
       }
     }
   }
@@ -109,11 +147,18 @@ export function evaluateAudit({ report, allow, auditLevel = 'high', getLatestVer
   const failures = []
   const allowed = []
   for (const [id, adv] of leaves) {
-    const severityRank = Object.hasOwn(LEVELS, adv.severity) ? LEVELS[adv.severity] : LEVELS.critical
-    if (severityRank < threshold) continue
-    const entry = allow.find(a => a.id === id)
-    if (entry) allowed.push(`${id} ${adv.name} (${entry.reason})`)
-    else failures.push(`${id} ${adv.severity} ${adv.name} ${adv.range}: ${adv.title}`)
+    const severityRank = Object.hasOwn(LEVELS, adv.severity)
+      ? LEVELS[adv.severity]
+      : LEVELS.critical
+    if (severityRank < threshold) {
+      continue
+    }
+    const entry = allow.find((a) => a.id === id)
+    if (entry) {
+      allowed.push(`${id} ${adv.name} (${entry.reason})`)
+    } else {
+      failures.push(`${id} ${adv.severity} ${adv.name} ${adv.range}: ${adv.title}`)
+    }
   }
 
   for (const entry of allow) {
@@ -121,7 +166,9 @@ export function evaluateAudit({ report, allow, auditLevel = 'high', getLatestVer
     const latest = String(getLatestVersion(pkg) ?? '').trim()
     const cmp = compareSemver(latest, entry.maxAffected)
     if (cmp > 0) {
-      failures.push(`${entry.id}: ${pkg}@${latest} is newer than ${entry.maxAffected}; upgrade and drop the allowlist entry`)
+      failures.push(
+        `${entry.id}: ${pkg}@${latest} is newer than ${entry.maxAffected}; upgrade and drop the allowlist entry`,
+      )
     }
   }
 
@@ -154,7 +201,9 @@ function runNpm(args) {
 }
 
 function main() {
-  const allow = JSON.parse(readFileSync(new URL('../audit-allowlist.json', import.meta.url), 'utf8'))
+  const allow = JSON.parse(
+    readFileSync(new URL('../audit-allowlist.json', import.meta.url), 'utf8'),
+  )
   const auditLevel = process.env.AUDIT_LEVEL || 'high'
 
   let raw
@@ -189,12 +238,18 @@ function main() {
     process.exit(1)
   }
 
-  for (const a of result.allowed) console.log('allowed:', a)
+  for (const a of result.allowed) {
+    console.log('allowed:', a)
+  }
   if (result.failures.length) {
     console.error('npm audit gate failed:\n  ' + result.failures.join('\n  '))
     process.exit(1)
   }
-  console.log(`npm audit gate passed (${result.packageCount} packages flagged, none above threshold outside the allowlist).`)
+  console.log(
+    `npm audit gate passed (${result.packageCount} packages flagged, none above threshold outside the allowlist).`,
+  )
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main()
+}

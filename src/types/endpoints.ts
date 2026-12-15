@@ -1,12 +1,18 @@
-import { Dial } from "./dial"
+import { type Dial } from './dial.ts'
 
+/**
+ * Supported sing-box endpoint type identifiers.
+ */
 export const EpTypes = {
   Wireguard: 'wireguard',
   Warp: 'warp',
   Tailscale: 'tailscale',
 }
 
-type EpType = typeof EpTypes[keyof typeof EpTypes]
+/**
+ * Endpoint type string derived from {@link EpTypes}.
+ */
+export type EpType = (typeof EpTypes)[keyof typeof EpTypes]
 
 interface EndpointBasics {
   id: number
@@ -14,6 +20,29 @@ interface EndpointBasics {
   tag: string
 }
 
+/**
+ * WireGuard key pair stored in endpoint extension metadata.
+ */
+export interface WgKeyPair {
+  private_key: string
+  public_key: string
+}
+
+/**
+ * Panel-side extension metadata attached to WireGuard and WARP endpoints.
+ */
+export interface EndpointExt {
+  public_key?: string
+  keys?: WgKeyPair[]
+  device_id?: string
+  license_key?: string
+  license_key_set?: boolean
+  [key: string]: unknown
+}
+
+/**
+ * WireGuard peer definition including panel-managed routing and client export fields.
+ */
 export interface WgPeer {
   name?: string
   peer_mode?: 'roaming_client' | 'static_peer' | 'site_to_site'
@@ -50,6 +79,9 @@ export interface WgPeer {
   reserved?: number[]
 }
 
+/**
+ * WireGuard endpoint configuration.
+ */
 export interface WireGuard extends EndpointBasics, Dial {
   wireguard_schema?: number
   system?: boolean
@@ -73,13 +105,19 @@ export interface WireGuard extends EndpointBasics, Dial {
   peers: WgPeer[]
   udp_timeout?: string
   workers?: number
-  ext: any
+  ext: EndpointExt
 }
 
+/**
+ * Cloudflare WARP endpoint configuration extending {@link WireGuard}.
+ */
 export interface Warp extends WireGuard {
   warp_terms_accepted?: boolean
 }
 
+/**
+ * Tailscale endpoint configuration.
+ */
 export interface Tailscale extends EndpointBasics, Dial {
   state_directory?: string
   auth_key?: string
@@ -99,16 +137,15 @@ export interface Tailscale extends EndpointBasics, Dial {
   udp_timeout?: string
 }
 
-// Create interfaces dynamically based on EpTypes keys
-type InterfaceMap = {
-  [Key in keyof typeof EpTypes]: {
-    type: string
-    [otherProperties: string]: any // You can add other properties as needed
+/**
+ * Generic endpoint record supporting WireGuard, WARP, and Tailscale fields.
+ */
+export type Endpoint = Partial<Omit<WireGuard, 'type'>> &
+  Partial<Omit<Warp, 'type'>> &
+  Partial<Omit<Tailscale, 'type'>> & {
+    type: EpType
+    [otherProperties: string]: unknown
   }
-}
-
-// Create union type from InterfaceMap
-export type Endpoint = InterfaceMap[keyof InterfaceMap]
 
 // Create defaultValues object dynamically
 const defaultValues: Record<EpType, Endpoint> = {
@@ -133,12 +170,34 @@ const defaultValues: Record<EpType, Endpoint> = {
     peers: [],
     ext: { keys: [] },
   },
-  warp: { type: EpTypes.Warp, address: [], private_key: '', listen_port: 0, mtu: 1280, system: false, warp_terms_accepted: false, peers: [{ address: '', port: 0, public_key: '', pre_shared_key: '', reserved: [], allowed_ips: [] }], ext: {} },
+  warp: {
+    type: EpTypes.Warp,
+    address: [],
+    private_key: '',
+    listen_port: 0,
+    mtu: 1280,
+    system: false,
+    warp_terms_accepted: false,
+    peers: [
+      {
+        address: '',
+        port: 0,
+        public_key: '',
+        pre_shared_key: '',
+        reserved: [],
+        allowed_ips: [],
+      },
+    ],
+    ext: {},
+  },
   tailscale: { type: EpTypes.Tailscale, domain_resolver: 'local' },
 }
 
+/**
+ * Creates a cloned endpoint object with type-specific defaults merged with optional overrides.
+ */
 export function createEndpoint<T extends Endpoint>(type: string, json?: Partial<T>): Endpoint {
   const defaults = structuredClone(defaultValues[type] ?? { type })
-  const defaultObject: Endpoint = { ...defaults, ...(json || {}) }
+  const defaultObject: Endpoint = { ...defaults, ...(json ?? {}) }
   return defaultObject
 }

@@ -1,3 +1,17 @@
+/**
+ * Structured domain resolver configuration accepted by sing-box dial fields.
+ */
+export interface DomainResolver {
+  server: string
+  strategy?: string
+  disable_cache?: boolean
+  rewrite_ttl?: number
+  client_subnet?: string
+}
+
+/**
+ * Shared sing-box outbound/endpoint/service dial options.
+ */
 export interface Dial {
   detour?: string
   bind_interface?: string
@@ -11,7 +25,7 @@ export interface Dial {
   tcp_multi_path?: boolean
   udp_fragment?: boolean
   fallback_delay?: string
-  domain_resolver?: string | any
+  domain_resolver?: string | DomainResolver
   disable_tcp_keep_alive?: boolean
   tcp_keep_alive?: string
   tcp_keep_alive_interval?: string

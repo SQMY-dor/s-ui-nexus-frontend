@@ -1,16 +1,25 @@
+import { type Dial } from './dial.ts'
+import { type oTls } from './tls.ts'
+
+/**
+ * Sing-box DNS section configuration.
+ */
 export interface Dns {
   servers: DnsServer[]
   rules: dnsRule[]
   final?: string
   strategy?: string
-  disable_cache?: boolean,
-  disable_expire?: boolean,
-  independent_cache?: boolean,
-  cache_capacity?: number,
-  reverse_mapping?: boolean,
-  client_subnet?: string,
+  disable_cache?: boolean
+  disable_expire?: boolean
+  independent_cache?: boolean
+  cache_capacity?: number
+  reverse_mapping?: boolean
+  client_subnet?: string
 }
 
+/**
+ * Supported sing-box DNS server type identifiers.
+ */
 export const DnsTypes = {
   Local: 'local',
   Hosts: 'hosts',
@@ -26,16 +35,33 @@ export const DnsTypes = {
   Resolved: 'resolved',
 }
 
-export type DnsType = typeof DnsTypes[keyof typeof DnsTypes]
+/**
+ * DNS server type string derived from {@link DnsTypes}.
+ */
+export type DnsType = (typeof DnsTypes)[keyof typeof DnsTypes]
 
-type InterfaceMap = {
-  [Key in keyof typeof DnsTypes]: {
-    type: string
-    [otherProperties: string]: any
-  }
+/**
+ * Generic sing-box DNS server configuration record.
+ */
+export interface DnsServer extends Dial {
+  type: DnsType
+  tag?: string
+  server?: string
+  server_port?: number
+  path?: string | string[]
+  headers?: Record<string, string>
+  tls?: oTls
+  predefined?: Record<string, string | string[]>
+  prefer_go?: boolean
+  interface?: string
+  inet4_range?: string
+  inet6_range?: string
+  endpoint?: string
+  service?: string
+  accept_default_resolvers?: boolean
+  rcode?: string
+  [otherProperties: string]: unknown
 }
-
-export type DnsServer = InterfaceMap[keyof InterfaceMap]
 
 const defaultValues: Record<DnsType, DnsServer> = {
   local: { type: 'local' },
@@ -52,13 +78,17 @@ const defaultValues: Record<DnsType, DnsServer> = {
   tailscale: { type: 'tailscale' },
   resolved: { type: 'resolved' },
 }
+
+/**
+ * Creates a cloned DNS server object with type-specific defaults merged with optional overrides.
+ */
 export function createDnsServer<T extends DnsServer>(type: string, json?: Partial<T>): DnsServer {
   const defaults = structuredClone(defaultValues[type] ?? { type })
-  const defaultObject: DnsServer = { ...defaults, ...(json || {}) }
+  const defaultObject: DnsServer = { ...defaults, ...(json ?? {}) }
   return defaultObject
 }
 
-interface generalDnsRule {
+interface GeneralDnsRule {
   invert: boolean
   action: 'route' | 'route-options' | 'reject' | 'predefined'
   server?: string
@@ -74,7 +104,10 @@ interface generalDnsRule {
   extra?: string[]
 }
 
-export const actionDnsRuleKeys = [
+/**
+ * Property keys belonging to DNS rule actions rather than match criteria.
+ */
+export const actionDnsRuleKeys: readonly string[] = [
   'invert',
   'action',
   'server',
@@ -89,13 +122,20 @@ export const actionDnsRuleKeys = [
   'ns',
   'extra',
 ]
-export interface logicalDnsRule extends generalDnsRule {
+
+/**
+ * Logical DNS rule combining child rules with boolean AND/OR semantics.
+ */
+export interface logicalDnsRule extends GeneralDnsRule {
   type: 'logical' | 'simple'
   mode: 'and' | 'or'
   rules: dnsRule[]
 }
 
-export interface dnsRule extends generalDnsRule {
+/**
+ * Standard sing-box DNS routing rule definition.
+ */
+export interface dnsRule extends GeneralDnsRule {
   inbound?: string[]
   ip_version?: 4 | 6
   query_type?: string
