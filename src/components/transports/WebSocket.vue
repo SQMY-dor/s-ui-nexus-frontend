@@ -1,79 +1,84 @@
 <template>
   <v-row>
     <v-col cols="12" sm="6" md="4">
-      <v-text-field
-      :label="$t('transport.path')"
-      hide-details
-      v-model="transport.path">
-      </v-text-field>
+      <v-text-field v-model="ws.path" :label="$t('transport.path')" hide-details />
     </v-col>
     <v-col cols="12" sm="6" md="4">
-      <v-text-field
-      :label="$t('transport.host')"
-      hide-details
-      v-model="host">
-      </v-text-field>
+      <v-text-field v-model="host" :label="$t('transport.host')" hide-details />
     </v-col>
   </v-row>
   <v-row>
     <v-col cols="12" sm="6" md="4">
       <v-text-field
-      label="Max Early Data"
-      hide-details
-      type="number"
-      min="0"
-      v-model.number="max_early_data">
-      </v-text-field>
+        v-model.number="maxEarlyData"
+        label="Max Early Data"
+        type="number"
+        min="0"
+        hide-details
+      />
     </v-col>
     <v-col cols="12" sm="6" md="4">
       <v-text-field
-      label="Early Data Header Name"
-      hide-details
-      v-model="transport.early_data_header_name">
-      </v-text-field>
+        v-model="ws.early_data_header_name"
+        label="Early Data Header Name"
+        hide-details
+      />
     </v-col>
   </v-row>
-  <Headers :data="transport" />
+  <Headers :data="transport ? ws : undefined" />
 </template>
 
-<script lang="ts">
-import { WebSocket } from '../../types/transport'
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { type Transport, type WebSocket as WebSocketTransport } from '@/types/transport'
 import Headers from '../Headers.vue'
 import { updateWebSocketHostHeader } from '../helpers'
-export default {
-  props: ['transport'],
-  data() {
-    return {
+
+const props = defineProps<{
+  transport?: Partial<Transport>
+}>()
+
+const ws = computed<Partial<WebSocketTransport>>(
+  () => (props.transport ?? {}) as Partial<WebSocketTransport>,
+)
+
+const maxEarlyData = computed<number | ''>({
+  get: () => (ws.value.max_early_data ? ws.value.max_early_data : ''),
+  set: (newValue: number | '') => {
+    if (!props.transport) {
+      return
     }
+    const parsed = Number(newValue)
+    ws.value.max_early_data =
+      newValue !== '' && Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined
   },
-  computed: {
-    WS(): WebSocket {
-      return <WebSocket> (this.$props.transport ?? {})
-    },
-    max_early_data: {
-      get() { return this.WS.max_early_data ? this.WS.max_early_data : '' },
-      set(newValue: number) {
-        if (!this.$props.transport) return
-        this.$props.transport.max_early_data = Number.isFinite(newValue) && newValue > 0 ? Math.trunc(newValue) : undefined
-      }
-    },
-    host: {
-      get() {
-        const value = (this.WS.headers as Record<string, any> | undefined)?.Host
-        if (Array.isArray(value)) return value[0] ?? ''
-        return value ? String(value) : ''
-      },
-      set(newValue: string) {
-        if (!this.$props.transport) return
-        this.$props.transport.headers = updateWebSocketHostHeader(this.WS.headers, newValue)
-      }
-    },
+})
+
+const host = computed<string>({
+  get: () => {
+    const headers = ws.value.headers as Record<string, unknown> | undefined
+    const value = headers?.Host
+    if (Array.isArray(value)) {
+      return value[0] !== null && value[0] !== undefined ? String(value[0]) : ''
+    }
+    return value !== null && value !== undefined ? String(value) : ''
   },
-  mounted() {
-    if (!this.$props.transport) return
-    this.WS.early_data_header_name ??= 'Sec-WebSocket-Protocol'
-    this.WS.path ??= '/'
+  set: (newValue: string) => {
+    if (!props.transport) {
+      return
+    }
+    ws.value.headers = updateWebSocketHostHeader(
+      ws.value.headers,
+      newValue,
+    ) as WebSocketTransport['headers']
   },
-  components: { Headers }
-}
+})
+
+onMounted(() => {
+  if (!props.transport) {
+    return
+  }
+  ws.value.early_data_header_name ??= 'Sec-WebSocket-Protocol'
+  ws.value.path ??= '/'
+})
 </script>

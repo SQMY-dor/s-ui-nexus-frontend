@@ -24,26 +24,37 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Settings from './Settings.vue'
 import Tools from './Tools.vue'
 
+type SettingsTab = 'settings' | 'tools'
+
+const VALID_TABS: readonly SettingsTab[] = ['settings', 'tools']
+
 const route = useRoute()
 const router = useRouter()
 
-const tab = computed({
-  get: () => (route.query.tab === 'tools' ? 'tools' : 'settings'),
-  set: (value) => {
-    router.replace({ query: { ...route.query, tab: value } })
+const isValidTab = (value: string): value is SettingsTab =>
+  (VALID_TABS as readonly string[]).includes(value)
+
+const tab = computed<SettingsTab>({
+  get: () => {
+    const raw = route.query.tab
+    const queryTab = typeof raw === 'string' ? raw : Array.isArray(raw) ? String(raw[0] ?? '') : ''
+    return isValidTab(queryTab) ? queryTab : 'settings'
+  },
+  set: (value: SettingsTab) => {
+    void router.replace({ query: { ...route.query, tab: value } })
   },
 })
 </script>
 
 <style scoped>
 .sui-luci-tabs-bar {
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block-end: 1px solid var(--sui-hairline);
 }
 </style>

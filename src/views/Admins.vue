@@ -10,7 +10,7 @@
     <ChangeModal
       v-model="changesModal.visible"
       :visible="changesModal.visible"
-      :admins="users.map((u: any) => u.username)"
+      :admins="adminUsernames"
       :actor="changesModal.actor"
       @close="closeChangesModal"
     />
@@ -46,6 +46,7 @@
     <PageHeader :title="$t('pages.admins')" :count="users.length">
       <template #actions>
         <v-btn
+          type="button"
           variant="outlined"
           prepend-icon="mdi-refresh"
           :loading="refreshing"
@@ -54,6 +55,7 @@
           {{ $t('node.refresh') }}
         </v-btn>
         <v-btn
+          type="button"
           variant="outlined"
           color="secondary"
           prepend-icon="mdi-history"
@@ -62,6 +64,7 @@
           {{ $t('admin.changes') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-key-variant"
@@ -77,7 +80,12 @@
       <v-card :loading="usersLoading">
         <div class="sui-admin-section__head">
           <div class="d-flex align-center ga-2">
-            <v-icon icon="mdi-account-supervisor-outline" size="20" color="primary" />
+            <v-icon
+              icon="mdi-account-supervisor-outline"
+              size="20"
+              color="primary"
+              aria-hidden="true"
+            />
             <span class="text-subtitle-1 font-weight-semibold">{{ $t('pages.admins') }}</span>
             <v-chip size="x-small" variant="outlined" color="secondary" class="sui-num">
               {{ users.length }}
@@ -106,7 +114,7 @@
                 <td>
                   <div class="d-flex align-center ga-2 py-1">
                     <v-avatar color="primary" variant="tonal" size="30" rounded="md">
-                      <v-icon icon="mdi-shield-account-outline" size="18" />
+                      <v-icon icon="mdi-shield-account-outline" size="18" aria-hidden="true" />
                     </v-avatar>
                     <span class="sui-mono font-weight-semibold" dir="ltr">{{ item.username }}</span>
                     <v-chip size="x-small" variant="outlined" color="primary">
@@ -115,7 +123,10 @@
                   </div>
                 </td>
                 <td>
-                  <div v-if="item.loginDate && item.loginDate !== '-'" class="d-flex flex-wrap align-center ga-2">
+                  <div
+                    v-if="item.loginDate && item.loginDate !== '-'"
+                    class="d-flex flex-wrap align-center ga-2"
+                  >
                     <span class="sui-mono sui-num text-body-2" dir="ltr">
                       {{ item.loginDate }} {{ item.loginTime }}
                     </span>
@@ -137,6 +148,7 @@
                 </td>
                 <td class="text-end text-no-wrap">
                   <v-btn
+                    type="button"
                     variant="outlined"
                     color="primary"
                     size="small"
@@ -148,13 +160,14 @@
                     <v-tooltip activator="parent" location="top" :text="$t('admin.changeCred')" />
                   </v-btn>
                   <v-btn
+                    type="button"
                     icon
                     variant="text"
                     size="small"
                     :aria-label="$t('admin.changes')"
                     @click="showChangesModal(item.username)"
                   >
-                    <v-icon icon="mdi-history" />
+                    <v-icon icon="mdi-history" aria-hidden="true" />
                     <v-tooltip activator="parent" location="top" :text="$t('admin.changes')" />
                   </v-btn>
                 </td>
@@ -168,13 +181,14 @@
       <v-card :loading="tokensLoading">
         <div class="sui-admin-section__head">
           <div class="d-flex align-center ga-2">
-            <v-icon icon="mdi-key-variant" size="20" color="primary" />
+            <v-icon icon="mdi-key-variant" size="20" color="primary" aria-hidden="true" />
             <span class="text-subtitle-1 font-weight-semibold">{{ $t('admin.api.title') }}</span>
             <v-chip size="x-small" variant="outlined" color="secondary" class="sui-num">
               {{ tokens.length }}
             </v-chip>
           </div>
           <v-btn
+            type="button"
             variant="outlined"
             color="primary"
             size="small"
@@ -225,6 +239,7 @@
                 </td>
                 <td class="text-end text-no-wrap">
                   <v-btn
+                    type="button"
                     icon
                     variant="text"
                     size="small"
@@ -232,7 +247,7 @@
                     :aria-label="$t('actions.del')"
                     @click="askDeleteToken(token)"
                   >
-                    <v-icon icon="mdi-delete-outline" />
+                    <v-icon icon="mdi-delete-outline" aria-hidden="true" />
                     <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
                   </v-btn>
                 </td>
@@ -250,40 +265,65 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import { Ref, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+<script setup lang="ts">
+import { computed, inject, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import SecuritySettings from '@/components/SecuritySettings.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import AdminModal from '@/layouts/modals/Admin.vue'
 import ChangeModal from '@/layouts/modals/Changes.vue'
 import TokenModal from '@/layouts/modals/Token.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import SecuritySettings from '@/components/SecuritySettings.vue'
 import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
+import { HttpUtils } from '@/plugins/httputil'
 
-const loading: Ref = inject('loading') ?? ref(false)
+interface RawAdminUser {
+  id: number
+  username: string
+  lastLogin?: string
+}
+
+interface AdminUserRow {
+  id: number
+  username: string
+  loginDate: string
+  loginTime: string
+  ip: string
+}
+
+interface ApiToken {
+  id: number
+  token: string
+  desc?: string
+  expiry: number
+}
+
+const loading = inject<Ref<boolean>>('loading') ?? ref(false)
 const usersLoading = ref(false)
 const tokensLoading = ref(false)
 const refreshing = ref(false)
 
-const users = ref<any[]>([])
-const tokens = ref<any[]>([])
+const users = ref<AdminUserRow[]>([])
+const tokens = ref<ApiToken[]>([])
+
+const adminUsernames = computed<string[]>(() => users.value.map((u) => u.username))
 
 const resolvedLocale = (): string => {
-  const l = i18n.global.locale.value
-  switch (l) {
+  const current = String(i18n.global.locale.value)
+  switch (current) {
     case 'zhHans':
       return 'zh-cn'
     case 'zhHant':
       return 'zh-tw'
     default:
-      return l
+      return current
   }
 }
 
 const dateFormatted = (dt: number): string => {
-  if (!Number.isFinite(dt)) return '- -'
+  if (!Number.isFinite(dt)) {
+    return '- -'
+  }
   const date = new Date(dt)
   try {
     return date.toLocaleString(resolvedLocale())
@@ -293,9 +333,13 @@ const dateFormatted = (dt: number): string => {
 }
 
 const formatTokenExpiry = (expiry: number): string => {
-  if (!Number.isFinite(expiry) || expiry <= 0) return i18n.global.t('unlimited')
+  if (!Number.isFinite(expiry) || expiry <= 0) {
+    return i18n.global.t('unlimited')
+  }
   const nowSec = Math.floor(Date.now() / 1000)
-  if (expiry <= nowSec) return i18n.global.t('date.expired')
+  if (expiry <= nowSec) {
+    return i18n.global.t('date.expired')
+  }
   const date = new Date(expiry * 1000)
   try {
     return date.toLocaleDateString(resolvedLocale(), {
@@ -309,32 +353,38 @@ const formatTokenExpiry = (expiry: number): string => {
 }
 
 const tokenExpiryColor = (expiry: number): string => {
-  if (!Number.isFinite(expiry) || expiry <= 0) return 'info'
+  if (!Number.isFinite(expiry) || expiry <= 0) {
+    return 'info'
+  }
   const nowSec = Math.floor(Date.now() / 1000)
-  if (expiry <= nowSec) return 'error'
+  if (expiry <= nowSec) {
+    return 'error'
+  }
   return 'success'
 }
 
-const loadData = async () => {
+const loadData = async (): Promise<void> => {
   usersLoading.value = true
   loading.value = true
   try {
-    const msg = await HttpUtils.get('api/users')
+    const msg = await HttpUtils.get<RawAdminUser[]>('api/users')
     if (msg.success && Array.isArray(msg.obj)) {
-      users.value = []
-      msg.obj.forEach((u: any) => {
-        const lastLogin = String(u.lastLogin ?? '').trim().split(/\s+/)
-        const parsedTs = lastLogin.length >= 2 ? Date.parse(`${lastLogin[0]} ${lastLogin[1]}`) : Number.NaN
+      users.value = msg.obj.map((u) => {
+        const lastLogin = String(u.lastLogin ?? '')
+          .trim()
+          .split(/\s+/)
+        const parsedTs =
+          lastLogin.length >= 2 ? Date.parse(`${lastLogin[0]} ${lastLogin[1]}`) : Number.NaN
         const localLastLogin =
           lastLogin.length > 2 && Number.isFinite(parsedTs) ? dateFormatted(parsedTs) : '- -'
         const loginDateTime = localLastLogin.split(' ')
-        users.value.push({
+        return {
           id: u.id,
           username: u.username,
-          loginDate: loginDateTime[0],
+          loginDate: loginDateTime[0] ?? '-',
           loginTime: loginDateTime.slice(1).join(' '),
           ip: lastLogin[2] ?? '-',
-        })
+        }
       })
     }
   } finally {
@@ -343,10 +393,10 @@ const loadData = async () => {
   }
 }
 
-const loadTokens = async () => {
+const loadTokens = async (): Promise<void> => {
   tokensLoading.value = true
   try {
-    const msg = await HttpUtils.get('api/tokens')
+    const msg = await HttpUtils.get<ApiToken[]>('api/tokens')
     if (msg.success) {
       tokens.value = Array.isArray(msg.obj) ? msg.obj : []
     }
@@ -355,7 +405,7 @@ const loadTokens = async () => {
   }
 }
 
-const refreshAll = async () => {
+const refreshAll = async (): Promise<void> => {
   refreshing.value = true
   try {
     await Promise.all([loadData(), loadTokens()])
@@ -379,21 +429,32 @@ onBeforeUnmount(() => {
   }
 })
 
-const editModal = ref({
+const editModal = ref<{ visible: boolean; user: Record<string, unknown> }>({
   visible: false,
   user: {},
 })
 
-const showEditModal = (user: any) => {
-  editModal.value.user = user
+const showEditModal = (user: AdminUserRow): void => {
+  editModal.value.user = { ...user }
   editModal.value.visible = true
 }
-const closeEditModal = () => {
+
+const closeEditModal = (): void => {
   editModal.value.visible = false
   editModal.value.user = {}
 }
-const saveEditModal = async (data: any) => {
-  if (loading.value) return
+
+interface AdminCredentialPayload {
+  id: number
+  oldPass: string
+  newUsername: string
+  newPass: string
+}
+
+const saveEditModal = async (data: AdminCredentialPayload): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   let scheduled = false
   try {
@@ -402,14 +463,18 @@ const saveEditModal = async (data: any) => {
       scheduled = true
       editReloadTimer = setTimeout(async () => {
         editReloadTimer = undefined
-        if (unmounted) return
+        if (unmounted) {
+          return
+        }
         loading.value = false
         editModal.value.visible = false
         await loadData()
       }, 500)
     }
   } finally {
-    if (!scheduled) loading.value = false
+    if (!scheduled) {
+      loading.value = false
+    }
   }
 }
 
@@ -417,11 +482,13 @@ const changesModal = ref({
   visible: false,
   actor: '',
 })
-const showChangesModal = (actor: string) => {
+
+const showChangesModal = (actor: string): void => {
   changesModal.value.actor = actor
   changesModal.value.visible = true
 }
-const closeChangesModal = () => {
+
+const closeChangesModal = (): void => {
   changesModal.value.visible = false
   changesModal.value.actor = ''
 }
@@ -429,12 +496,14 @@ const closeChangesModal = () => {
 const tokenModal = ref({
   visible: false,
 })
-const showTokenModal = () => {
+
+const showTokenModal = (): void => {
   tokenModal.value.visible = true
 }
-const closeTokenModal = () => {
+
+const closeTokenModal = (): void => {
   tokenModal.value.visible = false
-  loadTokens()
+  void loadTokens()
 }
 
 const tokenDeleteDialog = ref({
@@ -444,7 +513,7 @@ const tokenDeleteDialog = ref({
   loading: false,
 })
 
-const askDeleteToken = (token: any) => {
+const askDeleteToken = (token: ApiToken): void => {
   tokenDeleteDialog.value = {
     visible: true,
     id: token.id,
@@ -453,8 +522,10 @@ const askDeleteToken = (token: any) => {
   }
 }
 
-const confirmDeleteToken = async () => {
-  if (tokenDeleteDialog.value.loading) return
+const confirmDeleteToken = async (): Promise<void> => {
+  if (tokenDeleteDialog.value.loading) {
+    return
+  }
   tokenDeleteDialog.value.loading = true
   try {
     const res = await HttpUtils.post('api/deleteToken', { id: tokenDeleteDialog.value.id })
@@ -474,8 +545,9 @@ const confirmDeleteToken = async () => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: var(--sui-space-3, 12px);
+  padding-block: 14px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-admin-table th {
@@ -483,11 +555,11 @@ const confirmDeleteToken = async () => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   white-space: nowrap;
 }
 
 .sui-security-wrap :deep(> .v-card) {
-  margin-top: 0 !important;
+  margin-block-start: 0;
 }
 </style>

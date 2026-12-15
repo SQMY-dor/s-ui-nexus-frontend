@@ -1,26 +1,39 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="880">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="880"
+    :model-value="isOpen"
+    @update:model-value="onDialogUpdate"
+  >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
-            <v-icon icon="mdi-chart-timeline-variant" size="18" />
+            <v-icon icon="mdi-chart-timeline-variant" size="18" aria-hidden="true" />
           </v-avatar>
           <div class="d-flex align-center ga-2 flex-wrap min-w-0">
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('stats.graphTitle') }}
             </div>
-            <v-chip v-if="resource && tag" size="small" variant="tonal" color="secondary" class="sui-mono">
-              {{ $t('objects.' + resource) }} · {{ tag }}
+            <v-chip
+              v-if="props.resource && props.tag"
+              size="small"
+              variant="tonal"
+              color="secondary"
+              class="sui-mono"
+            >
+              {{ $t('objects.' + props.resource) }} · {{ props.tag }}
             </v-chip>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
           :aria-label="$t('actions.close')"
-          @click="$emit('close')"
+          @click="closeModal"
         />
       </div>
 
@@ -41,6 +54,7 @@
             <v-btn
               v-for="p in periods"
               :key="String(p.value)"
+              type="button"
               :value="p.value"
               size="small"
               class="sui-num"
@@ -51,11 +65,11 @@
 
           <div v-if="loaded" class="d-flex align-center ga-4 sui-num text-body-2" dir="ltr">
             <span class="d-inline-flex align-center ga-1 text-upload font-weight-medium">
-              <v-icon icon="mdi-arrow-up" size="15" />
+              <v-icon icon="mdi-arrow-up" size="15" aria-hidden="true" />
               {{ totalUploadText }}
             </span>
             <span class="d-inline-flex align-center ga-1 text-download font-weight-medium">
-              <v-icon icon="mdi-arrow-down" size="15" />
+              <v-icon icon="mdi-arrow-down" size="15" aria-hidden="true" />
               {{ totalDownloadText }}
             </span>
             <span class="text-medium-emphasis">
@@ -65,19 +79,20 @@
         </div>
 
         <div id="container" class="sui-chart-wrap">
-          <v-skeleton-loader
-            v-if="loading && !loaded"
-            class="mx-auto"
-            type="image"
-            height="300"
-          />
+          <v-skeleton-loader v-if="loading && !loaded" class="mx-auto" type="image" height="300" />
           <template v-else>
-            <v-alert v-if="alert" :text="$t('noData')" type="warning" variant="tonal" density="compact" />
+            <v-alert
+              v-if="alert"
+              :text="$t('noData')"
+              type="warning"
+              variant="tonal"
+              density="compact"
+            />
             <LineChart
               v-if="loaded"
               :key="chartThemeKey"
               :data="chartData"
-              :options="<any>chartOptions"
+              :options="chartOptions"
             />
           </template>
         </div>
@@ -87,6 +102,7 @@
 
       <div class="sui-modal-actions">
         <v-btn
+          type="button"
           variant="tonal"
           prepend-icon="mdi-refresh"
           :loading="loading"
@@ -95,7 +111,7 @@
           {{ $t('actions.update') }}
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="$emit('close')">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -103,24 +119,28 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import { useTheme } from 'vuetify'
-import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
-import { HumanReadable } from '@/plugins/utils'
-import { getChartPalette } from '@/plugins/chartTheme'
+<script setup lang="ts">
 import {
-  Chart as ChartJS,
   CategoryScale,
+  Chart as ChartJS,
+  Filler,
+  Legend,
   LinearScale,
-  PointElement,
   LineElement,
+  PointElement,
   Title,
   Tooltip,
-  Legend,
-  Filler,
+  type ChartData,
+  type ChartOptions,
+  type TooltipItem,
 } from 'chart.js'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Line as LineChart } from 'vue-chartjs'
+import { useTheme } from 'vuetify'
+import { i18n } from '@/locales'
+import { getChartPalette, type ChartPalette } from '@/plugins/chartTheme'
+import { HttpUtils } from '@/plugins/httputil'
+import { HumanReadable } from '@/plugins/utils'
 import { bucketTrafficStats } from './modalUtils'
 
 ChartJS.register(
@@ -134,284 +154,329 @@ ChartJS.register(
   Filler,
 )
 
-export default {
-  components: {
-    LineChart,
-  },
-  props: ['visible', 'resource', 'tag'],
-  emits: ['close'],
-  setup() {
-    const theme = useTheme()
-    return { theme }
-  },
-  data() {
-    return {
-      loading: false,
-      loaded: false,
-      alert: false,
-      intervalId: null as ReturnType<typeof setInterval> | null,
-      requestSeq: 0,
-      limit: <number | string>1,
-      chartLabels: <string[]>[],
-      uplinkData: <Array<number | null>>[],
-      downlinkData: <Array<number | null>>[],
-    }
-  },
-  computed: {
-    periods() {
-      return [
-        { value: 'live', title: i18n.global.t('stats.live') },
-        { value: 1, title: i18n.global.n(1) + i18n.global.t('date.h') },
-        { value: 6, title: i18n.global.n(6) + i18n.global.t('date.h') },
-        { value: 12, title: i18n.global.n(12) + i18n.global.t('date.h') },
-        { value: 24, title: i18n.global.n(1) + i18n.global.t('date.d') },
-        { value: 48, title: i18n.global.n(2) + i18n.global.t('date.d') },
-        { value: 240, title: i18n.global.n(10) + i18n.global.t('date.d') },
-        { value: 480, title: i18n.global.n(20) + i18n.global.t('date.d') },
-        { value: 720, title: i18n.global.n(30) + i18n.global.t('date.d') },
-        { value: 1440, title: i18n.global.n(60) + i18n.global.t('date.d') },
-        { value: 2160, title: i18n.global.n(90) + i18n.global.t('date.d') },
-      ]
-    },
-    palette() {
-      return getChartPalette(this.theme)
-    },
-    chartThemeKey(): string {
-      return this.palette.isDark ? 'dark' : 'light'
-    },
-    chartData() {
-      const p = this.palette
-      return {
-        labels: this.chartLabels,
-        datasets: [
-          {
-            label: i18n.global.t('stats.upload'),
-            backgroundColor: p.uploadFill,
-            borderColor: p.upload,
-            pointBackgroundColor: p.upload,
-            pointBorderColor: p.upload,
-            fill: true,
-            spanGaps: true,
-            data: this.uplinkData,
-          },
-          {
-            label: i18n.global.t('stats.download'),
-            backgroundColor: p.downloadFill,
-            borderColor: p.download,
-            pointBackgroundColor: p.download,
-            pointBorderColor: p.download,
-            fill: true,
-            spanGaps: true,
-            data: this.downlinkData,
-          },
-        ],
-      }
-    },
-    chartOptions() {
-      const p = this.palette
-      return {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-          intersect: false,
-          mode: 'index',
-        },
-        elements: {
-          line: {
-            borderWidth: 2,
-            tension: 0.2,
-          },
-          point: {
-            pointStyle: 'circle',
-            radius: 2,
-            hoverRadius: 5,
-            borderWidth: 1,
-          },
-        },
-        plugins: {
-          legend: {
-            labels: {
-              color: p.textColor,
-              font: {
-                family: p.fontFamily,
-                size: 12,
-              },
-              usePointStyle: true,
-              boxWidth: 8,
-            },
-          },
-          tooltip: {
-            backgroundColor: p.tooltipBg,
-            titleColor: p.tooltipText,
-            bodyColor: p.tooltipText,
-            footerColor: p.mutedColor,
-            borderColor: p.tooltipBorder,
-            borderWidth: 1,
-            padding: 10,
-            titleFont: { family: p.fontFamily },
-            bodyFont: { family: p.fontFamily },
-            footerFont: { family: p.fontFamily, weight: 'bold' as const },
-            callbacks: {
-              label: (ctx: any) => {
-                const val = typeof ctx.raw === 'number' ? HumanReadable.sizeFormat(ctx.raw) : '-'
-                return `${ctx.dataset.label}: ${val}`
-              },
-              footer: (items: any[]) => {
-                return HumanReadable.sizeFormat(items.reduce((acc, c) => acc + (Number(c.raw) || 0), 0))
-              },
-            },
-          },
-        },
-        scales: {
-          x: {
-            grid: {
-              color: p.gridColor,
-            },
-            border: {
-              color: p.borderColor,
-            },
-            ticks: {
-              color: p.mutedColor,
-              maxRotation: 0,
-              autoSkip: true,
-              maxTicksLimit: 8,
-              font: {
-                family: p.fontFamily,
-                size: 11,
-              },
-            },
-          },
-          y: {
-            grid: {
-              color: p.gridColor,
-            },
-            border: {
-              color: p.borderColor,
-            },
-            beginAtZero: true,
-            ticks: {
-              color: p.mutedColor,
-              font: {
-                family: p.fontFamily,
-                size: 11,
-              },
-              callback: function (label: any) {
-                return label == 0 ? '0' : HumanReadable.sizeFormat(label, 0)
-              },
-              count: 8,
-            },
-          },
-        },
-      }
-    },
-    totalUpload(): number {
-      return this.uplinkData.reduce<number>((sum, val) => sum + (val ?? 0), 0)
-    },
-    totalDownload(): number {
-      return this.downlinkData.reduce<number>((sum, val) => sum + (val ?? 0), 0)
-    },
-    totalUploadText(): string {
-      return HumanReadable.sizeFormat(this.totalUpload)
-    },
-    totalDownloadText(): string {
-      return HumanReadable.sizeFormat(this.totalDownload)
-    },
-    totalCombinedText(): string {
-      return HumanReadable.sizeFormat(this.totalUpload + this.totalDownload)
-    },
-  },
-  methods: {
-    stopLiveTimer() {
-      if (this.intervalId !== null) {
-        clearInterval(this.intervalId)
-        this.intervalId = null
-      }
-    },
-    async loadData() {
-      const seq = ++this.requestSeq
-      this.loading = true
-      try {
-        const requestLimit = this.limit === 'live' ? 1 : Number(this.limit)
-        const data = await HttpUtils.get('api/stats', { resource: this.resource, tag: this.tag, limit: requestLimit })
-        if (seq !== this.requestSeq || !this.$props.visible) return
-        if (data.success && data.obj) {
-          const obj = Array.isArray(data.obj) ? data.obj : []
-          const l = this.dateLocale()
-          const now = Date.now()
-          const { stepTimes, uplinkData, downlinkData } = bucketTrafficStats(obj, now, requestLimit, 360)
-          this.chartLabels = stepTimes.map(step => this.genLable(step, l))
-          this.uplinkData = uplinkData
-          this.downlinkData = downlinkData
-          this.loaded = true
-          this.alert = false
-        } else {
-          this.alert = true
-          this.loaded = false
-        }
-      } finally {
-        if (seq === this.requestSeq) this.loading = false
-      }
-    },
-    changePeriod() {
-      this.stopLiveTimer()
-      this.loadData()
-      if (this.limit === 'live' && this.$props.visible) {
-        this.intervalId = setInterval(() => {
-          if (!this.$props.visible) {
-            this.stopLiveTimer()
-            return
-          }
-          if (!this.loading) this.loadData()
-        }, 10000)
-      }
-    },
-    genLable(step: number, locale: string) {
-      return new Date(step).toLocaleString(locale, {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      })
-    },
-    dateLocale() {
-      const selected = String(i18n.global.locale.value)
-      return ({ zhHans: 'zh-CN', zhHant: 'zh-TW', fa: 'fa-IR', vi: 'vi-VN', ru: 'ru-RU', ja: 'ja-JP', fr: 'fr-FR', la: 'la' } as Record<string, string>)[selected] ?? 'en-US'
-    },
-  },
-  beforeUnmount() {
-    this.requestSeq++
-    this.stopLiveTimer()
-  },
-  watch: {
-    visible(v) {
-      this.stopLiveTimer()
-      if (v) {
-        this.limit = 1
-        this.loadData()
-      } else {
-        this.requestSeq++
-        this.loading = false
-        this.loaded = false
-        this.alert = false
-        this.chartLabels = []
-        this.uplinkData = []
-        this.downlinkData = []
-      }
-    },
-  },
+interface Props {
+  modelValue?: boolean
+  visible?: boolean
+  resource?: string
+  tag?: string
 }
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  visible: false,
+  resource: '',
+  tag: '',
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  close: []
+}>()
+
+interface TrafficStatRecord {
+  direction?: boolean
+  dateTime: number
+  traffic: number
+}
+
+const LOCALE_MAP: Readonly<Record<string, string>> = {
+  zhHans: 'zh-CN',
+  zhHant: 'zh-TW',
+  fa: 'fa-IR',
+  vi: 'vi-VN',
+  ru: 'ru-RU',
+  ja: 'ja-JP',
+  fr: 'fr-FR',
+  la: 'la',
+}
+
+const theme = useTheme()
+
+const loading = ref(false)
+const loaded = ref(false)
+const alert = ref(false)
+let intervalId: ReturnType<typeof setInterval> | null = null
+let requestSeq = 0
+const limit = ref<number | string>(1)
+const chartLabels = ref<string[]>([])
+const uplinkData = ref<(number | null)[]>([])
+const downlinkData = ref<(number | null)[]>([])
+
+const isOpen = computed<boolean>(() => props.modelValue ?? props.visible)
+
+const periods = computed<{ value: number | string; title: string }[]>(() => [
+  { value: 'live', title: i18n.global.t('stats.live') },
+  { value: 1, title: i18n.global.n(1) + i18n.global.t('date.h') },
+  { value: 6, title: i18n.global.n(6) + i18n.global.t('date.h') },
+  { value: 12, title: i18n.global.n(12) + i18n.global.t('date.h') },
+  { value: 24, title: i18n.global.n(1) + i18n.global.t('date.d') },
+  { value: 48, title: i18n.global.n(2) + i18n.global.t('date.d') },
+  { value: 240, title: i18n.global.n(10) + i18n.global.t('date.d') },
+  { value: 480, title: i18n.global.n(20) + i18n.global.t('date.d') },
+  { value: 720, title: i18n.global.n(30) + i18n.global.t('date.d') },
+  { value: 1440, title: i18n.global.n(60) + i18n.global.t('date.d') },
+  { value: 2160, title: i18n.global.n(90) + i18n.global.t('date.d') },
+])
+
+const palette = computed<ChartPalette>(() => getChartPalette(theme))
+
+const chartThemeKey = computed<string>(() => (palette.value.isDark ? 'dark' : 'light'))
+
+const chartData = computed<ChartData<'line'>>(() => {
+  const p = palette.value
+  return {
+    labels: chartLabels.value,
+    datasets: [
+      {
+        label: i18n.global.t('stats.upload'),
+        backgroundColor: p.uploadFill,
+        borderColor: p.upload,
+        pointBackgroundColor: p.upload,
+        pointBorderColor: p.upload,
+        fill: true,
+        spanGaps: true,
+        data: uplinkData.value,
+      },
+      {
+        label: i18n.global.t('stats.download'),
+        backgroundColor: p.downloadFill,
+        borderColor: p.download,
+        pointBackgroundColor: p.download,
+        pointBorderColor: p.download,
+        fill: true,
+        spanGaps: true,
+        data: downlinkData.value,
+      },
+    ],
+  }
+})
+
+const chartOptions = computed<ChartOptions<'line'>>(() => {
+  const p = palette.value
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: {
+      intersect: false,
+      mode: 'index',
+    },
+    elements: {
+      line: {
+        borderWidth: 2,
+        tension: 0.2,
+      },
+      point: {
+        pointStyle: 'circle',
+        radius: 2,
+        hoverRadius: 5,
+        borderWidth: 1,
+      },
+    },
+    plugins: {
+      legend: {
+        labels: {
+          color: p.textColor,
+          font: {
+            family: p.fontFamily,
+            size: 12,
+          },
+          usePointStyle: true,
+          boxWidth: 8,
+        },
+      },
+      tooltip: {
+        backgroundColor: p.tooltipBg,
+        titleColor: p.tooltipText,
+        bodyColor: p.tooltipText,
+        footerColor: p.mutedColor,
+        borderColor: p.tooltipBorder,
+        borderWidth: 1,
+        padding: 10,
+        titleFont: { family: p.fontFamily },
+        bodyFont: { family: p.fontFamily },
+        footerFont: { family: p.fontFamily, weight: 'bold' },
+        callbacks: {
+          label: (ctx: TooltipItem<'line'>): string => {
+            const val = typeof ctx.raw === 'number' ? HumanReadable.sizeFormat(ctx.raw) : '-'
+            return `${ctx.dataset.label ?? ''}: ${val}`
+          },
+          footer: (items: TooltipItem<'line'>[]): string =>
+            HumanReadable.sizeFormat(items.reduce((acc, c) => acc + (Number(c.raw) || 0), 0)),
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid: {
+          color: p.gridColor,
+        },
+        border: {
+          color: p.borderColor,
+        },
+        ticks: {
+          color: p.mutedColor,
+          maxRotation: 0,
+          autoSkip: true,
+          maxTicksLimit: 8,
+          font: {
+            family: p.fontFamily,
+            size: 11,
+          },
+        },
+      },
+      y: {
+        grid: {
+          color: p.gridColor,
+        },
+        border: {
+          color: p.borderColor,
+        },
+        beginAtZero: true,
+        ticks: {
+          color: p.mutedColor,
+          font: {
+            family: p.fontFamily,
+            size: 11,
+          },
+          callback: (label: string | number): string => {
+            const numeric = Number(label)
+            return numeric === 0 ? '0' : HumanReadable.sizeFormat(numeric, 0)
+          },
+          count: 8,
+        },
+      },
+    },
+  }
+})
+
+const totalUpload = computed<number>(() =>
+  uplinkData.value.reduce<number>((sum, val) => sum + (val ?? 0), 0),
+)
+const totalDownload = computed<number>(() =>
+  downlinkData.value.reduce<number>((sum, val) => sum + (val ?? 0), 0),
+)
+const totalUploadText = computed<string>(() => HumanReadable.sizeFormat(totalUpload.value))
+const totalDownloadText = computed<string>(() => HumanReadable.sizeFormat(totalDownload.value))
+const totalCombinedText = computed<string>(() =>
+  HumanReadable.sizeFormat(totalUpload.value + totalDownload.value),
+)
+
+const stopLiveTimer = (): void => {
+  if (intervalId !== null) {
+    clearInterval(intervalId)
+    intervalId = null
+  }
+}
+
+const dateLocale = (): string => {
+  const selected = String(i18n.global.locale.value)
+  return LOCALE_MAP[selected] ?? 'en-US'
+}
+
+const formatLabel = (step: number, locale: string): string =>
+  new Date(step).toLocaleString(locale, {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+
+const loadData = async (): Promise<void> => {
+  const seq = ++requestSeq
+  loading.value = true
+  try {
+    const requestLimit = limit.value === 'live' ? 1 : Number(limit.value)
+    const data = await HttpUtils.get<TrafficStatRecord[]>('api/stats', {
+      resource: props.resource,
+      tag: props.tag,
+      limit: requestLimit,
+    })
+    if (seq !== requestSeq || !isOpen.value) {
+      return
+    }
+    if (data.success && data.obj) {
+      const obj = Array.isArray(data.obj) ? data.obj : []
+      const locale = dateLocale()
+      const now = Date.now()
+      const bucketed = bucketTrafficStats(obj, now, requestLimit, 360)
+      chartLabels.value = bucketed.stepTimes.map((step) => formatLabel(step, locale))
+      uplinkData.value = bucketed.uplinkData
+      downlinkData.value = bucketed.downlinkData
+      loaded.value = true
+      alert.value = false
+    } else {
+      alert.value = true
+      loaded.value = false
+    }
+  } finally {
+    if (seq === requestSeq) {
+      loading.value = false
+    }
+  }
+}
+
+const changePeriod = (): void => {
+  stopLiveTimer()
+  void loadData()
+  if (limit.value === 'live' && isOpen.value) {
+    intervalId = setInterval(() => {
+      if (!isOpen.value) {
+        stopLiveTimer()
+        return
+      }
+      if (!loading.value) {
+        void loadData()
+      }
+    }, 10000)
+  }
+}
+
+const closeModal = (): void => {
+  stopLiveTimer()
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const onDialogUpdate = (value: boolean): void => {
+  if (!value) {
+    closeModal()
+  } else {
+    emit('update:modelValue', true)
+  }
+}
+
+onBeforeUnmount(() => {
+  requestSeq++
+  stopLiveTimer()
+})
+
+watch(isOpen, (open) => {
+  stopLiveTimer()
+  if (open) {
+    limit.value = 1
+    void loadData()
+  } else {
+    requestSeq++
+    loading.value = false
+    loaded.value = false
+    alert.value = false
+    chartLabels.value = []
+    uplinkData.value = []
+    downlinkData.value = []
+  }
+})
 </script>
 
 <style scoped>
-.sui-period-toggle {
+.sui-modal-body .sui-period-toggle.v-btn-toggle {
   flex-wrap: wrap;
-  height: auto !important;
+  block-size: auto;
 }
 
 .sui-chart-wrap {
-  height: 360px;
-  max-height: 48vh;
+  block-size: 360px;
+  max-block-size: 48vh;
   padding: 12px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);

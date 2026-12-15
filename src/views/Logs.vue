@@ -7,6 +7,7 @@
     >
       <template #actions>
         <v-btn
+          type="button"
           icon="mdi-refresh"
           variant="tonal"
           size="small"
@@ -50,23 +51,20 @@
             />
           </v-col>
           <v-col cols="6" sm="3" md="2">
-            <v-text-field
-              v-model="start"
-              :label="$t('logsView.from')"
-              type="date"
-              hide-details
-            />
+            <v-text-field v-model="start" :label="$t('logsView.from')" type="date" hide-details />
           </v-col>
           <v-col cols="6" sm="3" md="2">
-            <v-text-field
-              v-model="end"
-              :label="$t('logsView.to')"
-              type="date"
-              hide-details
-            />
+            <v-text-field v-model="end" :label="$t('logsView.to')" type="date" hide-details />
           </v-col>
           <v-col cols="12" md="1">
-            <v-btn block color="primary" variant="flat" :loading="loading" @click="load">
+            <v-btn
+              type="button"
+              block
+              color="primary"
+              variant="flat"
+              :loading="loading"
+              @click="load"
+            >
               {{ $t('logsView.apply') }}
             </v-btn>
           </v-col>
@@ -126,11 +124,11 @@
                   {{ item.level }}
                 </v-chip>
               </td>
-              <td class="log-break">{{ item.user || '—' }}</td>
+              <td class="log-break">{{ sanitizeLogText(item.user) || '—' }}</td>
               <td class="log-break sui-mono text-caption text-medium-emphasis">
-                {{ item.source || 'system' }}
+                {{ sanitizeLogText(item.source) || 'system' }}
               </td>
-              <td class="log-message sui-mono">{{ item.message }}</td>
+              <td class="log-message sui-mono">{{ sanitizeLogText(item.message) }}</td>
             </tr>
           </tbody>
         </v-table>
@@ -139,35 +137,55 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
-import HttpUtils from '@/plugins/httputil'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { HttpUtils } from '@/plugins/httputil'
 import { logLevelColor as levelColor } from '@/plugins/logs'
 
+interface StructuredLogItem {
+  timestamp: number
+  time?: string
+  level: string
+  user?: string
+  source?: string
+  message: string
+}
+
+interface StructuredLogsResponse {
+  items?: StructuredLogItem[]
+}
+
 const loading = ref(false)
-const items = ref<any[]>([])
+const items = ref<StructuredLogItem[]>([])
 const search = ref<string | null>('')
 const user = ref<string | null>('')
 const level = ref('ALL')
 const start = ref<string | null>('')
 const end = ref<string | null>('')
-const levels = ['ALL', 'DEBUG', 'INFO', 'WARNING', 'ERROR']
+const levels: readonly string[] = ['ALL', 'DEBUG', 'INFO', 'WARNING', 'ERROR']
 let loadRequest = 0
+
+const sanitizeLogText = (value: string | undefined): string => {
+  // eslint-disable-next-line no-control-regex -- strip ANSI CSI escape sequences from log output
+  return String(value ?? '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+}
 
 const unix = (value: string | null | undefined, endOfDay = false): number => {
   const trimmed = String(value ?? '').trim()
-  if (!trimmed) return 0
+  if (!trimmed) {
+    return 0
+  }
   const ms = new Date(`${trimmed}T${endOfDay ? '23:59:59' : '00:00:00'}`).getTime()
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0
 }
 
-const load = async () => {
+const load = async (): Promise<void> => {
   const requestId = ++loadRequest
   loading.value = true
   try {
-    const response = await HttpUtils.get('api/structured-logs', {
+    const response = await HttpUtils.get<StructuredLogsResponse>('api/structured-logs', {
       level: level.value,
       user: (user.value ?? '').trim(),
       search: (search.value ?? '').trim(),
@@ -175,20 +193,30 @@ const load = async () => {
       end: unix(end.value, true),
       limit: 1000,
     })
-    if (requestId !== loadRequest) return
-    if (response.success) items.value = response.obj?.items ?? []
+    if (requestId !== loadRequest) {
+      return
+    }
+    if (response.success) {
+      items.value = Array.isArray(response.obj?.items) ? response.obj.items : []
+    }
   } finally {
-    if (requestId === loadRequest) loading.value = false
+    if (requestId === loadRequest) {
+      loading.value = false
+    }
   }
 }
 
-const formatTime = (value: number) =>
+const formatTime = (value: number): string =>
   Number.isFinite(value) && value > 0 ? new Date(value * 1000).toLocaleString() : '—'
 
 const rowToneClass = (lvl: string): string => {
   const c = levelColor(lvl || '')
-  if (c === 'error') return 'sui-log-tr--error'
-  if (c === 'warning') return 'sui-log-tr--warning'
+  if (c === 'error') {
+    return 'sui-log-tr--error'
+  }
+  if (c === 'warning') {
+    return 'sui-log-tr--warning'
+  }
   return ''
 }
 
@@ -197,8 +225,8 @@ onMounted(load)
 
 <style scoped>
 .sui-logs-view {
-  width: 100%;
-  min-width: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .sui-table-wrap :deep(.v-table__wrapper) {
@@ -210,49 +238,48 @@ onMounted(load)
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   background: rgb(var(--v-theme-surface-light));
   white-space: nowrap;
 }
 
 .logs-table :deep(table) {
-  min-width: 900px;
+  min-inline-size: 900px;
   table-layout: fixed;
 }
 
 .logs-col-time {
-  width: 170px;
+  inline-size: 170px;
 }
 
 .logs-col-level {
-  width: 92px;
+  inline-size: 92px;
 }
 
 .logs-col-user {
-  width: 128px;
+  inline-size: 128px;
 }
 
 .logs-col-source {
-  width: 164px;
+  inline-size: 164px;
 }
 
 .logs-col-message {
-  width: 346px;
+  inline-size: 346px;
 }
 
 .sui-log-tr--error {
-  background-color: rgba(var(--v-theme-error), 0.04);
+  background-color: rgb(var(--v-theme-error), 0.04);
 }
 
 .sui-log-tr--warning {
-  background-color: rgba(var(--v-theme-warning), 0.04);
+  background-color: rgb(var(--v-theme-warning), 0.04);
 }
 
 .log-break,
 .log-message {
-  min-width: 0;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .log-message {

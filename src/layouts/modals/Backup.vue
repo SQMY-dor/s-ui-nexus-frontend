@@ -1,5 +1,10 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="520" :persistent="restoring">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="520"
+    :persistent="restoring"
+  >
     <v-card class="sui-modal-card" :loading="restoring">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
@@ -11,6 +16,7 @@
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -51,20 +57,22 @@
 
           <div class="d-flex flex-wrap ga-2 mt-3">
             <v-btn
+              type="button"
               color="primary"
               variant="flat"
               prepend-icon="mdi-database-export-outline"
-              @click="backup()"
+              @click="backup"
             >
               {{ $t('main.backup.backup') }}
             </v-btn>
             <v-btn
+              type="button"
               color="warning"
               variant="tonal"
               prepend-icon="mdi-database-import-outline"
               :loading="restoring"
               :disabled="restoring"
-              @click="restore()"
+              @click="restore"
             >
               {{ $t('main.backup.restore') }}
             </v-btn>
@@ -80,10 +88,11 @@
             {{ $t('tools.generatedRuntimeJson') }}
           </div>
           <v-btn
+            type="button"
             color="primary"
             variant="outlined"
             prepend-icon="mdi-code-json"
-            @click="config()"
+            @click="downloadConfig"
           >
             {{ $t('main.backup.sbConfig') }}
           </v-btn>
@@ -93,7 +102,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="restoring" @click="closeModal">
+        <v-btn type="button" variant="text" :disabled="restoring" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -101,78 +110,107 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import HttpUtils from '@/plugins/httputil'
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { HttpUtils } from '@/plugins/httputil'
 import { resolveApiUrl } from './modalUtils'
 
-export default {
-  props: ['control', 'visible'],
-  data() {
-    return {
-      exclude: ['stats', 'changes'],
-      restoring: false,
-    }
+interface ModalControl {
+  visible: boolean
+}
+
+const props = withDefaults(
+  defineProps<{
+    control?: ModalControl | null
+    visible?: boolean
+  }>(),
+  {
+    control: null,
+    visible: false,
   },
-  methods: {
-    closeModal() {
-      if (this.restoring) return
-      if (this.control) this.control.visible = false
-    },
-    backup() {
-      const excludeOption = this.exclude.length > 0 ? '?exclude=' + encodeURIComponent(this.exclude.join(',')) : ''
-      window.location.href = resolveApiUrl('api/getdb' + excludeOption, (window as any).BASE_URL)
-    },
-    config() {
-      window.location.href = resolveApiUrl('api/singbox-config', (window as any).BASE_URL)
-    },
-    restore() {
-      if (this.restoring) return
-      const fileInput = document.createElement('input')
-      fileInput.type = 'file'
-      fileInput.accept = '.db'
+)
 
-      fileInput.addEventListener('change', async (event: Event) => {
-        const inputElement = event.target as HTMLInputElement
-        const dbFile = inputElement.files ? inputElement.files[0] : null
-        if (!dbFile) return
+const exclude = ref<string[]>(['stats', 'changes'])
+const restoring = ref(false)
 
-        this.restoring = true
-        try {
-          const formData = new FormData()
-          formData.append('db', dbFile)
+function closeModal(): void {
+  if (restoring.value) {
+    return
+  }
+  if (props.control) {
+    props.control.visible = false
+  }
+}
 
-          const uploadMsg = await HttpUtils.post('api/importdb', formData, {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-            },
-          })
+function backup(): void {
+  const excludeOption =
+    exclude.value.length > 0 ? '?exclude=' + encodeURIComponent(exclude.value.join(',')) : ''
+  window.location.href = resolveApiUrl('api/getdb' + excludeOption, window.BASE_URL)
+}
 
-          if (uploadMsg.success) {
-            if (this.control) this.control.visible = false
-            await new Promise(resolve => setTimeout(resolve, 1000))
-            location.reload()
+function downloadConfig(): void {
+  window.location.href = resolveApiUrl('api/singbox-config', window.BASE_URL)
+}
+
+function restore(): void {
+  if (restoring.value) {
+    return
+  }
+  const fileInput = document.createElement('input')
+  fileInput.type = 'file'
+  fileInput.accept = '.db'
+
+  fileInput.addEventListener(
+    'change',
+    async (event: Event) => {
+      const inputElement = event.target as HTMLInputElement
+      const dbFile = inputElement.files ? inputElement.files[0] : null
+      if (!dbFile) {
+        return
+      }
+
+      restoring.value = true
+      try {
+        const formData = new FormData()
+        formData.append('db', dbFile)
+
+        const uploadMsg = await HttpUtils.post('api/importdb', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        })
+
+        if (uploadMsg.success) {
+          if (props.control) {
+            props.control.visible = false
           }
-        } finally {
-          this.restoring = false
+          await new Promise<void>((resolve) => setTimeout(resolve, 1000))
+          location.reload()
         }
-      }, { once: true })
-
-      fileInput.click()
-    },
-  },
-  watch: {
-    visible(v) {
-      if (v) {
-        this.exclude = ['stats', 'changes']
+      } finally {
+        restoring.value = false
       }
     },
-  },
+    { once: true },
+  )
+
+  fileInput.click()
 }
+
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) {
+      exclude.value = ['stats', 'changes']
+    }
+  },
+)
 </script>
 
 <style scoped>
 .sui-backup-panel {
-  padding: 12px 14px;
+  padding-block: 12px;
+  padding-inline: 14px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface-light));

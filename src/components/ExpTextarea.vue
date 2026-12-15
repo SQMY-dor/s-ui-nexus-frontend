@@ -1,7 +1,17 @@
 <template>
-  <v-dialog v-model="dialog" max-width="620">
+  <v-dialog v-model="dialog" max-width="620" width="100%">
     <v-card>
-      <v-card-title>{{ label }}</v-card-title>
+      <div class="sui-modal-header">
+        <span class="text-subtitle-1 font-weight-semibold">{{ label }}</span>
+        <v-btn
+          type="button"
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          :aria-label="$t('actions.close')"
+          @click="closeModal"
+        />
+      </div>
       <v-divider />
       <v-card-text>
         <v-row>
@@ -16,71 +26,90 @@
               rows="16"
               :counter="$t('count')"
               persistent-counter
-              :counter-value="(v: string) => (v || '').split('\n').filter((l: string) => l.trim().length > 0).length"
+              :counter-value="countNonEmptyLines"
               spellcheck="false"
-            ></v-textarea>
+            />
           </v-col>
         </v-row>
       </v-card-text>
+      <v-divider />
       <v-card-actions>
-        <v-btn @click="resetChanges" color="error" variant="plain">{{ $t('reset') }}</v-btn>
+        <v-btn type="button" color="error" variant="plain" @click="resetChanges">
+          {{ $t('reset') }}
+        </v-btn>
         <v-spacer />
-        <v-btn @click="closeModal" color="primary" variant="outlined">{{ $t('actions.close') }}</v-btn>
-        <v-btn @click="saveChanges" color="primary" variant="tonal">{{ $t('actions.save') }}</v-btn>
+        <v-btn type="button" color="primary" variant="outlined" @click="closeModal">
+          {{ $t('actions.close') }}
+        </v-btn>
+        <v-btn type="button" color="primary" variant="tonal" @click="saveChanges">
+          {{ $t('actions.save') }}
+        </v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
 
-<script lang="ts">
-export default {
-  props: ['modelValue', 'visible', 'label', 'content'],
-  emits: ['update:modelValue', 'update', 'close'],
-  data() {
-    return {
-      localText: '',
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+const props = defineProps<{
+  modelValue?: boolean
+  visible?: boolean
+  label?: string
+  content?: string
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  update: [values: string[]]
+  close: []
+}>()
+
+const localText = ref('')
+
+const dialog = computed<boolean>({
+  get: () => Boolean(props.modelValue ?? props.visible),
+  set: (value: boolean) => {
+    emit('update:modelValue', value)
+    if (!value) {
+      emit('close')
     }
   },
-  computed: {
-    dialog: {
-      get(): boolean {
-        return Boolean(this.modelValue ?? this.visible)
-      },
-      set(value: boolean) {
-        this.$emit('update:modelValue', value)
-        if (!value) this.$emit('close')
-      },
-    },
+})
+
+watch(
+  dialog,
+  (open) => {
+    if (open) {
+      localText.value = props.content ?? ''
+    }
   },
-  watch: {
-    dialog: {
-      immediate: true,
-      handler(v: boolean) {
-        if (v) {
-          this.localText = this.content ?? ''
-        }
-      },
-    },
-  },
-  methods: {
-    saveChanges() {
-      const unique = [
-        ...new Set(
-          (this.localText || '')
-            .split('\n')
-            .map((l: string) => l.trim())
-            .filter((l: string) => l.length > 0)
-        ),
-      ]
-      this.$emit('update', unique)
-      this.dialog = false
-    },
-    resetChanges() {
-      this.localText = this.content ?? ''
-    },
-    closeModal() {
-      this.dialog = false
-    },
-  },
+  { immediate: true },
+)
+
+const countNonEmptyLines = (value: string | number): number =>
+  String(value ?? '')
+    .split('\n')
+    .filter((line) => line.trim().length > 0).length
+
+const saveChanges = (): void => {
+  const unique = [
+    ...new Set(
+      (localText.value || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    ),
+  ]
+  emit('update', unique)
+  dialog.value = false
+}
+
+const resetChanges = (): void => {
+  localText.value = props.content ?? ''
+}
+
+const closeModal = (): void => {
+  dialog.value = false
 }
 </script>

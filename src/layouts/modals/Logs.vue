@@ -10,12 +10,19 @@
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('basic.log.title') }}
             </div>
-            <v-chip v-if="lines.length > 0" size="small" color="primary" variant="tonal" class="sui-num">
+            <v-chip
+              v-if="lines.length > 0"
+              size="small"
+              color="primary"
+              variant="tonal"
+              class="sui-num"
+            >
               {{ lines.length }}
             </v-chip>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -48,6 +55,7 @@
           </v-col>
           <v-col cols="4" sm="2" md="4" class="d-flex justify-end">
             <v-btn
+              type="button"
               icon="mdi-refresh"
               variant="tonal"
               size="small"
@@ -58,7 +66,7 @@
           </v-col>
         </v-row>
 
-        <div class="sui-logs-wrap">
+        <div class="sui-logs-wrap sui-mono" dir="ltr">
           <LogLines :lines="lines" />
         </div>
       </div>
@@ -66,7 +74,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -74,60 +82,80 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import HttpUtils from '@/plugins/httputil'
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 import LogLines from '@/components/LogLines.vue'
+import { HttpUtils } from '@/plugins/httputil'
 
-export default {
-  components: { LogLines },
-  props: ['control', 'visible'],
-  data() {
-    return {
-      loading: false,
-      requestSeq: 0,
-      lines: [] as string[],
-      logLevel: 'info',
-      logLevels: [
-        { title: 'DEBUG', value: 'debug' },
-        { title: 'INFO', value: 'info' },
-        { title: 'WARNING', value: 'warning' },
-        { title: 'ERROR', value: 'error' },
-      ],
-      logCount: 10,
+interface ModalControl {
+  visible: boolean
+}
+
+const props = withDefaults(
+  defineProps<{
+    control?: ModalControl | null
+    visible?: boolean
+  }>(),
+  {
+    control: null,
+    visible: false,
+  },
+)
+
+const loading = ref(false)
+const requestSeq = ref(0)
+const lines = ref<string[]>([])
+const logLevel = ref('info')
+const logCount = ref(10)
+
+const logLevels = [
+  { title: 'DEBUG', value: 'debug' },
+  { title: 'INFO', value: 'info' },
+  { title: 'WARNING', value: 'warning' },
+  { title: 'ERROR', value: 'error' },
+]
+
+function closeModal(): void {
+  requestSeq.value++
+  if (props.control) {
+    props.control.visible = false
+  }
+}
+
+async function loadData(): Promise<void> {
+  const seq = ++requestSeq.value
+  loading.value = true
+  try {
+    const data = await HttpUtils.get<unknown[]>('api/logs', {
+      c: logCount.value,
+      l: logLevel.value,
+    })
+    if (seq !== requestSeq.value || !props.visible) {
+      return
+    }
+    if (data.success) {
+      lines.value = Array.isArray(data.obj) ? data.obj.map(String) : []
+    }
+  } finally {
+    if (seq === requestSeq.value) {
+      loading.value = false
+    }
+  }
+}
+
+watch(
+  () => props.visible,
+  (v) => {
+    requestSeq.value++
+    loading.value = false
+    lines.value = []
+    logLevel.value = 'info'
+    logCount.value = 10
+    if (v) {
+      void loadData()
     }
   },
-  methods: {
-    closeModal() {
-      this.requestSeq++
-      if (this.control) this.control.visible = false
-    },
-    async loadData() {
-      const seq = ++this.requestSeq
-      this.loading = true
-      try {
-        const data = await HttpUtils.get('api/logs', { c: this.logCount, l: this.logLevel })
-        if (seq !== this.requestSeq || !this.$props.visible) return
-        if (data.success) {
-          this.lines = Array.isArray(data.obj) ? data.obj.map(String) : []
-        }
-      } finally {
-        if (seq === this.requestSeq) this.loading = false
-      }
-    },
-  },
-  watch: {
-    visible(v) {
-      this.requestSeq++
-      this.loading = false
-      this.lines = []
-      this.logLevel = 'info'
-      this.logCount = 10
-      if (v) {
-        this.loadData()
-      }
-    },
-  },
-}
+)
 </script>
 
 <style scoped>

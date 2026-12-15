@@ -2,18 +2,15 @@
   <v-card subtitle="HTTP">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          :label="$t('types.un')"
-          hide-details
-          v-model="username">
-        </v-text-field>
+        <v-text-field v-model="username" :label="$t('types.un')" hide-details />
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
+          v-model="password"
           :label="$t('types.pw')"
           :type="showPassword ? 'text' : 'password'"
           hide-details
-          v-model="password">
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -28,37 +25,46 @@
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          :label="$t('transport.path')"
-          hide-details
-          v-model="data.path">
-        </v-text-field>
+        <v-text-field v-model="model.path" :label="$t('transport.path')" hide-details />
       </v-col>
     </v-row>
-    <Headers :data="data" />
+    <Headers :data="model" />
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import Headers from '@/components/Headers.vue'
+import { type HTTP, type Outbound } from '@/types/outbounds'
 
-export default {
-  props: ['data'],
-  data() {
-    return {
-      showPassword: false,
+const props = defineProps<{
+  data?: Outbound | HTTP
+}>()
+
+const model = computed<HTTP>(() => (props.data ?? {}) as HTTP)
+const showPassword = ref(false)
+
+const username = computed<string>({
+  get() {
+    return model.value.username && model.value.username.length > 0 ? model.value.username : ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
     }
+    model.value.username = v.length > 0 ? v : undefined
   },
-  computed: {
-    username: {
-      get(): string { return this.data?.username?.length > 0 ? this.data.username : '' },
-      set(v:string) { this.data.username = v.length > 0 ? v : undefined },
-    },
-    password: {
-      get(): string { return this.data?.password?.length > 0 ? this.data.password : '' },
-      set(v:string) { this.data.password = v.length > 0 ? v : undefined },
-    },
+})
+
+const password = computed<string>({
+  get() {
+    return model.value.password && model.value.password.length > 0 ? model.value.password : ''
   },
-  components: { Headers }
-}
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    model.value.password = v.length > 0 ? v : undefined
+  },
+})
 </script>

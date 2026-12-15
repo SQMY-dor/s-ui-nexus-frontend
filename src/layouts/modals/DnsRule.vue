@@ -13,6 +13,7 @@
         <div class="d-flex align-center ga-2 flex-shrink-0">
           <JsonObjectEditor v-model="ruleData" />
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -29,44 +30,41 @@
           <v-switch v-model="logical" color="primary" :label="$t('rule.logical')" hide-details />
           <v-btn
             v-if="logical"
+            type="button"
             color="primary"
             variant="tonal"
             size="small"
             prepend-icon="mdi-plus"
-            @click="ruleData.rules.push(<dnsRule>{})"
+            @click="addSubRule"
           >
             {{ $t('actions.add') + ' ' + $t('objects.rule') }}
           </v-btn>
         </div>
 
-        <template v-if="ruleData.type == 'logical'">
-          <div v-for="(r, index) in ruleData.rules" :key="index" class="sui-sub-panel mb-3">
+        <template v-if="ruleData.type === 'logical'">
+          <div v-for="(r, idx) in ruleData.rules" :key="idx" class="sui-sub-panel mb-3">
             <div class="sui-section-header">
-              <span>{{ $t('objects.rule') + ' ' + (Number(index) + 1) }}</span>
+              <span>{{ $t('objects.rule') + ' ' + (Number(idx) + 1) }}</span>
               <v-btn
                 v-if="ruleData.rules.length > 1"
+                type="button"
                 icon="mdi-delete-outline"
                 variant="text"
                 color="error"
                 size="small"
                 :aria-label="$t('actions.del')"
-                @click="ruleData.rules.splice(index, 1)"
+                @click="deleteRule(idx)"
               />
             </div>
-            <RuleOptions
-              :rule="r"
-              :clients="clients"
-              :inTags="inTags"
-              :ruleSets="ruleSets"
-            />
+            <RuleOptions :rule="r" :clients="clients" :in-tags="inTags" :rule-sets="ruleSets" />
           </div>
         </template>
         <RuleOptions
           v-else
           :rule="ruleData.rules[0]"
           :clients="clients"
-          :inTags="inTags"
-          :ruleSets="ruleSets"
+          :in-tags="inTags"
+          :rule-sets="ruleSets"
         />
 
         <div class="sui-section-header mt-5">
@@ -92,7 +90,12 @@
             />
           </v-col>
           <v-col cols="12" sm="6" md="4" class="d-flex align-center">
-            <v-switch v-model="ruleData.invert" color="primary" :label="$t('rule.invert')" hide-details />
+            <v-switch
+              v-model="ruleData.invert"
+              color="primary"
+              :label="$t('rule.invert')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
@@ -100,7 +103,7 @@
           <div class="sui-section-header">
             <span>{{ $t('dns.rule.action.route') }}</span>
           </div>
-          <v-row v-if="ruleData.action == 'route'" class="mb-2">
+          <v-row v-if="ruleData.action === 'route'" class="mb-2">
             <v-col cols="12" sm="6" md="4">
               <v-select
                 v-model="ruleData.server"
@@ -122,7 +125,11 @@
           </v-row>
           <v-row>
             <v-col cols="12" sm="6" md="4" class="d-flex align-center">
-              <v-switch v-model="ruleData.disable_cache" :label="$t('dns.disableCache')" hide-details />
+              <v-switch
+                v-model="ruleData.disable_cache"
+                :label="$t('dns.disableCache')"
+                hide-details
+              />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-text-field
@@ -145,7 +152,7 @@
           </v-row>
         </div>
 
-        <div v-if="ruleData.action == 'reject'" class="sui-sub-panel mt-4">
+        <div v-if="ruleData.action === 'reject'" class="sui-sub-panel mt-4">
           <div class="sui-section-header">
             <span>{{ $t('dns.rule.action.reject') }}</span>
           </div>
@@ -153,7 +160,10 @@
             <v-col cols="12" sm="6" md="4">
               <v-select
                 v-model="ruleData.method"
-                :items="[{ title: 'Default', value: 'default' }, { title: 'Drop', value: 'drop' }]"
+                :items="[
+                  { title: 'Default', value: 'default' },
+                  { title: 'Drop', value: 'drop' },
+                ]"
                 :label="$t('rule.method')"
                 clearable
                 hide-details
@@ -166,7 +176,7 @@
           </v-row>
         </div>
 
-        <div v-if="ruleData.action == 'predefined'" class="sui-sub-panel mt-4">
+        <div v-if="ruleData.action === 'predefined'" class="sui-sub-panel mt-4">
           <div class="sui-section-header">
             <span>{{ $t('dns.rule.action.predefined') }}</span>
           </div>
@@ -182,7 +192,7 @@
               />
             </v-col>
           </v-row>
-          <v-row v-if="ruleData.rcode == 'NOERROR'" class="mt-2">
+          <v-row v-if="ruleData.rcode === 'NOERROR'" class="mt-2">
             <v-col cols="12">
               <v-text-field
                 v-model="answer"
@@ -217,10 +227,10 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :loading="loading" @click="saveChanges">
+        <v-btn type="button" color="primary" variant="flat" :loading="loading" @click="saveChanges">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -228,201 +238,264 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import { logicalDnsRule, dnsRule, actionDnsRuleKeys } from '@/types/dns'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import RuleOptions from '@/components/DnsRule.vue'
 import { i18n } from '@/locales'
+import { actionDnsRuleKeys, type dnsRule, type logicalDnsRule } from '@/types/dns'
 import { clonePlain } from './modalUtils'
 
-export default {
-  props: ['visible', 'data', 'index', 'clients', 'inTags', 'serverTags', 'ruleSets'],
-  emits: ['close', 'save'],
-  data() {
-    return {
-      title: 'add',
-      loading: false,
-      ruleData: <any>{
-        type: 'logical',
-        mode: 'and',
-        rules: <dnsRule[]>[{}],
-        invert: false,
-        action: 'route',
-        server: 'local',
-      },
-      strategies: [
-        { title: 'Prefer IPv4', value: 'prefer_ipv4' },
-        { title: 'Prefer IPv6', value: 'prefer_ipv6' },
-        { title: 'IPv4 Only', value: 'ipv4_only' },
-        { title: 'IPv6 Only', value: 'ipv6_only' },
-      ],
+interface EditableDnsRule extends Omit<logicalDnsRule, 'rules'> {
+  rules: Record<string, unknown>[]
+  [key: string]: unknown
+}
+
+const props = withDefaults(
+  defineProps<{
+    visible?: boolean
+    data?: string
+    index?: number
+    clients?: string[]
+    inTags?: string[]
+    serverTags?: string[]
+    ruleSets?: string[]
+  }>(),
+  {
+    visible: false,
+    data: '',
+    index: -1,
+    clients: () => [],
+    inTags: () => [],
+    serverTags: () => [],
+    ruleSets: () => [],
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  save: [rule: Record<string, unknown>]
+}>()
+
+const title = ref('add')
+const loading = ref(false)
+const ruleData = ref<EditableDnsRule>({
+  type: 'logical',
+  mode: 'and',
+  rules: [{}],
+  invert: false,
+  action: 'route',
+  server: 'local',
+})
+
+const strategies = [
+  { title: 'Prefer IPv4', value: 'prefer_ipv4' },
+  { title: 'Prefer IPv6', value: 'prefer_ipv6' },
+  { title: 'IPv4 Only', value: 'ipv4_only' },
+  { title: 'IPv6 Only', value: 'ipv6_only' },
+]
+
+const actions = computed(() => [
+  { title: i18n.global.t('dns.rule.action.route'), value: 'route' },
+  { title: i18n.global.t('dns.rule.action.routeOptions'), value: 'route-options' },
+  { title: i18n.global.t('dns.rule.action.reject'), value: 'reject' },
+  { title: i18n.global.t('dns.rule.action.predefined'), value: 'predefined' },
+])
+
+const predefinedRcode = computed(() => [
+  { title: i18n.global.t('dns.rule.action.rcodes.noError'), value: 'NOERROR' },
+  { title: i18n.global.t('dns.rule.action.rcodes.formerr'), value: 'FORMERR' },
+  { title: i18n.global.t('dns.rule.action.rcodes.servFail'), value: 'SERVFAIL' },
+  { title: i18n.global.t('dns.rule.action.rcodes.nxDomain'), value: 'NXDOMAIN' },
+  { title: i18n.global.t('dns.rule.action.rcodes.notImp'), value: 'NOTIMP' },
+  { title: i18n.global.t('dns.rule.action.rcodes.refused'), value: 'REFUSED' },
+])
+
+const logical = computed<boolean>({
+  get: () => ruleData.value.type === 'logical',
+  set: (v: boolean) => {
+    ruleData.value.type = v ? 'logical' : 'simple'
+    if (!Array.isArray(ruleData.value.rules) || ruleData.value.rules.length === 0) {
+      ruleData.value.rules = [{}]
+    }
+    if (v && !ruleData.value.mode) {
+      ruleData.value.mode = 'and'
     }
   },
-  methods: {
-    onActionChange(action: string) {
-      if (action === 'route' && !this.ruleData.server) {
-        this.ruleData.server = this.$props.serverTags?.[0] ?? 'local'
-      }
-    },
-    updateData() {
-      if (this.$props.index != -1) {
-        const newData = this.$props.data ? JSON.parse(this.$props.data) : {}
-        if (newData.type) {
-          this.ruleData = newData
-          if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
-            this.ruleData.rules = [<dnsRule>{}]
-          }
-          if (!this.ruleData.mode) this.ruleData.mode = 'and'
-        } else {
-          this.ruleData = {
-            type: 'simple',
-            mode: 'and',
-            rules: <dnsRule[]>[{}],
-          }
-          Object.keys(newData).forEach(key => {
-            if (actionDnsRuleKeys.includes(key)) {
-              this.ruleData[key] = newData[key]
-            } else {
-              this.ruleData.rules[0][key] = newData[key]
-            }
-          })
-        }
-        this.title = 'edit'
-      } else {
-        this.ruleData = <logicalDnsRule>{
-          type: 'simple',
-          mode: 'and',
-          rules: <dnsRule[]>[{}],
-          invert: false,
-          action: 'route',
-          server: this.$props.serverTags?.[0] ?? 'local',
-        }
-        this.title = 'add'
-      }
-    },
-    closeModal() {
-      this.$emit('close')
-    },
-    saveChanges() {
-      this.loading = true
-      try {
-        let newRule = <any>{
-          action: this.ruleData.action,
-          invert: this.ruleData.invert ? this.ruleData.invert : undefined,
-        }
+})
 
-        const ttl = Number(this.ruleData.rewrite_ttl)
-        const validTtl = Number.isInteger(ttl) && ttl > 0 ? ttl : undefined
+const answer = computed<string>({
+  get: () =>
+    (ruleData.value.answer?.length ?? 0) > 0 ? (ruleData.value.answer ?? []).join(',') : '',
+  set: (v: string) => {
+    const items = String(v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    ruleData.value.answer = items.length > 0 ? items : undefined
+  },
+})
 
-        // Filter action data
-        switch (newRule.action) {
-          case 'route':
-            newRule.server = this.ruleData.server
-            newRule.strategy = this.ruleData.strategy?.length > 0 ? this.ruleData.strategy : undefined
-            newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
-            newRule.rewrite_ttl = validTtl
-            newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-            break
-          case 'route-options':
-            newRule.disable_cache = this.ruleData.disable_cache ? true : undefined
-            newRule.rewrite_ttl = validTtl
-            newRule.client_subnet = this.ruleData.client_subnet?.length > 0 ? this.ruleData.client_subnet : undefined
-            break
-          case 'reject':
-            newRule.method = this.ruleData.method?.length > 0 ? this.ruleData.method : undefined
-            newRule.no_drop = this.ruleData.no_drop ? true : undefined
-            break
-          case 'predefined':
-            newRule.rcode = this.ruleData.rcode?.length > 0 ? this.ruleData.rcode : undefined
-            if (this.ruleData.rcode == 'NOERROR') {
-              newRule.answer = this.ruleData.answer?.length > 0 ? [...this.ruleData.answer] : undefined
-              newRule.ns = this.ruleData.ns?.length > 0 ? [...this.ruleData.ns] : undefined
-              newRule.extra = this.ruleData.extra?.length > 0 ? [...this.ruleData.extra] : undefined
-            }
-            break
-        }
+const ns = computed<string>({
+  get: () => ((ruleData.value.ns?.length ?? 0) > 0 ? (ruleData.value.ns ?? []).join(',') : ''),
+  set: (v: string) => {
+    const items = String(v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    ruleData.value.ns = items.length > 0 ? items : undefined
+  },
+})
 
-        // Add rules
-        if (this.ruleData.type == 'simple') {
-          newRule = { ...clonePlain(this.ruleData.rules?.[0] ?? {}), ...newRule }
-        } else {
-          newRule.type = 'logical'
-          newRule.mode = this.ruleData.mode || 'and'
-          newRule.rules = clonePlain(this.ruleData.rules ?? [{}])
-        }
-        this.$emit('save', newRule)
-      } finally {
-        this.loading = false
-      }
-    },
-    deleteRule(index: number) {
-      this.ruleData.rules.splice(index, 1)
-    },
+const extra = computed<string>({
+  get: () =>
+    (ruleData.value.extra?.length ?? 0) > 0 ? (ruleData.value.extra ?? []).join(',') : '',
+  set: (v: string) => {
+    const items = String(v ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    ruleData.value.extra = items.length > 0 ? items : undefined
   },
-  computed: {
-    actions() {
-      return [
-        { title: i18n.global.t('dns.rule.action.route'), value: 'route' },
-        { title: i18n.global.t('dns.rule.action.routeOptions'), value: 'route-options' },
-        { title: i18n.global.t('dns.rule.action.reject'), value: 'reject' },
-        { title: i18n.global.t('dns.rule.action.predefined'), value: 'predefined' },
-      ]
-    },
-    predefinedRcode() {
-      return [
-        { title: i18n.global.t('dns.rule.action.rcodes.noError'), value: 'NOERROR' },
-        { title: i18n.global.t('dns.rule.action.rcodes.formerr'), value: 'FORMERR' },
-        { title: i18n.global.t('dns.rule.action.rcodes.servFail'), value: 'SERVFAIL' },
-        { title: i18n.global.t('dns.rule.action.rcodes.nxDomain'), value: 'NXDOMAIN' },
-        { title: i18n.global.t('dns.rule.action.rcodes.notImp'), value: 'NOTIMP' },
-        { title: i18n.global.t('dns.rule.action.rcodes.refused'), value: 'REFUSED' },
-      ]
-    },
-    logical: {
-      get() { return this.ruleData.type == 'logical' },
-      set(v: boolean) {
-        this.ruleData.type = v ? 'logical' : 'simple'
-        if (!Array.isArray(this.ruleData.rules) || this.ruleData.rules.length === 0) {
-          this.ruleData.rules = [<dnsRule>{}]
-        }
-        if (v && !this.ruleData.mode) this.ruleData.mode = 'and'
-      },
-    },
-    answer: {
-      get() { return this.ruleData.answer?.length > 0 ? this.ruleData.answer.join(',') : '' },
-      set(v: string) {
-        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
-        this.ruleData.answer = items.length > 0 ? items : undefined
-      },
-    },
-    ns: {
-      get() { return this.ruleData.ns?.length > 0 ? this.ruleData.ns.join(',') : '' },
-      set(v: string) {
-        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
-        this.ruleData.ns = items.length > 0 ? items : undefined
-      },
-    },
-    extra: {
-      get() { return this.ruleData.extra?.length > 0 ? this.ruleData.extra.join(',') : '' },
-      set(v: string) {
-        const items = String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
-        this.ruleData.extra = items.length > 0 ? items : undefined
-      },
-    },
-  },
-  watch: {
-    visible(newValue) {
-      if (newValue) {
-        this.updateData()
-      }
-    },
-  },
-  components: { RuleOptions },
+})
+
+function onActionChange(action: string): void {
+  if (action === 'route' && !ruleData.value.server) {
+    ruleData.value.server = props.serverTags?.[0] ?? 'local'
+  }
 }
+
+function addSubRule(): void {
+  ruleData.value.rules.push({} as Partial<dnsRule>)
+}
+
+function deleteRule(idx: number): void {
+  ruleData.value.rules.splice(idx, 1)
+}
+
+function updateData(): void {
+  if (props.index !== -1) {
+    const newData = (props.data ? JSON.parse(props.data) : {}) as Record<string, unknown>
+    if (newData.type) {
+      ruleData.value = newData as EditableDnsRule
+      if (!Array.isArray(ruleData.value.rules) || ruleData.value.rules.length === 0) {
+        ruleData.value.rules = [{}]
+      }
+      if (!ruleData.value.mode) {
+        ruleData.value.mode = 'and'
+      }
+    } else {
+      const nextRule: EditableDnsRule = {
+        type: 'simple',
+        mode: 'and',
+        rules: [{}],
+        invert: false,
+        action: 'route',
+      }
+      Object.keys(newData).forEach((key) => {
+        if (actionDnsRuleKeys.includes(key)) {
+          nextRule[key] = newData[key]
+        } else {
+          nextRule.rules[0][key] = newData[key]
+        }
+      })
+      ruleData.value = nextRule
+    }
+    title.value = 'edit'
+  } else {
+    ruleData.value = {
+      type: 'simple',
+      mode: 'and',
+      rules: [{}],
+      invert: false,
+      action: 'route',
+      server: props.serverTags?.[0] ?? 'local',
+    }
+    title.value = 'add'
+  }
+}
+
+function closeModal(): void {
+  emit('close')
+}
+
+function saveChanges(): void {
+  loading.value = true
+  try {
+    let newRule: Record<string, unknown> = {
+      action: ruleData.value.action,
+      invert: ruleData.value.invert ? ruleData.value.invert : undefined,
+    }
+
+    const ttl = Number(ruleData.value.rewrite_ttl)
+    const validTtl = Number.isInteger(ttl) && ttl > 0 ? ttl : undefined
+
+    // Filter action data
+    switch (ruleData.value.action) {
+      case 'route':
+        newRule.server = ruleData.value.server
+        newRule.strategy =
+          (ruleData.value.strategy?.length ?? 0) > 0 ? ruleData.value.strategy : undefined
+        newRule.disable_cache = ruleData.value.disable_cache ? true : undefined
+        newRule.rewrite_ttl = validTtl
+        newRule.client_subnet =
+          (ruleData.value.client_subnet?.length ?? 0) > 0 ? ruleData.value.client_subnet : undefined
+        break
+      case 'route-options':
+        newRule.disable_cache = ruleData.value.disable_cache ? true : undefined
+        newRule.rewrite_ttl = validTtl
+        newRule.client_subnet =
+          (ruleData.value.client_subnet?.length ?? 0) > 0 ? ruleData.value.client_subnet : undefined
+        break
+      case 'reject':
+        newRule.method =
+          (ruleData.value.method?.length ?? 0) > 0 ? ruleData.value.method : undefined
+        newRule.no_drop = ruleData.value.no_drop ? true : undefined
+        break
+      case 'predefined':
+        newRule.rcode = (ruleData.value.rcode?.length ?? 0) > 0 ? ruleData.value.rcode : undefined
+        if (ruleData.value.rcode === 'NOERROR') {
+          newRule.answer =
+            (ruleData.value.answer?.length ?? 0) > 0
+              ? [...(ruleData.value.answer ?? [])]
+              : undefined
+          newRule.ns =
+            (ruleData.value.ns?.length ?? 0) > 0 ? [...(ruleData.value.ns ?? [])] : undefined
+          newRule.extra =
+            (ruleData.value.extra?.length ?? 0) > 0 ? [...(ruleData.value.extra ?? [])] : undefined
+        }
+        break
+      default:
+        break
+    }
+
+    // Add rules
+    if (ruleData.value.type === 'simple') {
+      newRule = { ...clonePlain(ruleData.value.rules?.[0] ?? {}), ...newRule }
+    } else {
+      newRule.type = 'logical'
+      newRule.mode = ruleData.value.mode || 'and'
+      newRule.rules = clonePlain(ruleData.value.rules ?? [{}])
+    }
+    emit('save', newRule)
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(
+  () => props.visible,
+  (newValue) => {
+    if (newValue) {
+      updateData()
+    }
+  },
+)
 </script>
 
 <style scoped>
 .sui-sub-panel {
-  padding: 12px 14px;
+  padding-block: 12px;
+  padding-inline: 14px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface-light));

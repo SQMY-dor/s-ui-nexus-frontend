@@ -14,16 +14,25 @@
 
     <v-card class="mb-4" :loading="loading">
       <div class="sui-settings-toolbar">
-        <v-tabs v-model="tab" color="primary" density="comfortable" show-arrows class="sui-settings-subtabs">
+        <v-tabs
+          v-model="tab"
+          color="primary"
+          density="comfortable"
+          show-arrows
+          class="sui-settings-subtabs"
+        >
           <v-tab value="t1" prepend-icon="mdi-tune-variant">{{ $t('setting.interface') }}</v-tab>
           <v-tab value="t2" prepend-icon="mdi-rss">{{ $t('setting.sub') }}</v-tab>
           <v-tab value="t3" prepend-icon="mdi-code-json">{{ $t('setting.jsonSub') }}</v-tab>
-          <v-tab value="t4" prepend-icon="mdi-file-code-outline">{{ $t('setting.clashSub') }}</v-tab>
+          <v-tab value="t4" prepend-icon="mdi-file-code-outline">{{
+            $t('setting.clashSub')
+          }}</v-tab>
           <v-tab value="t5" prepend-icon="mdi-shield-key-outline">{{ $t('security.title') }}</v-tab>
         </v-tabs>
 
         <div class="sui-settings-actions">
           <v-btn
+            type="button"
             variant="text"
             size="small"
             prepend-icon="mdi-undo"
@@ -33,6 +42,7 @@
             {{ $t('reset') }}
           </v-btn>
           <v-btn
+            type="button"
             color="primary"
             variant="flat"
             size="small"
@@ -44,6 +54,7 @@
             {{ $t('actions.save') }}
           </v-btn>
           <v-btn
+            type="button"
             variant="outlined"
             color="warning"
             size="small"
@@ -113,7 +124,7 @@
               <span>{{ $t('objects.tls') }}</span>
             </div>
             <v-alert
-              v-if="settings.webNginx == 'true'"
+              v-if="settings.webNginx === 'true'"
               type="info"
               variant="tonal"
               density="compact"
@@ -213,10 +224,20 @@
             </div>
             <v-row>
               <v-col cols="12" sm="6">
-                <v-switch v-model="subEncode" color="primary" :label="$t('setting.subEncode')" hide-details />
+                <v-switch
+                  v-model="subEncode"
+                  color="primary"
+                  :label="$t('setting.subEncode')"
+                  hide-details
+                />
               </v-col>
               <v-col cols="12" sm="6">
-                <v-switch v-model="subShowInfo" color="primary" :label="$t('setting.subInfo')" hide-details />
+                <v-switch
+                  v-model="subShowInfo"
+                  color="primary"
+                  :label="$t('setting.subInfo')"
+                  hide-details
+                />
               </v-col>
             </v-row>
 
@@ -227,7 +248,12 @@
                 </div>
                 <v-row>
                   <v-col v-for="item in subInfoItems" :key="item.key" cols="12" sm="6" md="4">
-                    <v-switch v-model="item.model.value" color="primary" :label="$t(item.labelKey)" hide-details />
+                    <v-switch
+                      v-model="item.model.value"
+                      color="primary"
+                      :label="$t(item.labelKey)"
+                      hide-details
+                    />
                   </v-col>
                 </v-row>
               </div>
@@ -239,7 +265,7 @@
               <span>{{ $t('objects.listen') }}</span>
             </div>
             <v-alert
-              v-if="settings.subNginx == 'true'"
+              v-if="settings.subNginx === 'true'"
               type="info"
               variant="tonal"
               density="compact"
@@ -491,24 +517,76 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import { i18n } from '@/locales'
-import { Ref, computed, inject, onMounted, ref } from 'vue'
-import HttpUtils from '@/plugins/httputil'
-import { FindDiff } from '@/plugins/utils'
-import { panelURL } from '@/plugins/certs'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import SubJsonExtVue from '@/components/SubJsonExt.vue'
-import SubClashExtVue from '@/components/SubClashExt.vue'
+<script setup lang="ts">
 import { push } from 'notivue'
+import { computed, inject, onMounted, ref, type Ref } from 'vue'
+import SubClashExtVue from '@/components/SubClashExt.vue'
+import SubJsonExtVue from '@/components/SubJsonExt.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { i18n } from '@/locales'
+import { panelURL } from '@/plugins/certs'
+import { HttpUtils } from '@/plugins/httputil'
+import { FindDiff } from '@/plugins/utils'
 
-const tab = ref('t1')
-const loading: Ref = inject('loading') ?? ref(false)
-const oldSettings = ref<Record<string, string>>({})
-const showOidcSecret = ref(false)
-const restartConfirm = ref(false)
+interface PanelSettings {
+  webListen: string
+  webDomain: string
+  webPort: string
+  webCertFile: string
+  webKeyFile: string
+  webPath: string
+  webURI: string
+  sessionMaxAge: string
+  trafficAge: string
+  timeLocation: string
+  subListen: string
+  subPort: string
+  subPath: string
+  subDomain: string
+  subCertFile: string
+  subKeyFile: string
+  subUpdates: string
+  subEncode: string
+  subShowInfo: string
+  subInfoUpload: string
+  subInfoDownload: string
+  subInfoTotal: string
+  subInfoExpire: string
+  subInfoRemaining: string
+  oidcEnabled: string
+  oidcIssuer: string
+  oidcClientId: string
+  oidcClientSecret: string
+  oidcRedirectUrl: string
+  oidcScopes: string
+  oidcUsernameClaim: string
+  oidcAllowedUsers: string
+  passkeyEnabled: string
+  passkeyRpId: string
+  passkeyOrigins: string
+  subURI: string
+  subJsonExt: string
+  subClashExt: string
+  webNginx: string
+  subNginx: string
+  acmeEmail: string
+  [key: string]: string
+}
 
-const settings = ref({
+type BoolSettingKey =
+  | 'subInfoUpload'
+  | 'subInfoDownload'
+  | 'subInfoTotal'
+  | 'subInfoExpire'
+  | 'subInfoRemaining'
+  | 'oidcEnabled'
+  | 'passkeyEnabled'
+
+interface SaveSettingsResponse {
+  settings?: Record<string, string>
+}
+
+const DEFAULT_SETTINGS: PanelSettings = {
   webListen: '',
   webDomain: '',
   webPort: '2095',
@@ -550,16 +628,24 @@ const settings = ref({
   webNginx: 'false',
   subNginx: 'false',
   acmeEmail: '',
-})
+}
+
+const tab = ref('t1')
+const loading = inject<Ref<boolean>>('loading') ?? ref(false)
+const oldSettings = ref<Record<string, string>>({})
+const showOidcSecret = ref(false)
+const restartConfirm = ref(false)
+
+const settings = ref<PanelSettings>({ ...DEFAULT_SETTINGS })
 
 onMounted(async () => {
   await loadData()
 })
 
-const loadData = async () => {
+const loadData = async (): Promise<void> => {
   loading.value = true
   try {
-    const msg = await HttpUtils.get('api/settings')
+    const msg = await HttpUtils.get<Record<string, string>>('api/settings')
     if (msg.success) {
       setData(msg.obj)
     }
@@ -568,37 +654,51 @@ const loadData = async () => {
   }
 }
 
-const setData = (data: any) => {
-  if (!data || typeof data !== 'object') return
-  settings.value = { ...data }
-  oldSettings.value = { ...data }
+const setData = (data: unknown): void => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return
+  }
+  const incoming = data as Record<string, string>
+  settings.value = { ...DEFAULT_SETTINGS, ...incoming }
+  oldSettings.value = { ...DEFAULT_SETTINGS, ...incoming }
 }
 
-const resetChanges = () => {
-  if (Object.keys(oldSettings.value).length === 0) return
-  settings.value = { ...oldSettings.value } as typeof settings.value
+const resetChanges = (): void => {
+  if (Object.keys(oldSettings.value).length === 0) {
+    return
+  }
+  settings.value = { ...DEFAULT_SETTINGS, ...oldSettings.value }
 }
 
-const save = async () => {
-  if (loading.value) return
+const save = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   try {
-    const msg = await HttpUtils.post('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) })
+    const msg = await HttpUtils.post<SaveSettingsResponse>('api/save', {
+      object: 'settings',
+      action: 'set',
+      data: JSON.stringify(settings.value),
+    })
     if (msg.success) {
       push.success({
         title: i18n.global.t('success'),
         duration: 5000,
         message: i18n.global.t('actions.set') + ' ' + i18n.global.t('pages.settings'),
       })
-      if (msg.obj?.settings) setData(msg.obj.settings)
-      else await loadData()
+      if (msg.obj?.settings) {
+        setData(msg.obj.settings)
+      } else {
+        await loadData()
+      }
     }
   } finally {
     loading.value = false
   }
 }
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 const resolveRestartUrl = (): string => {
   const customUri = (settings.value.webURI ?? '').trim()
@@ -613,7 +713,9 @@ const resolveRestartUrl = (): string => {
     }
   }
   const behindNginx = settings.value.webNginx === 'true'
-  const isTLS = behindNginx || ((settings.value.webCertFile ?? '') !== '' && (settings.value.webKeyFile ?? '') !== '')
+  const isTLS =
+    behindNginx ||
+    ((settings.value.webCertFile ?? '') !== '' && (settings.value.webKeyFile ?? '') !== '')
   return panelURL({
     domain: (settings.value.webDomain ?? '').trim(),
     port: String(settings.value.webPort ?? '').trim() || window.location.port,
@@ -625,13 +727,15 @@ const resolveRestartUrl = (): string => {
   })
 }
 
-const confirmRestartApp = async () => {
+const confirmRestartApp = async (): Promise<void> => {
   restartConfirm.value = false
   await restartApp()
 }
 
-const restartApp = async () => {
-  if (loading.value) return
+const restartApp = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   try {
     const msg = await HttpUtils.post('api/restartApp', {})
@@ -646,19 +750,26 @@ const restartApp = async () => {
 }
 
 const subEncode = computed({
-  get: () => settings.value.subEncode == 'true',
-  set: (v: boolean) => { settings.value.subEncode = v ? 'true' : 'false' },
+  get: () => settings.value.subEncode === 'true',
+  set: (v: boolean) => {
+    settings.value.subEncode = v ? 'true' : 'false'
+  },
 })
 
 const subShowInfo = computed({
-  get: () => settings.value.subShowInfo == 'true',
-  set: (v: boolean) => { settings.value.subShowInfo = v ? 'true' : 'false' },
+  get: () => settings.value.subShowInfo === 'true',
+  set: (v: boolean) => {
+    settings.value.subShowInfo = v ? 'true' : 'false'
+  },
 })
 
-const boolSetting = (key: string) => computed({
-  get: () => (settings.value as any)[key] == 'true',
-  set: (value: boolean) => { (settings.value as any)[key] = value ? 'true' : 'false' },
-})
+const boolSetting = (key: BoolSettingKey) =>
+  computed({
+    get: () => settings.value[key] === 'true',
+    set: (value: boolean) => {
+      settings.value[key] = value ? 'true' : 'false'
+    },
+  })
 const subInfoUpload = boolSetting('subInfoUpload')
 const subInfoDownload = boolSetting('subInfoDownload')
 const subInfoTotal = boolSetting('subInfoTotal')
@@ -681,32 +792,44 @@ const parseIntSafe = (raw: string | undefined, fallback: number): number => {
 
 const webPort = computed({
   get: () => parseIntSafe(settings.value.webPort, 2095),
-  set: (v: number) => { settings.value.webPort = Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2095' },
+  set: (v: number) => {
+    settings.value.webPort =
+      Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2095'
+  },
 })
 
 const sessionMaxAge = computed({
   get: () => parseIntSafe(settings.value.sessionMaxAge, 0),
-  set: (v: number) => { settings.value.sessionMaxAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0' },
+  set: (v: number) => {
+    settings.value.sessionMaxAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0'
+  },
 })
 
 const trafficAge = computed({
   get: () => parseIntSafe(settings.value.trafficAge, 0),
-  set: (v: number) => { settings.value.trafficAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0' },
+  set: (v: number) => {
+    settings.value.trafficAge = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '0'
+  },
 })
 
 const subPort = computed({
   get: () => parseIntSafe(settings.value.subPort, 2096),
-  set: (v: number) => { settings.value.subPort = Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2096' },
+  set: (v: number) => {
+    settings.value.subPort =
+      Number.isFinite(v) && v >= 1 && v <= 65535 ? Math.floor(v).toString() : '2096'
+  },
 })
 
 const subUpdates = computed({
   get: () => parseIntSafe(settings.value.subUpdates, 12),
-  set: (v: number) => { settings.value.subUpdates = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '12' },
+  set: (v: number) => {
+    settings.value.subUpdates = Number.isFinite(v) && v >= 0 ? Math.floor(v).toString() : '12'
+  },
 })
 
-const stateChange = computed(() => {
-  return !FindDiff.deepCompare(settings.value, oldSettings.value)
-})
+const stateChange = computed<boolean>(
+  () => !FindDiff.deepCompare(settings.value, oldSettings.value),
+)
 </script>
 
 <style scoped>
@@ -716,12 +839,13 @@ const stateChange = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px;
 }
 
 .sui-settings-subtabs {
   flex: 1 1 auto;
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-settings-actions {
@@ -729,21 +853,23 @@ const stateChange = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 4px 0;
+  padding-block: 4px;
+  padding-inline: 0;
 }
 
 .sui-subinfo-box {
-  padding: 14px 16px;
+  padding-block: 14px;
+  padding-inline: 16px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);
   background: rgb(var(--v-theme-surface-light));
 }
 
-/* Strip inner border/radius on legacy SubJsonExt / SubClashExt root cards to prevent double borders */
-.sui-embedded-ext :deep(> .v-card) {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
+/* Strip inner border/radius on embedded SubJsonExt / SubClashExt root cards via higher specificity */
+.sui-settings .sui-embedded-ext :deep(> .v-card.v-card) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 </style>

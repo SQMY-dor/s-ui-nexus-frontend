@@ -1,26 +1,36 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="500">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="500"
+    :model-value="isOpen"
+    @update:model-value="onDialogUpdate"
+  >
     <v-card id="qrcode-modal" class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
-            <v-icon icon="mdi-qrcode" size="18" />
+            <v-icon icon="mdi-qrcode" size="18" aria-hidden="true" />
           </v-avatar>
           <div class="min-w-0">
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('ui.qrTitle') }}
             </div>
-            <div v-if="client?.name" class="text-caption text-medium-emphasis sui-mono text-truncate">
+            <div
+              v-if="client.name"
+              class="text-caption text-medium-emphasis sui-mono text-truncate"
+            >
               {{ client.name }}
             </div>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
           :aria-label="$t('actions.close')"
-          @click="$emit('close')"
+          @click="closeModal"
         />
       </div>
 
@@ -35,10 +45,7 @@
       </template>
 
       <div class="sui-modal-body">
-        <v-skeleton-loader
-          v-if="loading"
-          type="heading, image, divider, heading, image"
-        />
+        <v-skeleton-loader v-if="loading" type="heading, image, divider, heading, image" />
 
         <v-window v-show="!loading" v-model="tab">
           <v-window-item value="sub">
@@ -47,6 +54,7 @@
                 <div class="sui-section-header">
                   <span>{{ $t('setting.sub') }}</span>
                   <v-btn
+                    type="button"
                     size="small"
                     variant="tonal"
                     color="primary"
@@ -75,6 +83,7 @@
                 <div class="sui-section-header">
                   <span>{{ $t('setting.jsonSub') }}</span>
                   <v-btn
+                    type="button"
                     size="small"
                     variant="tonal"
                     color="primary"
@@ -103,6 +112,7 @@
                 <div class="sui-section-header">
                   <span>{{ $t('setting.clashSub') }}</span>
                   <v-btn
+                    type="button"
                     size="small"
                     variant="tonal"
                     color="primary"
@@ -149,6 +159,7 @@
                 <div class="sui-section-header">
                   <span class="text-truncate">{{ l.remark ?? $t('client.' + l.type) }}</span>
                   <v-btn
+                    type="button"
                     size="small"
                     variant="tonal"
                     color="primary"
@@ -180,7 +191,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="$emit('close')">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -188,68 +199,101 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import QrcodeVue from 'qrcode.vue'
-import Data from '@/store/modules/data'
+import { computed, ref, watch } from 'vue'
 import { copyToClipboard } from '@/plugins/copy'
+import { useDataStore } from '@/store/modules/data'
+import { type Client, type Link } from '@/types/clients'
 import { buildClientSubUrl, buildSingboxProfileUrl } from './modalUtils'
 
-export default {
-  props: ['id', 'visible'],
-  emits: ['close'],
-  data() {
-    return {
-      tab: 'sub',
-      client: <any>{},
-      loading: false,
-      loadSeq: 0,
-    }
-  },
-  methods: {
-    async load() {
-      const seq = ++this.loadSeq
-      this.loading = true
-      try {
-        const newData = await Data().loadClients(this.$props.id)
-        if (seq !== this.loadSeq || !this.$props.visible) return
-        this.client = newData ?? {}
-      } finally {
-        if (seq === this.loadSeq) this.loading = false
-      }
-    },
-    copyToClipboard,
-  },
-  computed: {
-    clientSub() {
-      return buildClientSubUrl(Data().subURI, this.client)
-    },
-    singbox() {
-      return buildSingboxProfileUrl(Data().subURI, this.client)
-    },
-    clientLinks() {
-      return Array.isArray(this.client?.links) ? this.client.links : []
-    },
-    size() {
-      if (window.innerWidth > 380) return 240
-      if (window.innerWidth > 330) return 220
-      return 200
-    },
-  },
-  watch: {
-    visible(v) {
-      if (v) {
-        this.tab = 'sub'
-        this.client = {}
-        this.load()
-      } else {
-        this.loadSeq++
-        this.loading = false
-        this.client = {}
-      }
-    },
-  },
-  components: { QrcodeVue },
+interface Props {
+  modelValue?: boolean
+  visible?: boolean
+  id?: number
 }
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  visible: false,
+  id: 0,
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  close: []
+}>()
+
+const dataStore = useDataStore()
+
+const tab = ref('sub')
+const client = ref<Partial<Client>>({})
+const loading = ref(false)
+let loadSeq = 0
+
+const isOpen = computed<boolean>(() => props.modelValue ?? props.visible)
+
+const clientSub = computed<string>(() => buildClientSubUrl(dataStore.subURI, client.value))
+
+const singbox = computed<string>(() => buildSingboxProfileUrl(dataStore.subURI, client.value))
+
+const clientLinks = computed<Link[]>(() =>
+  Array.isArray(client.value.links) ? client.value.links : [],
+)
+
+const size = computed<number>(() => {
+  if (typeof window === 'undefined') {
+    return 240
+  }
+  if (window.innerWidth > 380) {
+    return 240
+  }
+  if (window.innerWidth > 330) {
+    return 220
+  }
+  return 200
+})
+
+const closeModal = (): void => {
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const onDialogUpdate = (value: boolean): void => {
+  if (!value) {
+    closeModal()
+  } else {
+    emit('update:modelValue', true)
+  }
+}
+
+const load = async (): Promise<void> => {
+  const seq = ++loadSeq
+  loading.value = true
+  try {
+    const newData = await dataStore.loadClients(props.id)
+    if (seq !== loadSeq || !isOpen.value) {
+      return
+    }
+    client.value = newData ?? {}
+  } finally {
+    if (seq === loadSeq) {
+      loading.value = false
+    }
+  }
+}
+
+watch(isOpen, (open) => {
+  if (open) {
+    tab.value = 'sub'
+    client.value = {}
+    void load()
+  } else {
+    loadSeq++
+    loading.value = false
+    client.value = {}
+  }
+})
 </script>
 
 <style scoped>
@@ -262,7 +306,9 @@ export default {
 
 .sui-qr-btn {
   cursor: pointer;
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .sui-qr-btn:hover {
@@ -276,13 +322,14 @@ export default {
 }
 
 .sui-url-box {
-  padding: 8px 10px;
+  padding-block: 8px;
+  padding-inline: 10px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  word-break: break-all;
-  max-height: 72px;
+  overflow-wrap: anywhere;
+  max-block-size: 72px;
   overflow-y: auto;
 }
 </style>

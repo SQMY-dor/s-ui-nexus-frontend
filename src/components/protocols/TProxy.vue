@@ -2,21 +2,20 @@
   <v-card subtitle="TProxy">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <Network :data="inbound" />
+        <Network :data="model" />
       </v-col>
     </v-row>
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed } from 'vue'
 import Network from '@/components/Network.vue'
+import { type Inbound, type TProxy } from '@/types/inbounds'
 
-export default {
-  props: ['inbound'],
-  data() {
-    return {
-    }
-  },
-  components: { Network }
-}
+const props = defineProps<{
+  inbound?: Inbound
+}>()
+
+const model = computed<TProxy>(() => (props.inbound ?? {}) as TProxy)
 </script>

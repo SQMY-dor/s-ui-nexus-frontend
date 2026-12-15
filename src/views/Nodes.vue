@@ -1,11 +1,11 @@
 <!-- Ported from shenaba/2s-ui (GPL-3.0), adapted for s-ui-nexus. -->
 <template>
   <div class="sui-nodes-page">
-    <NodeModal :visible="modal.visible" :id="modal.id" @close="modal.visible = false" />
+    <NodeModal :id="modal.id" :visible="modal.visible" @close="modal.visible = false" />
     <NodeInboundsModal
       :visible="inbModal.visible"
-      :nodeId="inbModal.id"
-      :nodeName="inbModal.name"
+      :node-id="inbModal.id"
+      :node-name="inbModal.name"
       @close="inbModal.visible = false"
     />
 
@@ -20,7 +20,13 @@
       @confirm="confirmDelete"
     >
       <p class="mb-2">{{ $t('node.delConfirm', { name: del.name }) }}</p>
-      <v-alert v-if="del.replicas > 0" type="warning" variant="outlined" density="compact" class="mb-2">
+      <v-alert
+        v-if="del.replicas > 0"
+        type="warning"
+        variant="outlined"
+        density="compact"
+        class="mb-2"
+      >
         {{ $t('node.delReplicas', { count: del.replicas }) }}
       </v-alert>
       <p class="text-body-2 text-medium-emphasis mb-0">{{ $t('node.delRemoteNote') }}</p>
@@ -32,12 +38,13 @@
           {{ onlineCount }} {{ $t('node.status.online') }}
         </v-chip>
         <v-chip v-if="dirtyCount > 0" size="small" variant="flat" color="warning" class="sui-num">
-          <v-icon icon="mdi-sync-alert" size="14" start />
+          <v-icon icon="mdi-sync-alert" size="14" start aria-hidden="true" />
           {{ dirtyCount }} {{ $t('node.syncDirty') }}
         </v-chip>
       </template>
       <template #actions>
         <v-btn
+          type="button"
           variant="outlined"
           prepend-icon="mdi-refresh"
           :loading="refreshing"
@@ -46,6 +53,7 @@
           {{ $t('node.refresh') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -66,13 +74,7 @@
     />
 
     <v-row v-else>
-      <v-col
-        v-for="item in nodes"
-        :key="item.id"
-        cols="12"
-        sm="6"
-        lg="4"
-      >
+      <v-col v-for="item in nodes" :key="item.id" cols="12" sm="6" lg="4">
         <v-card class="sui-resource-card sui-node-card d-flex flex-column fill-height">
           <div class="sui-node-card__head">
             <div class="sui-node-card__title-wrap">
@@ -91,11 +93,7 @@
               </div>
             </div>
             <div class="d-flex flex-column align-end ga-1 flex-shrink-0">
-              <v-chip
-                size="small"
-                variant="flat"
-                :color="nodeStateColor(stateOf(item))"
-              >
+              <v-chip size="small" variant="flat" :color="nodeStateColor(stateOf(item))">
                 {{ $t(nodeStateKey(stateOf(item))) }}
               </v-chip>
               <v-chip
@@ -117,7 +115,8 @@
             <div class="sui-node-metric">
               <span class="sui-node-metric__label">{{ $t('node.latency') }}</span>
               <span class="sui-node-metric__value sui-num" dir="ltr">
-                {{ statusOf(item)?.latency ?? '-' }} <span class="text-caption text-medium-emphasis">{{ $t('date.ms') }}</span>
+                {{ statusOf(item)?.latency ?? '-' }}
+                <span class="text-caption text-medium-emphasis">{{ $t('date.ms') }}</span>
               </span>
             </div>
             <div class="sui-node-metric">
@@ -139,17 +138,23 @@
               <template v-if="stateOf(item) === 'online' || stateOf(item) === 'core-stopped'">
                 <div class="sui-kv-row">
                   <dt class="sui-kv-label">{{ $t('node.panelVersion') }}</dt>
-                  <dd class="sui-kv-value sui-mono" dir="ltr">{{ statusOf(item)?.appVersion || '-' }}</dd>
+                  <dd class="sui-kv-value sui-mono" dir="ltr">
+                    {{ statusOf(item)?.appVersion || '-' }}
+                  </dd>
                 </div>
                 <div class="sui-kv-row">
                   <dt class="sui-kv-label">{{ $t('node.coreVersion') }}</dt>
-                  <dd class="sui-kv-value sui-mono" dir="ltr">{{ statusOf(item)?.coreVersion || '-' }}</dd>
+                  <dd class="sui-kv-value sui-mono" dir="ltr">
+                    {{ statusOf(item)?.coreVersion || '-' }}
+                  </dd>
                 </div>
               </template>
               <template v-else>
                 <div class="sui-kv-row">
                   <dt class="sui-kv-label">{{ $t('node.lastOnline') }}</dt>
-                  <dd class="sui-kv-value">{{ relTime(statusOf(item)?.lastOnline || item.lastSeen) }}</dd>
+                  <dd class="sui-kv-value">
+                    {{ relTime(statusOf(item)?.lastOnline || item.lastSeen) }}
+                  </dd>
                 </div>
               </template>
 
@@ -165,7 +170,9 @@
                   >
                     {{ replicaTags(item.id).length }}
                     <v-tooltip activator="parent" dir="ltr" location="bottom">
-                      <div v-for="tag in replicaTags(item.id)" :key="tag" class="sui-mono">{{ tag }}</div>
+                      <div v-for="tag in replicaTags(item.id)" :key="tag" class="sui-mono">
+                        {{ tag }}
+                      </div>
                     </v-tooltip>
                   </v-chip>
                   <span v-else class="text-medium-emphasis">-</span>
@@ -181,7 +188,11 @@
             </dl>
 
             <v-alert
-              v-if="stateOf(item) !== 'online' && stateOf(item) !== 'core-stopped' && statusOf(item)?.error"
+              v-if="
+                stateOf(item) !== 'online' &&
+                stateOf(item) !== 'core-stopped' &&
+                statusOf(item)?.error
+              "
               type="error"
               variant="outlined"
               density="compact"
@@ -199,6 +210,7 @@
 
           <v-card-actions class="sui-node-card__actions">
             <v-btn
+              type="button"
               variant="outlined"
               color="primary"
               size="small"
@@ -210,6 +222,7 @@
               <v-tooltip activator="parent" location="top" :text="$t('node.viewInbounds')" />
             </v-btn>
             <v-btn
+              type="button"
               variant="outlined"
               :color="item.dirty ? 'warning' : 'secondary'"
               size="small"
@@ -223,6 +236,7 @@
             </v-btn>
             <v-spacer />
             <v-btn
+              type="button"
               icon
               variant="text"
               width="30"
@@ -230,10 +244,11 @@
               :aria-label="$t('actions.edit')"
               @click="showModal(item.id)"
             >
-              <v-icon icon="mdi-pencil-outline" size="18" />
+              <v-icon icon="mdi-pencil-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
             </v-btn>
             <v-btn
+              type="button"
               icon
               variant="text"
               width="30"
@@ -242,7 +257,7 @@
               :aria-label="$t('actions.del')"
               @click="askDelete(item)"
             >
-              <v-icon icon="mdi-delete-outline" size="18" />
+              <v-icon icon="mdi-delete-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
             </v-btn>
           </v-card-actions>
@@ -252,36 +267,51 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import Data from '@/store/modules/data'
-import HttpUtils from '@/plugins/httputil'
-import { i18n } from '@/locales'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import NodeModal from '@/layouts/modals/Node.vue'
 import NodeInboundsModal from '@/layouts/modals/NodeInbounds.vue'
+import { i18n } from '@/locales'
 import {
-  cpuPercent, displayBaseUrl, memPercent, nodeCardState, nodeStateColor, nodeStateKey, relativeParts,
-  type Node, type NodeStatus,
+  cpuPercent,
+  displayBaseUrl,
+  memPercent,
+  nodeCardState,
+  nodeStateColor,
+  nodeStateKey,
+  relativeParts,
+  type Node,
+  type NodeCardState,
+  type NodeStatus,
 } from '@/plugins/cluster'
+import { HttpUtils } from '@/plugins/httputil'
+import { useDataStore } from '@/store/modules/data'
 
-const nodes = computed((): Node[] => [...(Data().nodes ?? [])].sort((a, b) => a.id - b.id))
+const dataStore = useDataStore()
 
-const statusOf = (n: Node): NodeStatus | undefined => Data().nodesStatus?.[String(n.id)] ?? n.status
-const stateOf = (n: Node) => nodeCardState(n, statusOf(n))
+const nodes = computed<Node[]>(() => [...(dataStore.nodes ?? [])].sort((a, b) => a.id - b.id))
 
-const onlineCount = computed(() => nodes.value.filter(n => stateOf(n) === 'online').length)
-const dirtyCount = computed(() => nodes.value.filter(n => n.dirty).length)
+const statusOf = (n: Node): NodeStatus | undefined =>
+  dataStore.nodesStatus?.[String(n.id)] ?? n.status
+const stateOf = (n: Node): NodeCardState => nodeCardState(n, statusOf(n))
+
+const onlineCount = computed<number>(
+  () => nodes.value.filter((n) => stateOf(n) === 'online').length,
+)
+const dirtyCount = computed<number>(() => nodes.value.filter((n) => n.dirty).length)
 
 const replicaTags = (nodeId: number): string[] =>
-  (Data().inbounds ?? []).filter((i: any) => i.node_id == nodeId).map((i: any) => i.tag)
+  (dataStore.inbounds ?? []).filter((i) => i.node_id === nodeId).map((i) => i.tag)
 
 const now = ref(Math.floor(Date.now() / 1000))
 const relTime = (unix: number): string => {
   const parts = relativeParts(unix, now.value)
-  if (!parts) return i18n.global.t('node.never')
+  if (!parts) {
+    return i18n.global.t('node.never')
+  }
   const rawLocale = i18n.global.locale.value
   const bcp47 = rawLocale === 'zhHans' ? 'zh-CN' : rawLocale === 'zhHant' ? 'zh-TW' : rawLocale
   try {
@@ -292,11 +322,11 @@ const relTime = (unix: number): string => {
 }
 
 const refreshing = ref(false)
-const refreshNodes = async () => {
+const refreshNodes = async (): Promise<void> => {
   refreshing.value = true
   try {
     now.value = Math.floor(Date.now() / 1000)
-    await Promise.all([Data().loadNodes(), Data().loadData()])
+    await Promise.all([dataStore.loadNodes(), dataStore.loadData()])
   } finally {
     refreshing.value = false
   }
@@ -306,47 +336,65 @@ const refreshNodes = async () => {
 // little faster while this page is open so the badges feel live.
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  Data().loadNodes()
+  void dataStore.loadNodes()
   timer = setInterval(() => {
     now.value = Math.floor(Date.now() / 1000)
-    Data().loadData()
+    void dataStore.loadData()
   }, 5000)
 })
-onBeforeUnmount(() => { if (timer) clearInterval(timer) })
+onBeforeUnmount(() => {
+  if (timer) {
+    clearInterval(timer)
+  }
+})
 
 const modal = ref({ visible: false, id: 0 })
-const showModal = (id: number) => {
+const showModal = (id: number): void => {
   modal.value.id = id
   modal.value.visible = true
 }
 
 const inbModal = ref({ visible: false, id: 0, name: '' })
-const showInbounds = (n: Node) => {
+const showInbounds = (n: Node): void => {
   inbModal.value = { visible: true, id: n.id, name: n.name }
 }
 
 const reconciling = ref(0)
-const reconcile = async (n: Node) => {
-  if (reconciling.value !== 0) return
+const reconcile = async (n: Node): Promise<void> => {
+  if (reconciling.value !== 0) {
+    return
+  }
   reconciling.value = n.id
   try {
     const msg = await HttpUtils.post('api/reconcileNode', { id: n.id }, { timeout: 120000 })
-    if (msg.success) await Data().loadNodes()
+    if (msg.success) {
+      await dataStore.loadNodes()
+    }
   } finally {
     reconciling.value = 0
   }
 }
 
 const del = ref({ visible: false, id: 0, name: '', replicas: 0, loading: false })
-const askDelete = (n: Node) => {
-  del.value = { visible: true, id: n.id, name: n.name, replicas: replicaTags(n.id).length, loading: false }
+const askDelete = (n: Node): void => {
+  del.value = {
+    visible: true,
+    id: n.id,
+    name: n.name,
+    replicas: replicaTags(n.id).length,
+    loading: false,
+  }
 }
-const confirmDelete = async () => {
-  if (del.value.loading) return
+const confirmDelete = async (): Promise<void> => {
+  if (del.value.loading) {
+    return
+  }
   del.value.loading = true
   try {
-    const success = await Data().save('nodes', 'del', del.value.id)
-    if (success) del.value.visible = false
+    const success = await dataStore.save('nodes', 'del', del.value.id)
+    if (success) {
+      del.value.visible = false
+    }
   } finally {
     del.value.loading = false
   }
@@ -359,22 +407,23 @@ const confirmDelete = async () => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 12px;
+  padding-block: 14px 12px;
+  padding-inline: 16px;
 }
 
 .sui-node-card__title-wrap {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
 .min-width-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-status-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -400,23 +449,23 @@ const confirmDelete = async () => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   background-color: var(--sui-hairline);
-  border-top: 1px solid var(--sui-hairline);
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block: 1px solid var(--sui-hairline);
 }
 
 .sui-node-metric {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px;
+  padding-block: 8px;
+  padding-inline: 12px;
   background-color: rgb(var(--v-theme-surface-light));
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-node-metric__label {
   font-size: 0.6875rem;
   font-weight: 500;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -429,7 +478,8 @@ const confirmDelete = async () => {
 }
 
 .sui-node-card__body {
-  padding: 12px 16px 14px;
+  padding-block: 12px 14px;
+  padding-inline: 16px;
 }
 
 .sui-node-error,
@@ -442,6 +492,7 @@ const confirmDelete = async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 8px 10px;
+  padding-block: 8px;
+  padding-inline: 10px;
 }
 </style>

@@ -6,7 +6,7 @@
     max-width="640"
     :persistent="busy"
     :model-value="visible"
-    @update:model-value="v => { if (!v && !busy) emit('close') }"
+    @update:model-value="handleDialogUpdate"
   >
     <v-card class="sui-modal-card">
       <div class="sui-modal-header">
@@ -19,6 +19,7 @@
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -102,9 +103,11 @@
         </div>
 
         <v-alert v-if="result" type="success" variant="tonal" density="compact" class="mt-4">
-          <div class="font-weight-medium">{{ $t('cert.issuedVia', { method: result.method }) }}</div>
+          <div class="font-weight-medium">
+            {{ $t('cert.issuedVia', { method: result.method ?? '' }) }}
+          </div>
           <div dir="ltr" class="sui-mono text-caption mt-1 sui-wrap-anywhere">
-            {{ result.certFile }}<br />{{ result.keyFile }}
+            {{ result.certFile ?? '' }}<br />{{ result.keyFile ?? '' }}
           </div>
           <div v-if="form.behindProxy && !result.reloadCmd" class="mt-1 text-caption">
             {{ $t('cert.noReloadHook') }}
@@ -125,14 +128,15 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="busy" @click="emit('close')">
+        <v-btn type="button" variant="text" :disabled="busy" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           :loading="busy"
-          :disabled="!domainOk || !emailOk || !!result"
+          :disabled="!domainOk || !emailOk || Boolean(result)"
           @click="issue"
         >
           {{ $t('cert.issue') }}
@@ -142,11 +146,18 @@
   </v-dialog>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
 import { formBool, isValidDomain, isValidEmail, type NginxStatus } from '@/plugins/certs'
+import { HttpUtils } from '@/plugins/httputil'
+
+interface IssueCertResult {
+  method?: string
+  certFile?: string
+  keyFile?: string
+  reloadCmd?: string
+}
 
 const props = defineProps<{
   visible: boolean
@@ -155,7 +166,11 @@ const props = defineProps<{
   /** Domains whose TLS nginx terminates per the saved settings. */
   proxiedDomains: string[]
 }>()
-const emit = defineEmits<{ close: [], issued: [domain: string] }>()
+
+const emit = defineEmits<{
+  close: []
+  issued: [domain: string]
+}>()
 
 // acme.sh install + HTTP-01 can take minutes; the request is synchronous.
 const ISSUE_TIMEOUT_MS = 10 * 60 * 1000
@@ -163,7 +178,7 @@ const ISSUE_TIMEOUT_MS = 10 * 60 * 1000
 const form = ref({ domain: '', email: '', method: 'auto', force: false, behindProxy: false })
 const busy = ref(false)
 const elapsed = ref(0)
-const result = ref<any>(null)
+const result = ref<IssueCertResult | null>(null)
 const errorMsg = ref('')
 let timer: ReturnType<typeof setInterval> | undefined
 
@@ -178,49 +193,79 @@ const methods = computed(() => [
 
 // Same decision order as resolveMethod on the server.
 const methodHint = computed(() => {
-  if (!props.nginx.port80Busy) return i18n.global.t('cert.hintPortFree')
-  if (props.nginx.active) return i18n.global.t('cert.hintNginx')
+  if (!props.nginx.port80Busy) {
+    return i18n.global.t('cert.hintPortFree')
+  }
+  if (props.nginx.active) {
+    return i18n.global.t('cert.hintNginx')
+  }
   return i18n.global.t('cert.hintPortBusy')
 })
 
-watch(() => form.value.domain, (d) => {
-  const v = d.trim().toLowerCase()
-  form.value.behindProxy = props.proxiedDomains.some(p => p.toLowerCase() === v)
-})
+function handleDialogUpdate(open: boolean): void {
+  if (!open && !busy.value) {
+    emit('close')
+  }
+}
 
-const stopTimer = () => {
+watch(
+  () => form.value.domain,
+  (d) => {
+    const v = d.trim().toLowerCase()
+    form.value.behindProxy = props.proxiedDomains.some((p) => p.toLowerCase() === v)
+  },
+)
+
+const stopTimer = (): void => {
   if (timer !== undefined) {
     clearInterval(timer)
     timer = undefined
   }
 }
 
-watch(() => props.visible, (v) => {
-  if (v) {
-    form.value = { domain: '', email: props.acmeEmail ?? '', method: 'auto', force: false, behindProxy: false }
-    result.value = null
-    errorMsg.value = ''
-  } else {
-    stopTimer()
-  }
-})
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) {
+      form.value = {
+        domain: '',
+        email: props.acmeEmail ?? '',
+        method: 'auto',
+        force: false,
+        behindProxy: false,
+      }
+      result.value = null
+      errorMsg.value = ''
+    } else {
+      stopTimer()
+    }
+  },
+)
 
-const issue = async () => {
-  if (!domainOk.value || !emailOk.value || busy.value || result.value) return
+const issue = async (): Promise<void> => {
+  if (!domainOk.value || !emailOk.value || busy.value || result.value) {
+    return
+  }
   busy.value = true
   errorMsg.value = ''
   elapsed.value = 0
   stopTimer()
-  timer = setInterval(() => { elapsed.value++ }, 1000)
+  timer = setInterval(() => {
+    elapsed.value++
+  }, 1000)
   const domain = form.value.domain.trim().toLowerCase()
   try {
-    const msg = await HttpUtils.post('api/issueCert', {
-      domain,
-      email: form.value.email.trim(),
-      method: form.value.method,
-      force: formBool(form.value.force),
-      behindProxy: formBool(form.value.behindProxy),
-    }, { timeout: ISSUE_TIMEOUT_MS })
+    const msg = await HttpUtils.post<IssueCertResult>(
+      'api/issueCert',
+      {
+        domain,
+        email: form.value.email.trim(),
+        method: form.value.method,
+        force: formBool(form.value.force),
+        behindProxy: formBool(form.value.behindProxy),
+      },
+      { timeout: ISSUE_TIMEOUT_MS },
+    )
     if (msg.success) {
       result.value = msg.obj ?? {}
       emit('issued', domain)
@@ -241,7 +286,8 @@ onBeforeUnmount(stopTimer)
 
 <style scoped>
 .sui-progress-box {
-  padding: 12px 14px;
+  padding-block: 12px;
+  padding-inline: 14px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface-light));

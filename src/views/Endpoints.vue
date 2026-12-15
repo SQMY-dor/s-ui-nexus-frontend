@@ -1,9 +1,9 @@
 <template>
   <div class="sui-view">
     <EndpointVue
+      :id="modal.id"
       v-model="modal.visible"
       :visible="modal.visible"
-      :id="modal.id"
       :data="modal.data"
       :initial-type="modal.type"
       :tags="endpointTags"
@@ -48,6 +48,7 @@
       <template #actions>
         <div class="sui-split-add">
           <v-btn
+            type="button"
             color="primary"
             variant="flat"
             prepend-icon="mdi-plus"
@@ -59,6 +60,7 @@
             <template #activator="{ props: menuProps }">
               <v-btn
                 v-bind="menuProps"
+                type="button"
                 color="primary"
                 variant="outlined"
                 icon="mdi-chevron-down"
@@ -141,7 +143,7 @@
     <v-row v-else>
       <v-col
         v-for="item in filteredEndpoints"
-        :key="item.tag"
+        :key="item.tag ?? item.id"
         cols="12"
         sm="6"
         md="6"
@@ -165,7 +167,7 @@
                   {{ item.type }}
                 </v-chip>
                 <v-chip
-                  v-if="onlines.includes(item.tag)"
+                  v-if="item.tag && onlines.includes(item.tag)"
                   size="x-small"
                   variant="flat"
                   color="success"
@@ -183,7 +185,7 @@
               <div class="sui-kv-row">
                 <span class="sui-kv-label">{{ $t('in.addr') }}</span>
                 <span class="sui-kv-value sui-mono" dir="ltr">
-                  <template v-if="item.address?.length > 0">
+                  <template v-if="item.address && item.address.length > 0">
                     {{ item.address[0] }}
                     <v-chip
                       v-if="item.address.length > 1"
@@ -204,7 +206,7 @@
               <div class="sui-kv-row">
                 <span class="sui-kv-label">{{ $t('in.port') }}</span>
                 <span class="sui-kv-value sui-mono sui-num" dir="ltr">
-                  {{ item.listen_port > 0 ? item.listen_port : (item.relay_server_port > 0 ? item.relay_server_port : '-') }}
+                  {{ formatEndpointPort(item) }}
                 </span>
               </div>
               <div v-if="item.name || item.system_interface_name" class="sui-kv-row">
@@ -229,12 +231,13 @@
               <template #activator="{ props: tipProps }">
                 <v-btn
                   v-bind="tipProps"
+                  type="button"
                   icon="mdi-pencil-outline"
                   variant="text"
                   size="small"
                   density="comfortable"
                   :aria-label="$t('actions.edit')"
-                  @click="showModal(item.id)"
+                  @click="showModal(item.id ?? 0)"
                 />
               </template>
             </v-tooltip>
@@ -247,26 +250,28 @@
               <template #activator="{ props: tipProps }">
                 <v-btn
                   v-bind="tipProps"
+                  type="button"
                   icon="mdi-qrcode"
                   variant="text"
                   size="small"
                   density="comfortable"
                   :aria-label="$t('types.wg.qrTitle')"
-                  @click="showQrCode(item.id)"
+                  @click="showQrCode(item.id ?? 0)"
                 />
               </template>
             </v-tooltip>
 
-            <v-tooltip v-if="Data().enableTraffic" location="top" :text="$t('stats.graphTitle')">
+            <v-tooltip v-if="dataStore.enableTraffic" location="top" :text="$t('stats.graphTitle')">
               <template #activator="{ props: tipProps }">
                 <v-btn
                   v-bind="tipProps"
+                  type="button"
                   icon="mdi-chart-line"
                   variant="text"
                   size="small"
                   density="comfortable"
                   :aria-label="$t('stats.graphTitle')"
-                  @click="showStats(item.tag)"
+                  @click="showStats(item.tag ?? '')"
                 />
               </template>
             </v-tooltip>
@@ -277,13 +282,14 @@
               <template #activator="{ props: tipProps }">
                 <v-btn
                   v-bind="tipProps"
+                  type="button"
                   icon="mdi-delete-outline"
                   variant="text"
                   size="small"
                   density="comfortable"
                   color="error"
                   :aria-label="$t('actions.del')"
-                  @click="promptDelete(item.tag)"
+                  @click="promptDelete(item.tag ?? '')"
                 />
               </template>
             </v-tooltip>
@@ -294,37 +300,49 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import Data from '@/store/modules/data'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import EndpointVue from '@/layouts/modals/Endpoint.vue'
 import Stats from '@/layouts/modals/Stats.vue'
 import QrCode from '@/layouts/modals/WgQrCode.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { Endpoint } from '@/types/endpoints'
-import { computed, ref } from 'vue'
+import { useDataStore } from '@/store/modules/data'
+import { type Endpoint } from '@/types/endpoints'
 
+const dataStore = useDataStore()
 const category = ref('all')
 const search = ref('')
 
-const endpoints = computed((): Endpoint[] => {
-  return <Endpoint[]> Data().endpoints ?? []
-})
+const endpoints = computed<Endpoint[]>(() => (dataStore.endpoints as Endpoint[] | undefined) ?? [])
 
-const defaultAddType = computed(() => {
-  return category.value === 'all' ? 'wireguard' : category.value
-})
+const defaultAddType = computed<string>(() =>
+  category.value === 'all' ? 'wireguard' : category.value,
+)
 
-const countByType = (type: string): number => {
-  return endpoints.value.filter((item) => item.type === type).length
+const countByType = (type: string): number =>
+  endpoints.value.filter((item) => item.type === type).length
+
+const formatEndpointPort = (item: Endpoint): string | number => {
+  if ((item.listen_port ?? 0) > 0) {
+    return item.listen_port ?? '-'
+  }
+  if ((item.relay_server_port ?? 0) > 0) {
+    return item.relay_server_port ?? '-'
+  }
+  return '-'
 }
 
-const filteredEndpoints = computed((): Endpoint[] => {
+const filteredEndpoints = computed<Endpoint[]>(() => {
   const q = search.value.trim().toLowerCase()
   return endpoints.value.filter((item) => {
-    if (category.value !== 'all' && item.type !== category.value) return false
-    if (!q) return true
+    if (category.value !== 'all' && item.type !== category.value) {
+      return false
+    }
+    if (!q) {
+      return true
+    }
     const haystack = [
       item.tag,
       item.type,
@@ -332,7 +350,7 @@ const filteredEndpoints = computed((): Endpoint[] => {
       item.hostname,
       item.name,
       item.system_interface_name,
-      item.listen_port > 0 ? String(item.listen_port) : '',
+      (item.listen_port ?? 0) > 0 ? String(item.listen_port) : '',
     ]
       .filter(Boolean)
       .join(' ')
@@ -341,23 +359,32 @@ const filteredEndpoints = computed((): Endpoint[] => {
   })
 })
 
-const endpointTags = computed((): string[] => {
-  return endpoints.value.map((o: Endpoint) => o.tag)
-})
+const endpointTags = computed<string[]>(() =>
+  endpoints.value.map((o) => o.tag).filter((tag): tag is string => Boolean(tag)),
+)
 
-const onlines = computed((): string[] => {
-  return [...(Data().onlines?.inbound ?? []), ...(Data().onlines?.outbound ?? [])]
-})
+const onlines = computed<string[]>(() => [
+  ...(dataStore.onlines?.inbound ?? []),
+  ...(dataStore.onlines?.outbound ?? []),
+])
 
 const endpointIcon = (type: string): string => {
-  if (type === 'warp') return 'mdi-cloud-outline'
-  if (type === 'tailscale') return 'mdi-lan-connect'
+  if (type === 'warp') {
+    return 'mdi-cloud-outline'
+  }
+  if (type === 'tailscale') {
+    return 'mdi-lan-connect'
+  }
   return 'mdi-vpn'
 }
 
 const endpointColor = (type: string): string => {
-  if (type === 'warp') return 'info'
-  if (type === 'tailscale') return 'secondary'
+  if (type === 'warp') {
+    return 'info'
+  }
+  if (type === 'tailscale') {
+    return 'secondary'
+  }
   return 'primary'
 }
 
@@ -368,7 +395,7 @@ const modal = ref({
   type: 'wireguard',
 })
 
-const showModal = (id: number, type = 'wireguard') => {
+const showModal = (id: number, type = 'wireguard'): void => {
   modal.value.id = id
   const found = id === 0 ? undefined : endpoints.value.findLast((o) => o.id === id)
   modal.value.data = found ? JSON.stringify(found) : ''
@@ -376,7 +403,7 @@ const showModal = (id: number, type = 'wireguard') => {
   modal.value.visible = true
 }
 
-const closeModal = () => {
+const closeModal = (): void => {
   modal.value.visible = false
 }
 
@@ -386,17 +413,21 @@ const deleteDialog = ref({
   loading: false,
 })
 
-const promptDelete = (tag: string) => {
+const promptDelete = (tag: string): void => {
   deleteDialog.value.tag = tag
   deleteDialog.value.visible = true
 }
 
-const confirmDelete = async () => {
-  if (!deleteDialog.value.tag || deleteDialog.value.loading) return
+const confirmDelete = async (): Promise<void> => {
+  if (!deleteDialog.value.tag || deleteDialog.value.loading) {
+    return
+  }
   deleteDialog.value.loading = true
   try {
-    const success = await Data().save('endpoints', 'del', deleteDialog.value.tag)
-    if (success) deleteDialog.value.visible = false
+    const success = await dataStore.save('endpoints', 'del', deleteDialog.value.tag)
+    if (success) {
+      deleteDialog.value.visible = false
+    }
   } finally {
     deleteDialog.value.loading = false
   }
@@ -408,45 +439,53 @@ const stats = ref({
   tag: '',
 })
 
-const showStats = (tag: string) => {
+const showStats = (tag: string): void => {
   stats.value.tag = tag
   stats.value.visible = true
 }
 
-const closeStats = () => {
+const closeStats = (): void => {
   stats.value.visible = false
 }
 
-const qrcode = ref({
+const qrcode = ref<{ visible: boolean; data: Partial<Endpoint> }>({
   visible: false,
-  data: <any>{},
+  data: {},
 })
 
-const showQrCode = (id: number) => {
+const showQrCode = (id: number): void => {
   const found = endpoints.value.findLast((o) => o.id === id)
-  if (!found) return
+  if (!found) {
+    return
+  }
   qrcode.value.data = found
   qrcode.value.visible = true
 }
 
-const hasExportablePeer = (item: any): boolean => {
+const hasExportablePeer = (item: Endpoint): boolean => {
   const exportEnabled = item.client_export_enabled ?? Boolean(item.advertised_endpoint_host)
-  if (!exportEnabled) return false
-  return (item.peers || []).some((peer: any) => {
-    if (peer.peer_key_mode === 'existing_peer') return false
-    if (peer.client_private_key || peer.client_private_key_set) return true
-    return (item.ext?.keys || []).some((key: any) => key.public_key === peer.public_key)
+  if (!exportEnabled) {
+    return false
+  }
+  return (item.peers ?? []).some((peer) => {
+    if (peer.peer_key_mode === 'existing_peer') {
+      return false
+    }
+    if (peer.client_private_key || peer.client_private_key_set) {
+      return true
+    }
+    return (item.ext?.keys ?? []).some((key) => key.public_key === peer.public_key)
   })
 }
 
-const closeQrCode = () => {
+const closeQrCode = (): void => {
   qrcode.value.visible = false
 }
 </script>
 
 <style scoped>
 .sui-view {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-split-add {
@@ -456,18 +495,19 @@ const closeQrCode = () => {
 }
 
 .sui-category-tabs {
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block-end: 1px solid var(--sui-hairline);
 }
 
 .sui-card-header {
-  padding: 14px 16px 12px;
+  padding-block: 14px 12px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-card-header__main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  gap: var(--sui-space-2, 8px);
+  min-inline-size: 0;
 }
 
 .sui-card-tag {
@@ -486,12 +526,14 @@ const closeQrCode = () => {
 }
 
 .sui-card-body {
-  padding: 14px 16px;
+  padding-block: 14px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-card-footer {
-  padding: 6px 10px;
-  min-height: 44px;
+  padding-block: 6px;
+  padding-inline: 10px;
+  min-block-size: 44px;
   gap: 2px;
 }
 </style>

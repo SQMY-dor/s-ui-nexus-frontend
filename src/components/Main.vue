@@ -4,10 +4,7 @@
     <Backup v-model="backupModal.visible" :visible="backupModal.visible" :control="backupModal" />
     <UsageStats v-model:visible="usageStatsModal.visible" />
 
-    <PageHeader
-      :title="$t('dashboard.title')"
-      :subtitle="$t('dashboard.subtitle')"
-    >
+    <PageHeader :title="$t('dashboard.title')" :subtitle="$t('dashboard.subtitle')">
       <template #actions>
         <v-chip
           size="small"
@@ -25,6 +22,7 @@
           {{ updatedAt ? $t('dashboard.updated', { time: updatedAt }) : $t('loading') }}
         </v-chip>
         <v-btn
+          type="button"
           icon="mdi-refresh"
           variant="tonal"
           size="small"
@@ -102,6 +100,7 @@
 
             <div class="d-flex flex-wrap align-center ga-2 mt-auto">
               <v-btn
+                type="button"
                 color="primary"
                 variant="flat"
                 size="small"
@@ -128,15 +127,8 @@
 
       <v-col cols="12" lg="7">
         <v-row class="h-100">
-          <v-col
-            v-for="summary in summaries"
-            :key="summary.title"
-            cols="6"
-          >
-            <v-card
-              :to="summary.path"
-              class="sui-resource-card sui-kpi-card h-100"
-            >
+          <v-col v-for="summary in summaries" :key="summary.title" cols="6">
+            <v-card :to="summary.path" class="sui-resource-card sui-kpi-card h-100">
               <v-card-text class="d-flex flex-column h-100 pa-4">
                 <div class="d-flex align-center justify-space-between ga-2">
                   <div class="d-flex align-center ga-2 min-w-0">
@@ -172,6 +164,7 @@
         {{ $t('dashboard.resources') }}
       </span>
       <v-btn
+        type="button"
         variant="tonal"
         size="small"
         prepend-icon="mdi-tune"
@@ -214,6 +207,7 @@
               </span>
             </div>
             <v-btn
+              type="button"
               variant="tonal"
               size="small"
               prepend-icon="mdi-text-box-outline"
@@ -246,7 +240,9 @@
               </div>
               <div class="sui-kv-row sui-sys-kv__row">
                 <dt class="sui-kv-label">{{ $t('version') }}</dt>
-                <dd class="sui-kv-value sui-mono">S-UI Next {{ tilesData.sys?.appVersion || '—' }}</dd>
+                <dd class="sui-kv-value sui-mono">
+                  S-UI Next {{ tilesData.sys?.appVersion || '—' }}
+                </dd>
               </div>
               <div class="sui-kv-row sui-sys-kv__row">
                 <dt class="sui-kv-label">{{ $t('main.info.cpu') }}</dt>
@@ -257,7 +253,11 @@
               <div class="sui-kv-row sui-sys-kv__row">
                 <dt class="sui-kv-label">{{ $t('main.info.uptime') }}</dt>
                 <dd class="sui-kv-value sui-num" dir="ltr">
-                  {{ tilesData.sys?.bootTime ? duration(Date.now() / 1000 - tilesData.sys.bootTime) : '—' }}
+                  {{
+                    tilesData.sys?.bootTime
+                      ? duration(Date.now() / 1000 - tilesData.sys.bootTime)
+                      : '—'
+                  }}
                 </dd>
               </div>
             </dl>
@@ -276,6 +276,7 @@
           <v-divider />
           <v-card-text class="pa-3 d-flex flex-column ga-2">
             <v-btn
+              type="button"
               block
               variant="tonal"
               color="secondary"
@@ -287,6 +288,7 @@
               <v-icon icon="mdi-chevron-right" size="16" class="sui-flip-rtl" />
             </v-btn>
             <v-btn
+              type="button"
               block
               variant="tonal"
               color="secondary"
@@ -314,7 +316,7 @@
     </v-row>
 
     <!-- Tile Selector Dialog -->
-    <v-dialog v-model="menu" max-width="520">
+    <v-dialog v-model="menu" max-width="520" width="100%">
       <v-card>
         <div class="sui-modal-header">
           <div class="d-flex align-center ga-2">
@@ -322,6 +324,7 @@
             <span class="text-subtitle-1 font-weight-semibold">{{ $t('main.tiles') }}</span>
           </div>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -361,7 +364,7 @@
         </div>
         <v-divider />
         <div class="sui-modal-actions">
-          <v-btn color="primary" variant="flat" @click="menu = false">
+          <v-btn type="button" color="primary" variant="flat" @click="menu = false">
             {{ $t('actions.close') }}
           </v-btn>
         </div>
@@ -372,20 +375,61 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
-import { HumanReadable } from '@/plugins/utils'
-import Data from '@/store/modules/data'
-import PageHeader from '@/components/ui/PageHeader.vue'
+import LogLines from '@/components/LogLines.vue'
 import Gauge from '@/components/tiles/Gauge.vue'
 import History from '@/components/tiles/History.vue'
-import LogLines from '@/components/LogLines.vue'
-import LogVue from '@/layouts/modals/Logs.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { getStorageItem, setStorageItem } from '@/composables/useStorage'
 import Backup from '@/layouts/modals/Backup.vue'
+import LogVue from '@/layouts/modals/Logs.vue'
 import UsageStats from '@/layouts/modals/UsageStats.vue'
+import { i18n } from '@/locales'
+import { HttpUtils } from '@/plugins/httputil'
+import { HumanReadable } from '@/plugins/utils'
+import { useDataStore } from '@/store/modules/data'
 
-const store = Data()
-const tilesData = ref<any>({})
+interface CoreStats {
+  Uptime?: number
+  Alloc?: number
+  NumGoroutine?: number
+}
+
+interface CoreStatus {
+  running?: boolean
+  stats?: CoreStats
+}
+
+interface SystemInfo {
+  hostName?: string
+  appVersion?: string
+  cpuType?: string
+  cpuCount?: number
+  bootTime?: number
+}
+
+interface DashboardTilesData {
+  sbd?: CoreStatus
+  sys?: SystemInfo
+  [key: string]: unknown
+}
+
+interface TileOption {
+  readonly title: string
+  readonly value: string
+  readonly icon: string
+}
+
+interface SummaryCard {
+  readonly title: string
+  readonly icon: string
+  readonly color: string
+  readonly value: number
+  readonly detail: string
+  readonly path: string
+}
+
+const store = useDataStore()
+const tilesData = ref<DashboardTilesData>({})
 const logs = ref<string[]>([])
 const refreshing = ref(false)
 const restarting = ref(false)
@@ -396,9 +440,9 @@ const logModal = ref({ visible: false })
 const backupModal = ref({ visible: false })
 const usageStatsModal = ref({ visible: false })
 
-const DEFAULT_TILES = ['g-cpu', 'g-mem', 'g-dsk', 'g-swp', 'h-net', 'h-cpu']
+const DEFAULT_TILES: readonly string[] = ['g-cpu', 'g-mem', 'g-dsk', 'g-swp', 'h-net', 'h-cpu']
 
-const tileOptions = [
+const tileOptions: readonly TileOption[] = [
   { title: 'main.gauge.cpu', value: 'g-cpu', icon: 'mdi-chip' },
   { title: 'main.gauge.mem', value: 'g-mem', icon: 'mdi-memory' },
   { title: 'main.gauge.dsk', value: 'g-dsk', icon: 'mdi-harddisk' },
@@ -415,14 +459,9 @@ const gaugeOptions = tileOptions.filter((item) => item.value.startsWith('g'))
 const chartOptionsList = tileOptions.filter((item) => item.value.startsWith('h'))
 
 // Safely initialize or recover from corrupt localStorage['reloadItems']
-const initReloadItems = () => {
-  let raw: string | null
-  try {
-    raw = localStorage.getItem('reloadItems')
-  } catch {
-    raw = null
-  }
-  if (raw === null) {
+const initReloadItems = (): void => {
+  const raw = getStorageItem('reloadItems', '__missing__')
+  if (raw === '__missing__') {
     store.reloadItems = [...DEFAULT_TILES]
     return
   }
@@ -437,42 +476,37 @@ const initReloadItems = () => {
 }
 initReloadItems()
 
-const reloadItems = computed({
+const reloadItems = computed<string[]>({
   get: () => store.reloadItems,
   set: (value: string[]) => {
     const clean = value.filter((item) => validTileValues.has(item))
     store.reloadItems = clean
-    try {
-      localStorage.setItem('reloadItems', clean.join(','))
-    } catch {
-      // Ignore storage access failures in restricted contexts
-    }
+    setStorageItem('reloadItems', clean.join(','))
   },
 })
 
-const selectedTiles = computed(() =>
+const selectedTiles = computed<TileOption[]>(() =>
   tileOptions.filter((item) => reloadItems.value.includes(item.value)),
 )
 
-const coreLabel = computed(() =>
-  restarting.value
-    ? 'dashboard.restarting'
-    : tilesData.value.sbd == null
-      ? 'loading'
-      : tilesData.value.sbd.running
-        ? 'dashboard.running'
-        : 'dashboard.stopped',
-)
+const coreLabel = computed<string>(() => {
+  if (restarting.value) {
+    return 'dashboard.restarting'
+  }
+  if (tilesData.value.sbd === null || tilesData.value.sbd === undefined) {
+    return 'loading'
+  }
+  return tilesData.value.sbd.running ? 'dashboard.running' : 'dashboard.stopped'
+})
 
-const coreColor = computed(() =>
-  restarting.value || tilesData.value.sbd == null
-    ? 'secondary'
-    : tilesData.value.sbd.running
-      ? 'success'
-      : 'error',
-)
+const coreColor = computed<string>(() => {
+  if (restarting.value || tilesData.value.sbd === null || tilesData.value.sbd === undefined) {
+    return 'secondary'
+  }
+  return tilesData.value.sbd.running ? 'success' : 'error'
+})
 
-const summaries = computed(() => [
+const summaries = computed<SummaryCard[]>(() => [
   {
     title: 'pages.clients',
     icon: 'mdi-account-multiple-outline',
@@ -507,30 +541,38 @@ const summaries = computed(() => [
   },
 ])
 
-const size = (value: number | undefined) =>
-  value == null || !Number.isFinite(value) ? '—' : HumanReadable.sizeFormat(value)
+const size = (value: number | undefined): string =>
+  value === undefined || !Number.isFinite(value) ? '—' : HumanReadable.sizeFormat(value)
 
-const duration = (value: number | undefined) =>
-  value == null || !Number.isFinite(value) ? '—' : HumanReadable.formatSecond(Math.max(0, value))
+const duration = (value: number | undefined): string =>
+  value === undefined || !Number.isFinite(value)
+    ? '—'
+    : HumanReadable.formatSecond(Math.max(0, value))
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let active = true
 let lastLogs = 0
 
-const refresh = async () => {
-  if (refreshing.value || !active) return
+const refresh = async (): Promise<void> => {
+  if (refreshing.value || !active) {
+    return
+  }
   refreshing.value = true
   try {
     const fields = new Set(['sbd', ...selectedTiles.value.map((item) => item.value.split('-')[1])])
-    if (!tilesData.value.sys) fields.add('sys')
-    const response = await HttpUtils.get('api/status', { r: [...fields].join(',') })
+    if (!tilesData.value.sys) {
+      fields.add('sys')
+    }
+    const response = await HttpUtils.get<DashboardTilesData>('api/status', {
+      r: [...fields].join(','),
+    })
     loadFailed.value = !response.success
-    if (response.success && active) {
+    if (response.success && active && response.obj) {
       tilesData.value = { ...tilesData.value, ...response.obj }
       updatedAt.value = new Date().toLocaleTimeString()
     }
     if (active && Date.now() - lastLogs > 10000) {
-      const logResp = await HttpUtils.get('api/logs', { c: 8, l: 'info' })
+      const logResp = await HttpUtils.get<unknown[]>('api/logs', { c: 8, l: 'info' })
       if (logResp.success && active) {
         logs.value = Array.isArray(logResp.obj) ? logResp.obj.map(String) : []
         lastLogs = Date.now()
@@ -541,13 +583,17 @@ const refresh = async () => {
   }
 }
 
-const poll = async () => {
+const poll = async (): Promise<void> => {
   await refresh()
-  if (active) timer = setTimeout(poll, 2000)
+  if (active) {
+    timer = setTimeout(poll, 2000)
+  }
 }
 
-const restartSingbox = async () => {
-  if (restarting.value) return
+const restartSingbox = async (): Promise<void> => {
+  if (restarting.value) {
+    return
+  }
   restarting.value = true
   try {
     await HttpUtils.post('api/restartSb', {})
@@ -567,8 +613,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sui-dashboard {
-  width: 100%;
-  min-width: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .sui-stale-alert :deep(.v-alert__content) {
@@ -577,8 +623,8 @@ onBeforeUnmount(() => {
 
 .sui-status-dot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
+  inline-size: 7px;
+  block-size: 7px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -616,8 +662,9 @@ onBeforeUnmount(() => {
 }
 
 .sui-core-metric {
-  padding: 10px 12px;
-  min-width: 0;
+  padding-block: 10px;
+  padding-inline: 12px;
+  min-inline-size: 0;
 }
 
 .sui-core-metric + .sui-core-metric {
@@ -634,7 +681,7 @@ onBeforeUnmount(() => {
 }
 
 .sui-core-metric__value {
-  margin-top: 4px;
+  margin-block-start: 4px;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
@@ -673,18 +720,20 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--sui-hairline);
+  padding-block: 12px;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--sui-hairline);
   flex-shrink: 0;
 }
 
 .sui-tile-card__body {
   flex: 1 1 auto;
-  min-height: 0;
+  min-block-size: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 14px;
+  padding-block: 12px;
+  padding-inline: 14px;
 }
 
 .sui-card-bar {
@@ -692,7 +741,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding-block: 12px;
+  padding-inline: 16px;
 }
 
 .sui-logs-card {
@@ -700,32 +750,32 @@ onBeforeUnmount(() => {
 }
 
 .sui-sys-kv__row {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--sui-hairline);
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--sui-hairline);
 }
 
 .sui-sys-kv__row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+  padding-block-end: 0;
+  border-block-end: 0;
 }
 
 .sui-quick-btn :deep(.v-btn__content) {
-  width: 100%;
+  inline-size: 100%;
   justify-content: space-between;
 }
 
 .min-w-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .sui-core-metrics {
     grid-template-columns: 1fr;
   }
 
   .sui-core-metric + .sui-core-metric {
     border-inline-start: 0;
-    border-top: 1px solid var(--sui-hairline);
+    border-block-start: 1px solid var(--sui-hairline);
   }
 }
 </style>

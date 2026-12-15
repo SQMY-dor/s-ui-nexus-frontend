@@ -9,16 +9,23 @@
           <div class="text-subtitle-1 font-weight-semibold text-truncate">
             {{ $t('admin.changes') }}
           </div>
-          <v-chip v-if="changes.length > 0" size="small" color="primary" variant="tonal" class="sui-num">
+          <v-chip
+            v-if="changes.length > 0"
+            size="small"
+            color="primary"
+            variant="tonal"
+            class="sui-num"
+          >
             {{ changes.length }}
           </v-chip>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
           :aria-label="$t('actions.close')"
-          @click="$emit('close')"
+          @click="emit('close')"
         />
       </div>
 
@@ -31,7 +38,7 @@
               v-model="user"
               hide-details
               :label="$t('admin.actor')"
-              :items="['', 'DepleteJob', ...(admins ?? [])]"
+              :items="['', 'DepleteJob', ...admins]"
               @update:model-value="loadData"
             />
           </v-col>
@@ -55,6 +62,7 @@
           </v-col>
           <v-col cols="4" sm="2" md="1" class="d-flex justify-end">
             <v-btn
+              type="button"
               icon="mdi-refresh"
               variant="tonal"
               size="small"
@@ -74,27 +82,33 @@
             show-expand
             :items-per-page="10"
           >
-            <template v-slot:item.id="{ value }">
+            <template #item.id="{ value }">
               <span class="sui-num text-medium-emphasis">#{{ value }}</span>
             </template>
-            <template v-slot:item.dateTime="{ value }">
+            <template #item.dateTime="{ value }">
               <span dir="ltr" class="sui-mono text-caption">
-                {{ dateFormatted(value) }}
+                {{ dateFormatted(Number(value)) }}
               </span>
             </template>
-            <template v-slot:item.key="{ value }">
+            <template #item.key="{ value }">
               <span class="sui-mono text-caption">{{ value }}</span>
             </template>
-            <template v-slot:item.action="{ value }">
-              <v-chip :color="actionColor(value)" variant="outlined" size="small">
+            <template #item.action="{ value }">
+              <v-chip :color="actionColor(String(value ?? ''))" variant="outlined" size="small">
                 {{ $te('actions.' + value) ? $t('actions.' + value) : value }}
               </v-chip>
             </template>
-            <template v-slot:expanded-row="{ columns, item }">
+            <template #expanded-row="{ columns, item }">
               <tr>
                 <td :colspan="columns.length" class="pa-3 sui-expanded-cell">
-                  <div v-if="item.index > 0" class="mb-2">
-                    <v-chip size="x-small" variant="tonal" color="secondary" class="sui-mono" dir="ltr">
+                  <div v-if="(item.index ?? 0) > 0" class="mb-2">
+                    <v-chip
+                      size="x-small"
+                      variant="tonal"
+                      color="secondary"
+                      class="sui-mono"
+                      dir="ltr"
+                    >
                       Index: {{ item.index }}
                     </v-chip>
                   </div>
@@ -109,7 +123,7 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="$emit('close')">
+        <v-btn type="button" variant="text" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -117,99 +131,132 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { i18n, toBcp47Locale } from '@/locales'
+import { HttpUtils } from '@/plugins/httputil'
 
-export default {
-  props: ['admins', 'actor', 'visible'],
-  emits: ['close'],
-  data() {
-    return {
-      loading: false,
-      requestSeq: 0,
-      changes: <any[]>[],
-      user: '',
-      key: '',
-      chngCount: 10,
+interface ChangeEntry {
+  id: number
+  dateTime: number
+  Actor?: string
+  key: string
+  action: string
+  index?: number
+  obj?: unknown
+}
+
+const props = withDefaults(
+  defineProps<{
+    admins?: string[]
+    actor?: string
+    visible?: boolean
+  }>(),
+  {
+    admins: () => [],
+    actor: '',
+    visible: false,
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const { locale: i18nLocale } = useI18n()
+
+const loading = ref(false)
+const requestSeq = ref(0)
+const changes = ref<ChangeEntry[]>([])
+const user = ref('')
+const key = ref('')
+const chngCount = ref(10)
+
+const changesHeaders = computed(() => [
+  { title: 'ID', key: 'id' },
+  { title: i18n.global.t('admin.date') + ' - ' + i18n.global.t('admin.time'), key: 'dateTime' },
+  { title: i18n.global.t('admin.actor'), key: 'Actor' },
+  { title: i18n.global.t('admin.key'), key: 'key' },
+  { title: i18n.global.t('admin.action'), key: 'action' },
+])
+
+const bcp47Locale = computed(() => toBcp47Locale(String(i18nLocale.value)))
+
+async function loadData(): Promise<void> {
+  const seq = ++requestSeq.value
+  loading.value = true
+  try {
+    const data = await HttpUtils.get<ChangeEntry[]>('api/changes', {
+      a: user.value,
+      k: key.value,
+      c: chngCount.value,
+    })
+    if (seq !== requestSeq.value || !props.visible) {
+      return
+    }
+    if (data.success) {
+      changes.value = Array.isArray(data.obj) ? data.obj : []
+    }
+  } finally {
+    if (seq === requestSeq.value) {
+      loading.value = false
+    }
+  }
+}
+
+function dateFormatted(dt: number): string {
+  if (!dt || !Number.isFinite(dt)) {
+    return '-'
+  }
+  const date = new Date(dt * 1000)
+  return date.toLocaleString(bcp47Locale.value)
+}
+
+function actionColor(action: string): string {
+  if (!action) {
+    return 'secondary'
+  }
+  if (action.startsWith('del')) {
+    return 'error'
+  }
+  if (action.startsWith('add') || action === 'new') {
+    return 'success'
+  }
+  if (action.startsWith('edit') || action === 'set') {
+    return 'info'
+  }
+  return 'secondary'
+}
+
+function formatObj(obj: unknown): string {
+  if (typeof obj === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(obj), null, 2)
+    } catch {
+      return obj
+    }
+  }
+  if (obj !== null && obj !== undefined && typeof obj === 'object') {
+    return JSON.stringify(obj, null, 2)
+  }
+  return String(obj ?? '')
+}
+
+watch(
+  () => props.visible,
+  (newValue) => {
+    requestSeq.value++
+    loading.value = false
+    changes.value = []
+    user.value = props.actor ?? ''
+    key.value = ''
+    chngCount.value = 10
+    if (newValue) {
+      void loadData()
     }
   },
-  methods: {
-    async loadData() {
-      const seq = ++this.requestSeq
-      this.loading = true
-      try {
-        const data = await HttpUtils.get('api/changes', { a: this.user, k: this.key, c: this.chngCount })
-        if (seq !== this.requestSeq || !this.$props.visible) return
-        if (data.success) {
-          this.changes = Array.isArray(data.obj) ? data.obj : []
-        }
-      } finally {
-        if (seq === this.requestSeq) this.loading = false
-      }
-    },
-    dateFormatted(dt: number): string {
-      if (!dt || !Number.isFinite(dt)) return '-'
-      const date = new Date(dt * 1000)
-      return date.toLocaleString(this.locale)
-    },
-    actionColor(action: string): string {
-      if (!action) return 'secondary'
-      if (action.startsWith('del')) return 'error'
-      if (action.startsWith('add') || action === 'new') return 'success'
-      if (action.startsWith('edit') || action === 'set') return 'info'
-      return 'secondary'
-    },
-    formatObj(obj: unknown): string {
-      if (typeof obj === 'string') {
-        try {
-          return JSON.stringify(JSON.parse(obj), null, 2)
-        } catch {
-          return obj
-        }
-      }
-      if (obj != null && typeof obj === 'object') {
-        return JSON.stringify(obj, null, 2)
-      }
-      return String(obj ?? '')
-    },
-  },
-  computed: {
-    changesHeaders() {
-      return [
-        { title: 'ID', key: 'id' },
-        { title: i18n.global.t('admin.date') + ' - ' + i18n.global.t('admin.time'), key: 'dateTime' },
-        { title: i18n.global.t('admin.actor'), key: 'Actor' },
-        { title: i18n.global.t('admin.key'), key: 'key' },
-        { title: i18n.global.t('admin.action'), key: 'action' },
-      ]
-    },
-    locale() {
-      const l = i18n.global.locale.value
-      switch (l) {
-        case 'zhHans':
-          return 'zh-cn'
-        case 'zhHant':
-          return 'zh-tw'
-        default:
-          return l
-      }
-    },
-  },
-  watch: {
-    visible(newValue) {
-      this.requestSeq++
-      this.loading = false
-      this.changes = []
-      this.user = this.$props.actor ?? ''
-      this.key = ''
-      this.chngCount = 10
-      if (newValue) {
-        this.loadData()
-      }
-    },
-  },
-}
+)
 </script>
 
 <style scoped>
@@ -224,16 +271,17 @@ export default {
 
 .sui-diff-pre {
   margin: 0;
-  padding: 10px 12px;
+  padding-block: 10px;
+  padding-inline: 12px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  font-size: 0.78125rem;
+  font-size: 0.7813rem;
   line-height: 1.5;
   overflow-x: auto;
   max-height: 280px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 </style>

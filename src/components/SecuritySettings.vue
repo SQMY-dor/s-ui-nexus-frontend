@@ -10,6 +10,7 @@
         </span>
       </div>
       <v-btn
+        type="button"
         icon="mdi-refresh"
         variant="text"
         size="small"
@@ -29,6 +30,7 @@
         <template #append>
           <v-btn
             v-if="security.totpEnabled"
+            type="button"
             color="warning"
             variant="outlined"
             size="small"
@@ -38,6 +40,7 @@
           </v-btn>
           <v-btn
             v-else
+            type="button"
             color="primary"
             variant="flat"
             size="small"
@@ -51,10 +54,13 @@
       <v-list-item
         prepend-icon="mdi-passkey"
         :title="$t('security.passkeys')"
-        :subtitle="methods.passkey ? $t('security.passkeyEnabled') : $t('security.passkeyDisabledHint')"
+        :subtitle="
+          methods.passkey ? $t('security.passkeyEnabled') : $t('security.passkeyDisabledHint')
+        "
       >
         <template #append>
           <v-btn
+            type="button"
             color="primary"
             variant="flat"
             size="small"
@@ -75,6 +81,7 @@
         <template #append>
           <div class="d-flex align-center ga-1">
             <v-btn
+              type="button"
               icon="mdi-pencil-outline"
               variant="text"
               size="small"
@@ -83,6 +90,7 @@
               @click="openRename(passkey)"
             />
             <v-btn
+              type="button"
               icon="mdi-delete-outline"
               color="error"
               variant="text"
@@ -108,6 +116,7 @@
       <div class="sui-modal-header">
         <span class="text-subtitle-1 font-weight-semibold">{{ $t('security.enableTotp') }}</span>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -137,8 +146,19 @@
       </div>
       <v-divider />
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="submitting" @click="totpDialog = false">{{ $t('ui.cancel') }}</v-btn>
-        <v-btn color="primary" variant="flat" :loading="submitting" :disabled="submitting" @click="enableTotp">{{ $t('enable') }}</v-btn>
+        <v-btn type="button" variant="text" :disabled="submitting" @click="totpDialog = false">
+          {{ $t('ui.cancel') }}
+        </v-btn>
+        <v-btn
+          type="button"
+          color="primary"
+          variant="flat"
+          :loading="submitting"
+          :disabled="submitting"
+          @click="enableTotp"
+        >
+          {{ $t('enable') }}
+        </v-btn>
       </div>
     </v-card>
   </v-dialog>
@@ -146,7 +166,9 @@
   <v-dialog v-model="recoveryDialog" width="100%" max-width="520" persistent>
     <v-card>
       <div class="sui-modal-header">
-        <span class="text-subtitle-1 font-weight-semibold">{{ $t('security.saveRecoveryCodes') }}</span>
+        <span class="text-subtitle-1 font-weight-semibold">
+          {{ $t('security.saveRecoveryCodes') }}
+        </span>
       </div>
       <v-divider />
       <div class="sui-modal-body">
@@ -155,7 +177,7 @@
       </div>
       <v-divider />
       <div class="sui-modal-actions">
-        <v-btn color="primary" variant="flat" @click="recoveryDialog = false">
+        <v-btn type="button" color="primary" variant="flat" @click="recoveryDialog = false">
           {{ $t('security.savedRecoveryCodes') }}
         </v-btn>
       </div>
@@ -167,6 +189,7 @@
       <div class="sui-modal-header">
         <span class="text-subtitle-1 font-weight-semibold">{{ $t('security.disableTotp') }}</span>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -188,7 +211,7 @@
               type="button"
               :icon="showDisablePassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
               variant="text"
-              size="x-small"
+              size="small"
               :aria-label="showDisablePassword ? $t('ui.hidePassword') : $t('ui.showPassword')"
               :aria-pressed="showDisablePassword"
               @click="showDisablePassword = !showDisablePassword"
@@ -203,8 +226,19 @@
       </div>
       <v-divider />
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="submitting" @click="disableDialog = false">{{ $t('ui.cancel') }}</v-btn>
-        <v-btn color="warning" variant="flat" :loading="submitting" :disabled="submitting" @click="disableTotp">{{ $t('actions.disable') }}</v-btn>
+        <v-btn type="button" variant="text" :disabled="submitting" @click="disableDialog = false">
+          {{ $t('ui.cancel') }}
+        </v-btn>
+        <v-btn
+          type="button"
+          color="warning"
+          variant="flat"
+          :loading="submitting"
+          :disabled="submitting"
+          @click="disableTotp"
+        >
+          {{ $t('actions.disable') }}
+        </v-btn>
       </div>
     </v-card>
   </v-dialog>
@@ -212,8 +246,11 @@
   <v-dialog v-model="renameDialog" width="100%" max-width="420">
     <v-card>
       <div class="sui-modal-header">
-        <span class="text-subtitle-1 font-weight-semibold">{{ $t('security.renamePasskey') }}</span>
+        <span class="text-subtitle-1 font-weight-semibold">
+          {{ $t('security.renamePasskey') }}
+        </span>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -233,8 +270,19 @@
       </div>
       <v-divider />
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="submitting" @click="renameDialog = false">{{ $t('actions.close') }}</v-btn>
-        <v-btn color="primary" variant="flat" :loading="submitting" :disabled="submitting" @click="renamePasskey">{{ $t('actions.save') }}</v-btn>
+        <v-btn type="button" variant="text" :disabled="submitting" @click="renameDialog = false">
+          {{ $t('actions.close') }}
+        </v-btn>
+        <v-btn
+          type="button"
+          color="primary"
+          variant="flat"
+          :loading="submitting"
+          :disabled="submitting"
+          @click="renamePasskey"
+        >
+          {{ $t('actions.save') }}
+        </v-btn>
       </div>
     </v-card>
   </v-dialog>
@@ -251,20 +299,46 @@
   />
 </template>
 
-<script lang="ts" setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import QrcodeVue from 'qrcode.vue'
+<script setup lang="ts">
 import { push } from 'notivue'
+import QrcodeVue from 'qrcode.vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import HttpUtils from '@/plugins/httputil'
-import { registerPasskey } from '@/plugins/webauthn'
 import { i18n } from '@/locales'
+import { HttpUtils } from '@/plugins/httputil'
+import { registerPasskey } from '@/plugins/webauthn'
+
+interface PasskeyItem {
+  id: number
+  name?: string
+  createdAt: number
+}
+
+interface SecurityMethods {
+  passkey?: boolean
+  oidc?: boolean
+}
+
+interface SecurityState {
+  totpEnabled: boolean
+  passkeys?: PasskeyItem[]
+  methods?: SecurityMethods
+}
+
+interface TotpSetup {
+  uri?: string
+  secret?: string
+}
+
+interface TotpEnableResponse {
+  recoveryCodes?: string[]
+}
 
 const loading = ref(false)
 const submitting = ref(false)
 const showDisablePassword = ref(false)
-const security = ref<any>({ totpEnabled: false, passkeys: [], methods: {} })
-const totp = ref<any>({})
+const security = ref<SecurityState>({ totpEnabled: false, passkeys: [], methods: {} })
+const totp = ref<TotpSetup>({})
 const totpCode = ref('')
 const recoveryCodes = ref<string[]>([])
 const password = ref('')
@@ -278,9 +352,10 @@ const renameName = ref('')
 const deleteDialog = ref(false)
 const deleteTargetId = ref<number | null>(null)
 const deletingPasskey = ref(false)
-const methods = computed(() => security.value.methods ?? {})
-const passkeys = computed(() => security.value.passkeys ?? [])
-const passkeySupported = typeof window !== 'undefined' && !!window.PublicKeyCredential
+
+const methods = computed<SecurityMethods>(() => security.value.methods ?? {})
+const passkeys = computed<PasskeyItem[]>(() => security.value.passkeys ?? [])
+const passkeySupported = typeof window !== 'undefined' && Boolean(window.PublicKeyCredential)
 
 watch(totpDialog, (open) => {
   if (!open) {
@@ -303,30 +378,36 @@ watch(disableDialog, (open) => {
   }
 })
 
-const load = async () => {
+const load = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await HttpUtils.get('api/security')
-    if (response.success) security.value = response.obj ?? security.value
+    const response = await HttpUtils.get<SecurityState>('api/security')
+    if (response.success && response.obj) {
+      security.value = response.obj
+    }
   } finally {
     loading.value = false
   }
 }
 
-const beginTotp = async () => {
-  const response = await HttpUtils.get('api/totp-begin')
-  if (response.success) {
+const beginTotp = async (): Promise<void> => {
+  const response = await HttpUtils.get<TotpSetup>('api/totp-begin')
+  if (response.success && response.obj) {
     totp.value = response.obj
     totpCode.value = ''
     totpDialog.value = true
   }
 }
 
-const enableTotp = async () => {
-  if (submitting.value) return
+const enableTotp = async (): Promise<void> => {
+  if (submitting.value) {
+    return
+  }
   submitting.value = true
   try {
-    const response = await HttpUtils.post('api/totp-enable', { code: totpCode.value })
+    const response = await HttpUtils.post<TotpEnableResponse>('api/totp-enable', {
+      code: totpCode.value,
+    })
     if (response.success) {
       recoveryCodes.value = response.obj?.recoveryCodes ?? []
       totpDialog.value = false
@@ -338,11 +419,16 @@ const enableTotp = async () => {
   }
 }
 
-const disableTotp = async () => {
-  if (submitting.value) return
+const disableTotp = async (): Promise<void> => {
+  if (submitting.value) {
+    return
+  }
   submitting.value = true
   try {
-    const response = await HttpUtils.post('api/totp-disable', { password: password.value, code: disableCode.value })
+    const response = await HttpUtils.post('api/totp-disable', {
+      password: password.value,
+      code: disableCode.value,
+    })
     if (response.success) {
       disableDialog.value = false
       await load()
@@ -352,23 +438,26 @@ const disableTotp = async () => {
   }
 }
 
-const addPasskey = async () => {
+const addPasskey = async (): Promise<void> => {
   try {
     const name = await registerPasskey()
     push.success({ message: i18n.global.t('security.passkeyRegistered', { name }) })
     await load()
-  } catch (error: any) {
-    push.error({ message: error?.message ?? String(error) })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    push.error({ message })
   }
 }
 
-const requestDeletePasskey = (id: number) => {
+const requestDeletePasskey = (id: number): void => {
   deleteTargetId.value = id
   deleteDialog.value = true
 }
 
-const confirmDeletePasskey = async () => {
-  if (deleteTargetId.value == null) return
+const confirmDeletePasskey = async (): Promise<void> => {
+  if (deleteTargetId.value === null) {
+    return
+  }
   deletingPasskey.value = true
   try {
     const response = await HttpUtils.post('api/passkey-delete', { id: deleteTargetId.value })
@@ -382,17 +471,22 @@ const confirmDeletePasskey = async () => {
   }
 }
 
-const openRename = (passkey: any) => {
+const openRename = (passkey: PasskeyItem): void => {
   renameId.value = passkey.id
   renameName.value = passkey.name || i18n.global.t('auth.passkey')
   renameDialog.value = true
 }
 
-const renamePasskey = async () => {
-  if (renameId.value == null || submitting.value) return
+const renamePasskey = async (): Promise<void> => {
+  if (renameId.value === null || submitting.value) {
+    return
+  }
   submitting.value = true
   try {
-    const response = await HttpUtils.post('api/passkey-rename', { id: renameId.value, name: renameName.value })
+    const response = await HttpUtils.post('api/passkey-rename', {
+      id: renameId.value,
+      name: renameName.value,
+    })
     if (response.success) {
       renameDialog.value = false
       await load()
@@ -402,7 +496,7 @@ const renamePasskey = async () => {
   }
 }
 
-const formatDate = (value: number) =>
+const formatDate = (value: number): string =>
   value ? new Date(value * 1000).toLocaleString() : i18n.global.t('security.neverUsed')
 
 onMounted(load)
@@ -414,7 +508,8 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding-block: 12px;
+  padding-inline: 16px;
 }
 
 .sui-manual-panel {
@@ -432,7 +527,8 @@ onMounted(load)
 
 .recovery-codes {
   margin: 0;
-  padding: 14px 16px;
+  padding-block: 14px;
+  padding-inline: 16px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
   background: rgb(var(--v-theme-surface-light));
@@ -442,6 +538,6 @@ onMounted(load)
 }
 
 .min-w-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 </style>

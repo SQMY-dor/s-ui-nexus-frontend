@@ -3,10 +3,11 @@
     <v-row>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
-          v-model="data.password"
+          v-model="model.password"
           :type="showPassword ? 'text' : 'password'"
           :label="$t('types.pw')"
-          hide-details>
+          hide-details
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -21,22 +22,21 @@
         </v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <Network :data="data" />
+        <Network :data="model" />
       </v-col>
     </v-row>
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref } from 'vue'
 import Network from '@/components/Network.vue'
+import { type Outbound, type Trojan } from '@/types/outbounds'
 
-export default {
-  props: ['data'],
-  data() {
-    return {
-      showPassword: false,
-    }
-  },
-  components: { Network }
-}
+const props = defineProps<{
+  data?: Outbound | Trojan
+}>()
+
+const model = computed<Trojan>(() => (props.data ?? {}) as Trojan)
+const showPassword = ref(false)
 </script>

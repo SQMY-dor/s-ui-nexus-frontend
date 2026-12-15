@@ -1,21 +1,29 @@
 <template>
-  <v-dialog transition="dialog-top-transition" width="100%" max-width="860">
+  <v-dialog
+    transition="dialog-top-transition"
+    width="100%"
+    max-width="860"
+    :model-value="isOpen"
+    @update:model-value="onDialogUpdate"
+  >
     <v-card class="sui-modal-card" :loading="fetching">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
-            <v-icon icon="mdi-file-import-outline" size="18" />
+            <v-icon icon="mdi-file-import-outline" size="18" aria-hidden="true" />
           </v-avatar>
           <div class="d-flex align-center ga-2 flex-wrap min-w-0">
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('rule.import.rulesTitle') }}
             </div>
             <v-chip v-if="parsed" size="small" color="primary" variant="tonal" class="sui-num">
-              {{ parsed.rules?.length ?? 0 }} {{ $t('pages.rules') }} · {{ parsed.rule_set?.length ?? 0 }} {{ $t('rule.ruleset') }}
+              {{ parsed.rules?.length ?? 0 }} {{ $t('pages.rules') }} ·
+              {{ parsed.rule_set?.length ?? 0 }} {{ $t('rule.ruleset') }}
             </v-chip>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -47,7 +55,7 @@
               rows="10"
               hide-details
               spellcheck="false"
-              :error="!!error"
+              :error="Boolean(error)"
             />
           </v-window-item>
 
@@ -84,6 +92,7 @@
             >
               <template #append>
                 <v-btn
+                  type="button"
                   color="primary"
                   variant="tonal"
                   size="small"
@@ -98,15 +107,35 @@
           </v-window-item>
         </v-window>
 
-        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-3 import-error">
+        <v-alert
+          v-if="error"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mt-3 import-error"
+        >
           {{ error }}
         </v-alert>
 
         <template v-if="parsed">
           <v-divider class="my-4" />
 
-          <v-alert v-if="hasConflicts" type="warning" variant="tonal" density="compact" :title="$t('rule.import.conflict')" class="mb-3">
-            <div class="text-body-2">{{ $t('rule.import.conflictDesc', { rules: existingRulesCount, rulesets: existingRulesetsCount }) }}</div>
+          <v-alert
+            v-if="hasConflicts"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            :title="$t('rule.import.conflict')"
+            class="mb-3"
+          >
+            <div class="text-body-2">
+              {{
+                $t('rule.import.conflictDesc', {
+                  rules: props.existingRulesCount,
+                  rulesets: props.existingRulesetsCount,
+                })
+              }}
+            </div>
             <v-radio-group v-model="mode" hide-details density="compact" class="mt-2">
               <v-radio value="merge" :label="$t('rule.import.merge')" />
               <v-radio value="replace" :label="$t('rule.import.replace')" />
@@ -116,9 +145,17 @@
           <v-alert v-if="parsed.final" type="info" variant="tonal" density="compact" class="mb-3">
             <div class="d-flex align-center flex-wrap ga-2">
               <span>{{ $t('rule.import.finalOutbound') }}:</span>
-              <v-chip size="small" color="secondary" variant="outlined" class="sui-mono">{{ parsed.final }}</v-chip>
+              <v-chip size="small" color="secondary" variant="outlined" class="sui-mono">
+                {{ parsed.final }}
+              </v-chip>
             </div>
-            <v-checkbox v-model="applyFinal" :label="$t('rule.import.applyFinal')" hide-details density="compact" class="mt-1" />
+            <v-checkbox
+              v-model="applyFinal"
+              :label="$t('rule.import.applyFinal')"
+              hide-details
+              density="compact"
+              class="mt-1"
+            />
           </v-alert>
 
           <template v-if="parsed.rules?.length">
@@ -140,10 +177,10 @@
                 </thead>
                 <tbody>
                   <tr v-for="(r, i) in parsed.rules" :key="i">
-                    <td class="sui-num text-medium-emphasis">{{ (i as number) + 1 }}</td>
-                    <td>{{ r.type ?? 'simple' }}</td>
-                    <td class="sui-mono text-caption">{{ r.action }}</td>
-                    <td class="sui-mono text-caption">{{ r.outbound ?? '-' }}</td>
+                    <td class="sui-num text-medium-emphasis">{{ i + 1 }}</td>
+                    <td>{{ String(r.type ?? 'simple') }}</td>
+                    <td class="sui-mono text-caption">{{ String(r.action ?? '') }}</td>
+                    <td class="sui-mono text-caption">{{ String(r.outbound ?? '-') }}</td>
                   </tr>
                 </tbody>
               </v-table>
@@ -183,12 +220,12 @@
                   <tr
                     v-for="(rs, i) in parsed.rule_set"
                     :key="i"
-                    :class="{ 'sui-row-skipped': mode === 'merge' && (existingRulesetTags ?? []).includes(rs.tag) }"
+                    :class="{ 'sui-row-skipped': isSkippedRuleset(rs) }"
                   >
-                    <td class="sui-mono text-caption">{{ rs.tag }}</td>
-                    <td>{{ rs.format }}</td>
-                    <td>{{ rs.type }}</td>
-                    <td class="sui-mono text-caption">{{ rs.update_interval ?? '-' }}</td>
+                    <td class="sui-mono text-caption">{{ String(rs.tag ?? '') }}</td>
+                    <td>{{ String(rs.format ?? '') }}</td>
+                    <td>{{ String(rs.type ?? '') }}</td>
+                    <td class="sui-mono text-caption">{{ String(rs.update_interval ?? '-') }}</td>
                   </tr>
                 </tbody>
               </v-table>
@@ -202,6 +239,7 @@
       <div class="sui-modal-actions">
         <v-btn
           v-if="tab === 'json'"
+          type="button"
           variant="tonal"
           color="primary"
           prepend-icon="mdi-magnify"
@@ -211,10 +249,10 @@
           {{ $t('rule.import.parse') }}
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="close">
+        <v-btn type="button" variant="text" @click="close">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :disabled="!parsed" @click="save">
+        <v-btn type="button" color="primary" variant="flat" :disabled="!parsed" @click="save">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -222,153 +260,228 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import { clonePlain, extractRouteBlock, validateExternalHttpUrl } from './modalUtils'
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import {
+  clonePlain,
+  extractRouteBlock,
+  validateExternalHttpUrl,
+  type ExtractedRouteBlock,
+} from './modalUtils'
+
+interface Props {
+  modelValue?: boolean
+  visible?: boolean
+  existingRulesCount?: number
+  existingRulesetsCount?: number
+  existingRulesetTags?: string[]
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  visible: false,
+  existingRulesCount: 0,
+  existingRulesetsCount: 0,
+  existingRulesetTags: () => [],
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  save: [block: ExtractedRouteBlock, mode: 'merge' | 'replace', applyFinal: boolean]
+  close: []
+}>()
 
 const FETCH_TIMEOUT_MS = 15000
 
-export default {
-  props: ['visible', 'existingRulesCount', 'existingRulesetsCount', 'existingRulesetTags'],
-  emits: ['save', 'close'],
-  data() {
-    return {
-      tab: 'json',
-      rawJson: '',
-      fetchUrl: '',
-      fetching: false,
-      fetchSeq: 0,
-      abortController: null as AbortController | null,
-      error: '',
-      parsed: null as any,
-      mode: 'merge' as 'merge' | 'replace',
-      applyFinal: false,
-    }
-  },
-  computed: {
-    hasConflicts(): boolean {
-      return this.existingRulesCount > 0 || this.existingRulesetsCount > 0
-    },
-    skippedRulesets(): number {
-      if (!Array.isArray(this.parsed?.rule_set)) return 0
-      const existing = new Set(this.existingRulesetTags ?? [])
-      return this.parsed.rule_set.filter((rs: any) => existing.has(rs.tag)).length
-    },
-  },
-  methods: {
-    abortPendingFetch() {
-      this.fetchSeq++
-      if (this.abortController) {
-        this.abortController.abort()
-        this.abortController = null
-      }
-      this.fetching = false
-    },
-    tabChanged() {
-      this.abortPendingFetch()
-      this.rawJson = ''
-      this.fetchUrl = ''
-      this.error = ''
-      this.parsed = null
-      this.mode = this.hasConflicts ? 'merge' : 'replace'
-      this.applyFinal = false
-    },
-    setParsed(block: any) {
-      this.parsed = block
-      this.mode = this.hasConflicts ? 'merge' : 'replace'
-      this.applyFinal = false
-    },
-    reset() {
-      this.tab = 'json'
-      this.tabChanged()
-    },
-    parseJson() {
-      this.error = ''
-      this.parsed = null
-      try {
-        const block = extractRouteBlock(JSON.parse(this.rawJson))
-        if (!block) {
-          this.error = this.$t('rule.import.errNoArrays')
-          return
-        }
-        this.setParsed(block)
-      } catch (e: any) {
-        this.error = this.$t('rule.import.errJsonParse', { message: e.message })
-      }
-    },
-    async fetchFromUrl() {
-      if (this.fetching) return
-      this.error = ''
-      this.parsed = null
-      const parsedUrl = validateExternalHttpUrl(this.fetchUrl)
-      if (!parsedUrl) {
-        this.error = this.$t('rule.import.errFetch', { message: 'Invalid http(s) URL' })
-        return
-      }
-      const seq = ++this.fetchSeq
-      const controller = new AbortController()
-      this.abortController = controller
-      const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
-      this.fetching = true
-      try {
-        const resp = await fetch(parsedUrl.href, {
-          credentials: 'omit',
-          redirect: 'follow',
-          signal: controller.signal,
-        })
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-        const payload = await resp.json()
-        if (seq !== this.fetchSeq || !this.$props.visible) return
-        const block = extractRouteBlock(payload)
-        if (!block) this.error = this.$t('rule.import.errNoArraysFetched')
-        else this.setParsed(block)
-      } catch (e: any) {
-        if (seq !== this.fetchSeq || !this.$props.visible) return
-        this.error = this.$t('rule.import.errFetch', { message: e?.name === 'AbortError' ? 'Request timed out' : (e?.message ?? String(e)) })
-      } finally {
-        clearTimeout(timeoutId)
-        if (this.abortController === controller) this.abortController = null
-        if (seq === this.fetchSeq) this.fetching = false
-      }
-    },
-    async onFileUpload(files: File | File[] | null) {
-      this.error = ''
-      this.parsed = null
-      if (files == null || (Array.isArray(files) && files.length === 0)) return
-      const file = Array.isArray(files) ? files[0] : files
-      if (!file) {
-        this.error = this.$t('rule.import.errNoFile')
-        return
-      }
-      try {
-        const block = extractRouteBlock(JSON.parse(await file.text()))
-        if (!block) {
-          this.error = this.$t('rule.import.errNoArraysInFile')
-          return
-        }
-        this.setParsed(block)
-      } catch (e: any) {
-        this.error = this.$t('rule.import.errJsonParse', { message: e.message })
-      }
-    },
-    save() {
-      if (!this.parsed) return
-      this.$emit('save', clonePlain(this.parsed), this.mode, this.applyFinal)
-    },
-    close() {
-      this.abortPendingFetch()
-      this.$emit('close')
-    },
-  },
-  beforeUnmount() {
-    this.abortPendingFetch()
-  },
-  watch: {
-    visible(v: boolean) {
-      if (v) this.reset()
-      else this.abortPendingFetch()
-    },
-  },
+const { t } = useI18n()
+
+const tab = ref('json')
+const rawJson = ref('')
+const fetchUrl = ref('')
+const fetching = ref(false)
+let fetchSeq = 0
+let abortController: AbortController | null = null
+const error = ref('')
+const parsed = ref<ExtractedRouteBlock | null>(null)
+const mode = ref<'merge' | 'replace'>('merge')
+const applyFinal = ref(false)
+
+const isOpen = computed<boolean>(() => props.modelValue ?? props.visible)
+
+const hasConflicts = computed<boolean>(
+  () => props.existingRulesCount > 0 || props.existingRulesetsCount > 0,
+)
+
+const skippedRulesets = computed<number>(() => {
+  if (!Array.isArray(parsed.value?.rule_set)) {
+    return 0
+  }
+  const existing = new Set(props.existingRulesetTags)
+  return parsed.value.rule_set.filter((rs) => typeof rs.tag === 'string' && existing.has(rs.tag))
+    .length
+})
+
+const isSkippedRuleset = (rs: Record<string, unknown>): boolean =>
+  mode.value === 'merge' && typeof rs.tag === 'string' && props.existingRulesetTags.includes(rs.tag)
+
+const getErrorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+const isAbortError = (err: unknown): boolean => err instanceof Error && err.name === 'AbortError'
+
+const abortPendingFetch = (): void => {
+  fetchSeq++
+  if (abortController) {
+    abortController.abort()
+    abortController = null
+  }
+  fetching.value = false
 }
+
+const tabChanged = (): void => {
+  abortPendingFetch()
+  rawJson.value = ''
+  fetchUrl.value = ''
+  error.value = ''
+  parsed.value = null
+  mode.value = hasConflicts.value ? 'merge' : 'replace'
+  applyFinal.value = false
+}
+
+const setParsed = (block: ExtractedRouteBlock): void => {
+  parsed.value = block
+  mode.value = hasConflicts.value ? 'merge' : 'replace'
+  applyFinal.value = false
+}
+
+const reset = (): void => {
+  tab.value = 'json'
+  tabChanged()
+}
+
+const parseJson = (): void => {
+  error.value = ''
+  parsed.value = null
+  try {
+    const block = extractRouteBlock(JSON.parse(rawJson.value))
+    if (!block) {
+      error.value = t('rule.import.errNoArrays')
+      return
+    }
+    setParsed(block)
+  } catch (err: unknown) {
+    error.value = t('rule.import.errJsonParse', { message: getErrorMessage(err) })
+  }
+}
+
+const fetchFromUrl = async (): Promise<void> => {
+  if (fetching.value) {
+    return
+  }
+  error.value = ''
+  parsed.value = null
+  const parsedUrl = validateExternalHttpUrl(fetchUrl.value)
+  if (!parsedUrl) {
+    error.value = t('rule.import.errFetch', { message: 'Invalid http(s) URL' })
+    return
+  }
+  const seq = ++fetchSeq
+  const controller = new AbortController()
+  abortController = controller
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  fetching.value = true
+  try {
+    const resp = await fetch(parsedUrl.href, {
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: controller.signal,
+    })
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`)
+    }
+    const payload: unknown = await resp.json()
+    if (seq !== fetchSeq || !isOpen.value) {
+      return
+    }
+    const block = extractRouteBlock(payload)
+    if (!block) {
+      error.value = t('rule.import.errNoArraysFetched')
+    } else {
+      setParsed(block)
+    }
+  } catch (err: unknown) {
+    if (seq !== fetchSeq || !isOpen.value) {
+      return
+    }
+    error.value = t('rule.import.errFetch', {
+      message: isAbortError(err) ? 'Request timed out' : getErrorMessage(err),
+    })
+  } finally {
+    clearTimeout(timeoutId)
+    if (abortController === controller) {
+      abortController = null
+    }
+    if (seq === fetchSeq) {
+      fetching.value = false
+    }
+  }
+}
+
+const onFileUpload = async (files: File | File[] | null | undefined): Promise<void> => {
+  error.value = ''
+  parsed.value = null
+  if (files === null || files === undefined || (Array.isArray(files) && files.length === 0)) {
+    return
+  }
+  const file = Array.isArray(files) ? files[0] : files
+  if (!file) {
+    error.value = t('rule.import.errNoFile')
+    return
+  }
+  try {
+    const block = extractRouteBlock(JSON.parse(await file.text()))
+    if (!block) {
+      error.value = t('rule.import.errNoArraysInFile')
+      return
+    }
+    setParsed(block)
+  } catch (err: unknown) {
+    error.value = t('rule.import.errJsonParse', { message: getErrorMessage(err) })
+  }
+}
+
+const save = (): void => {
+  if (!parsed.value) {
+    return
+  }
+  emit('save', clonePlain(parsed.value), mode.value, applyFinal.value)
+}
+
+const close = (): void => {
+  abortPendingFetch()
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const onDialogUpdate = (value: boolean): void => {
+  if (!value) {
+    close()
+  } else {
+    emit('update:modelValue', true)
+  }
+}
+
+onBeforeUnmount(() => {
+  abortPendingFetch()
+})
+
+watch(isOpen, (open) => {
+  if (open) {
+    reset()
+  } else {
+    abortPendingFetch()
+  }
+})
 </script>
 
 <style scoped>

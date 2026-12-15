@@ -3,19 +3,20 @@
     <v-row>
       <v-col cols="12" sm="6" md="4">
         <v-select
+          v-model="version"
           hide-details
-          :items="[1,2,3]"
+          :items="[1, 2, 3]"
           :label="$t('version')"
-          :disabled="data?.id > 0"
-          v-model="version">
-        </v-select>
+          :disabled="(model.id ?? 0) > 0"
+        />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data?.password != undefined">
+      <v-col v-if="model.password !== undefined" cols="12" sm="6" md="4">
         <v-text-field
+          v-model="model.password"
           :label="$t('types.pw')"
           :type="showPassword ? 'text' : 'password'"
           hide-details
-          v-model="data.password">
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -29,88 +30,88 @@
           </template>
         </v-text-field>
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="version === 3">
+      <v-col v-if="version === 3" cols="12" sm="6" md="4">
         <v-select
+          v-model="model.wildcard_sni"
           label="Wildcard SNI"
           :items="['off', 'authed', 'all']"
           clearable
           hide-details
           @click:clear="clearWildcardSni"
-          v-model="Inbound.wildcard_sni">
-        </v-select>
+        />
       </v-col>
     </v-row>
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-text-field
-          :label="$t('types.shdwTls.hs')"
-          hide-details
-          v-model="handshakeServer">
-        </v-text-field>
+        <v-text-field v-model="handshakeServer" :label="$t('types.shdwTls.hs')" hide-details />
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
+          v-model.number="serverPort"
           :label="$t('out.port')"
           type="number"
           min="1"
           max="65535"
           hide-details
-          v-model.number="server_port">
-        </v-text-field>
+        />
       </v-col>
     </v-row>
-    <Dial v-if="Inbound.handshake" :dial="Inbound.handshake" />
-    <v-row v-if="Inbound.handshake_for_server_name != undefined">
+    <Dial v-if="model.handshake" :dial="model.handshake" />
+    <v-row v-if="model.handshake_for_server_name !== undefined">
       <v-col cols="12" sm="6" md="4">
         <v-text-field
+          v-model="handshakeServerInput"
           :label="$t('types.shdwTls.addHS')"
           hide-details
-          v-model="handshake_server">
-          <template v-slot:append>
-            <v-chip
+        >
+          <template #append>
+            <v-btn
+              type="button"
+              icon="mdi-plus"
               color="primary"
-              density="compact"
-              variant="elevated"
+              variant="tonal"
+              size="small"
               :disabled="!canAddHandshakeServer"
-              @click="addHandshakeServer()">
-              <v-icon icon="mdi-plus" />
-            </v-chip>
+              :aria-label="$t('types.shdwTls.addHS')"
+              @click="addHandshakeServer"
+            />
           </template>
         </v-text-field>
       </v-col>
     </v-row>
     <v-card
-      v-for="(value, key) in Inbound.handshake_for_server_name"
+      v-for="(value, key) in model.handshake_for_server_name"
       :key="key"
       border
       density="compact"
-      style="margin: 5px;"
-      color="background">
-      <v-card-title>
-        <v-row>
-          <v-col>{{ key }}
-            <v-icon icon="mdi-delete" color="error" size="small"
-              @click="delHandshakeServer(String(key))" />
-          </v-col>
-        </v-row>
+      class="ma-2"
+      color="background"
+    >
+      <v-card-title class="d-flex align-center justify-space-between">
+        <span class="text-truncate">{{ key }}</span>
+        <v-btn
+          type="button"
+          icon="mdi-delete"
+          color="error"
+          variant="text"
+          size="small"
+          :aria-label="$t('actions.del')"
+          @click="delHandshakeServer(String(key))"
+        />
       </v-card-title>
       <v-row>
         <v-col cols="12" sm="6" md="4">
-          <v-text-field
-            :label="$t('types.shdwTls.hs')"
-            hide-details
-            v-model="value.server">
-          </v-text-field>
+          <v-text-field v-model="value.server" :label="$t('types.shdwTls.hs')" hide-details />
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
+            v-model.number="value.server_port"
             :label="$t('out.port')"
             type="number"
             min="1"
             max="65535"
             hide-details
-            v-model.number="value.server_port">
-          </v-text-field>
+          />
         </v-col>
       </v-row>
       <Dial :dial="value" />
@@ -118,101 +119,124 @@
   </v-card>
 </template>
 
-<script lang="ts">
-import { ShadowTLS } from '@/types/inbounds'
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { type Inbound, type ShadowTLS } from '@/types/inbounds'
 import Dial from '../Dial.vue'
 import { isSafeObjectKey } from '../helpers'
 
-export default {
-  props: ['data'],
-  data() {
-    return {
-      handshake_server: '',
-      showPassword: false,
-    }
-  },
-  methods: {
-    ensureHandshake() {
-      if (!this.Inbound.handshake) {
-        this.Inbound.handshake = { server: '', server_port: 443 }
-      }
-      return this.Inbound.handshake
-    },
-    addHandshakeServer() {
-      const host = this.handshake_server.trim()
-      if (!isSafeObjectKey(host)) return
-      if (!this.data.handshake_for_server_name) {
-        this.data.handshake_for_server_name = {}
-      }
-      this.data.handshake_for_server_name[host] = { server: '', server_port: 443 }
-      this.handshake_server = ''
-    },
-    delHandshakeServer(key: string) {
-      if (this.Inbound.handshake_for_server_name && Object.prototype.hasOwnProperty.call(this.Inbound.handshake_for_server_name, key)) {
-        delete this.Inbound.handshake_for_server_name[key]
-      }
-    },
-    clearWildcardSni() {
-      delete this.Inbound.wildcard_sni
-    },
-  },
-  mounted() {
-    this.version = this.Inbound.version ?? 3
-  },
-  computed: {
-    canAddHandshakeServer(): boolean {
-      return isSafeObjectKey(this.handshake_server.trim())
-    },
-    version: {
-      get() {
-        return this.Inbound.version ?? 3
-      },
-      set(newValue: any) {
-        switch (newValue) {
-          case 1:
-            delete this.Inbound.password
-            delete this.Inbound.handshake_for_server_name
-            delete this.Inbound.wildcard_sni
-            break
-          case 2:
-            if (this.Inbound.password == undefined) {
-              this.Inbound.password = ""
-            }
-            if (!this.Inbound.handshake_for_server_name) {
-              this.Inbound.handshake_for_server_name = {}
-            }
-            delete this.Inbound.wildcard_sni
-            break
-          case 3:
-            delete this.Inbound.password
-            if (!this.Inbound.handshake_for_server_name) {
-              this.Inbound.handshake_for_server_name = {}
-            }
-            if (this.Inbound.wildcard_sni === '') {
-              delete this.Inbound.wildcard_sni
-            }
-            break
-        }
-        this.Inbound.version = newValue
-      }
-    },
-    Inbound(): ShadowTLS {
-      return <ShadowTLS>(this.$props.data ?? {})
-    },
-    handshakeServer: {
-      get(): string { return this.Inbound.handshake?.server ?? '' },
-      set(v: string) {
-        this.ensureHandshake().server = v
-      }
-    },
-    server_port: {
-      get() { return this.Inbound.handshake?.server_port ? this.Inbound.handshake.server_port : 443 },
-      set(newValue: any) {
-        const n = newValue === '' || newValue == null ? Number.NaN : Number(newValue)
-        this.ensureHandshake().server_port = Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 443
-      }
-    },
-  },
-  components: { Dial }
+const props = defineProps<{
+  data?: Inbound
+  direction?: string
+}>()
+
+const model = computed<ShadowTLS>(() => (props.data ?? {}) as ShadowTLS)
+const handshakeServerInput = ref('')
+const showPassword = ref(false)
+
+function ensureHandshake(): ShadowTLS['handshake'] {
+  if (!model.value.handshake) {
+    model.value.handshake = { server: '', server_port: 443 }
+  }
+  return model.value.handshake
 }
+
+function addHandshakeServer(): void {
+  const host = handshakeServerInput.value.trim()
+  if (!props.data || !isSafeObjectKey(host)) {
+    return
+  }
+  if (!model.value.handshake_for_server_name) {
+    model.value.handshake_for_server_name = {}
+  }
+  model.value.handshake_for_server_name[host] = { server: '', server_port: 443 }
+  handshakeServerInput.value = ''
+}
+
+function delHandshakeServer(key: string): void {
+  if (
+    model.value.handshake_for_server_name &&
+    Object.prototype.hasOwnProperty.call(model.value.handshake_for_server_name, key)
+  ) {
+    delete model.value.handshake_for_server_name[key]
+  }
+}
+
+function clearWildcardSni(): void {
+  if (!props.data) {
+    return
+  }
+  delete model.value.wildcard_sni
+}
+
+const canAddHandshakeServer = computed<boolean>(() =>
+  isSafeObjectKey(handshakeServerInput.value.trim()),
+)
+
+const version = computed<1 | 2 | 3>({
+  get() {
+    return model.value.version ?? 3
+  },
+  set(newValue: 1 | 2 | 3) {
+    if (!props.data) {
+      return
+    }
+    switch (newValue) {
+      case 1:
+        delete model.value.password
+        delete model.value.handshake_for_server_name
+        delete model.value.wildcard_sni
+        break
+      case 2:
+        if (model.value.password === undefined) {
+          model.value.password = ''
+        }
+        if (!model.value.handshake_for_server_name) {
+          model.value.handshake_for_server_name = {}
+        }
+        delete model.value.wildcard_sni
+        break
+      case 3:
+        delete model.value.password
+        if (!model.value.handshake_for_server_name) {
+          model.value.handshake_for_server_name = {}
+        }
+        if (model.value.wildcard_sni === '') {
+          delete model.value.wildcard_sni
+        }
+        break
+    }
+    model.value.version = newValue
+  },
+})
+
+const handshakeServer = computed<string>({
+  get() {
+    return model.value.handshake?.server ?? ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    ensureHandshake().server = v
+  },
+})
+
+const serverPort = computed<number>({
+  get() {
+    return model.value.handshake?.server_port ? model.value.handshake.server_port : 443
+  },
+  set(newValue: number | string | null | undefined) {
+    if (!props.data) {
+      return
+    }
+    const n =
+      newValue === '' || newValue === null || newValue === undefined ? Number.NaN : Number(newValue)
+    ensureHandshake().server_port = Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 443
+  },
+})
+
+onMounted(() => {
+  version.value = model.value.version ?? 3
+})
 </script>

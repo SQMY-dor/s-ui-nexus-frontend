@@ -13,6 +13,7 @@
         <div class="d-flex align-center ga-2 flex-shrink-0">
           <JsonObjectEditor v-model="dnsServer" />
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -40,26 +41,49 @@
             />
           </v-col>
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="dnsServer.tag" class="sui-mono" :label="$t('objects.tag')" hide-details />
+            <v-text-field
+              v-model="dnsServer.tag"
+              class="sui-mono"
+              :label="$t('objects.tag')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
         <v-row v-if="HasServer.includes(dnsServer.type)" class="mt-2">
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="dnsServer.server" dir="ltr" class="sui-mono" :label="$t('in.addr')" hide-details />
+            <v-text-field
+              v-model="dnsServer.server"
+              dir="ltr"
+              class="sui-mono"
+              :label="$t('in.addr')"
+              hide-details
+            />
           </v-col>
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model.number="dnsServer.server_port" type="number" min="0" :label="$t('in.port')" hide-details />
+            <v-text-field
+              v-model.number="dnsServer.server_port"
+              type="number"
+              min="0"
+              :label="$t('in.port')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
         <v-row v-if="HasHeaders.includes(dnsServer.type)" class="mt-2">
           <v-col cols="12" sm="8">
-            <v-text-field v-model="dnsServer.path" dir="ltr" class="sui-mono" :label="$t('transport.path')" hide-details />
+            <v-text-field
+              v-model="dnsServer.path"
+              dir="ltr"
+              class="sui-mono"
+              :label="$t('transport.path')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
-        <template v-if="dnsServer.type == 'hosts'">
+        <template v-if="dnsServer.type === 'hosts'">
           <v-row class="mt-2">
             <v-col cols="12" sm="8">
               <v-text-field
@@ -75,6 +99,7 @@
           <div class="sui-section-header mt-5">
             <span>{{ $t('dns.rule.action.predefined') }}</span>
             <v-btn
+              type="button"
               size="small"
               variant="tonal"
               color="primary"
@@ -86,7 +111,7 @@
           </div>
 
           <div v-if="hostsPredefinedRows.length > 0" class="d-flex flex-column ga-2">
-            <v-row v-for="(pd, index) in hostsPredefinedRows" :key="pd.id" align="center">
+            <v-row v-for="(pd, idx) in hostsPredefinedRows" :key="pd.id" align="center">
               <v-col cols="12" sm="5">
                 <v-text-field
                   v-model="pd.name"
@@ -108,12 +133,13 @@
                 >
                   <template #append>
                     <v-btn
+                      type="button"
                       icon="mdi-delete-outline"
                       variant="text"
                       size="small"
                       color="error"
                       :aria-label="$t('actions.del')"
-                      @click="delHostsPredefined(index)"
+                      @click="delHostsPredefined(idx)"
                     />
                   </template>
                 </v-text-field>
@@ -122,36 +148,72 @@
           </div>
         </template>
 
-        <v-row v-if="dnsServer.type == 'local'" class="mt-2">
+        <v-row v-if="dnsServer.type === 'local'" class="mt-2">
           <v-col cols="12" sm="6" md="4">
-            <v-switch v-model="dnsServer.prefer_go" color="primary" :label="$t('dns.local.preferGo')" hide-details />
+            <v-switch
+              v-model="dnsServer.prefer_go"
+              color="primary"
+              :label="$t('dns.local.preferGo')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
-        <v-row v-if="dnsServer.type == 'dhcp'" class="mt-2">
+        <v-row v-if="dnsServer.type === 'dhcp'" class="mt-2">
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="dnsServer.interface" class="sui-mono" :label="$t('types.tun.ifName')" hide-details />
+            <v-text-field
+              v-model="dnsServer.interface"
+              class="sui-mono"
+              :label="$t('types.tun.ifName')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
-        <v-row v-if="dnsServer.type == 'fakeip'" class="mt-2">
+        <v-row v-if="dnsServer.type === 'fakeip'" class="mt-2">
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="dnsServer.inet4_range" dir="ltr" class="sui-mono" :label="$t('dns.rule.inet4Range')" hide-details />
+            <v-text-field
+              v-model="dnsServer.inet4_range"
+              dir="ltr"
+              class="sui-mono"
+              :label="$t('dns.rule.inet4Range')"
+              hide-details
+            />
           </v-col>
           <v-col cols="12" sm="6" md="4">
-            <v-text-field v-model="dnsServer.inet6_range" dir="ltr" class="sui-mono" :label="$t('dns.rule.inet6Range')" hide-details />
+            <v-text-field
+              v-model="dnsServer.inet6_range"
+              dir="ltr"
+              class="sui-mono"
+              :label="$t('dns.rule.inet6Range')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
-        <v-row v-if="dnsServer.type == 'tailscale' || dnsServer.type == 'resolved'" class="mt-2">
-          <v-col v-if="dnsServer.type == 'tailscale'" cols="12" sm="6" md="4">
-            <v-select v-model="dnsServer.endpoint" :label="$t('objects.endpoint')" :items="tsTags" hide-details />
+        <v-row v-if="dnsServer.type === 'tailscale' || dnsServer.type === 'resolved'" class="mt-2">
+          <v-col v-if="dnsServer.type === 'tailscale'" cols="12" sm="6" md="4">
+            <v-select
+              v-model="dnsServer.endpoint"
+              :label="$t('objects.endpoint')"
+              :items="tsTags"
+              hide-details
+            />
           </v-col>
-          <v-col v-if="dnsServer.type == 'resolved'" cols="12" sm="6" md="4">
-            <v-select v-model="dnsServer.service" :label="$t('objects.service')" :items="rslvdTags" hide-details />
+          <v-col v-if="dnsServer.type === 'resolved'" cols="12" sm="6" md="4">
+            <v-select
+              v-model="dnsServer.service"
+              :label="$t('objects.service')"
+              :items="rslvdTags"
+              hide-details
+            />
           </v-col>
           <v-col cols="12" sm="6" md="4" class="d-flex align-center">
-            <v-switch v-model="dnsServer.accept_default_resolvers" :label="$t('dns.rule.acceptDefault')" hide-details />
+            <v-switch
+              v-model="dnsServer.accept_default_resolvers"
+              :label="$t('dns.rule.acceptDefault')"
+              hide-details
+            />
           </v-col>
         </v-row>
 
@@ -165,10 +227,10 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="close">
+        <v-btn type="button" variant="text" @click="close">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" @click="save">
+        <v-btn type="button" color="primary" variant="flat" @click="save">
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -176,12 +238,13 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import DialVue from '@/components/Dial.vue'
-import oTlsVue from '@/components/tls/OutTLS.vue'
 import Headers from '@/components/Headers.vue'
-import RandomUtil from '@/plugins/randomUtil'
-import { DnsTypes, createDnsServer } from '@/types/dns'
+import oTlsVue from '@/components/tls/OutTLS.vue'
+import { RandomUtil } from '@/plugins/randomUtil'
+import { createDnsServer, DnsTypes, type DnsServer } from '@/types/dns'
 import {
   clonePlain,
   nextUniqueHostName,
@@ -190,93 +253,133 @@ import {
   type DnsPredefinedRow,
 } from './modalUtils'
 
-export default {
-  props: ['visible', 'data', 'index', 'tsTags', 'rslvdTags'],
-  emits: ['close', 'save'],
-  data() {
-    return {
-      title: 'add',
-      dnsServer: clonePlain(createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) })),
-      hostsPredefinedRows: [] as DnsPredefinedRow[],
-      nextRowId: 1,
-      dnsTypes: Object.keys(DnsTypes).map((key, index) => ({ title: key, value: Object.values(DnsTypes)[index] })),
-      HasServer: [DnsTypes.TCP, DnsTypes.UDP, DnsTypes.TLS, DnsTypes.QUIC, DnsTypes.HTTPS, DnsTypes.HTTP3],
-      HasHeaders: [DnsTypes.HTTPS, DnsTypes.HTTP3],
-      HasTls: [DnsTypes.TLS, DnsTypes.QUIC, DnsTypes.HTTPS, DnsTypes.HTTP3],
-      WithoutDial: [DnsTypes.Hosts, DnsTypes.Tailscale, DnsTypes.FakeIP, DnsTypes.Resolved],
+const props = withDefaults(
+  defineProps<{
+    visible?: boolean
+    data?: string
+    index?: number
+    tsTags?: string[]
+    rslvdTags?: string[]
+  }>(),
+  {
+    visible: false,
+    data: '',
+    index: -1,
+    tsTags: () => [],
+    rslvdTags: () => [],
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  save: [payload: DnsServer]
+}>()
+
+const title = ref('add')
+const dnsServer = ref<DnsServer>(
+  clonePlain(createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) })),
+)
+const hostsPredefinedRows = ref<DnsPredefinedRow[]>([])
+let nextRowId = 1
+
+const dnsTypes = Object.entries(DnsTypes).map(([key, value]) => ({ title: key, value }))
+const HasServer = [
+  DnsTypes.TCP,
+  DnsTypes.UDP,
+  DnsTypes.TLS,
+  DnsTypes.QUIC,
+  DnsTypes.HTTPS,
+  DnsTypes.HTTP3,
+]
+const HasHeaders = [DnsTypes.HTTPS, DnsTypes.HTTP3]
+const HasTls = [DnsTypes.TLS, DnsTypes.QUIC, DnsTypes.HTTPS, DnsTypes.HTTP3]
+const WithoutDial = [DnsTypes.Hosts, DnsTypes.Tailscale, DnsTypes.FakeIP, DnsTypes.Resolved]
+
+function hydratePredefinedRows(): void {
+  hostsPredefinedRows.value = predefinedToRows(dnsServer.value?.predefined, () => nextRowId++)
+}
+
+function syncHostsPredefined(): void {
+  dnsServer.value.predefined = rowsToPredefined(hostsPredefinedRows.value)
+}
+
+function updateData(): void {
+  if (props.index !== -1) {
+    dnsServer.value = props.data
+      ? (JSON.parse(props.data) as DnsServer)
+      : clonePlain(createDnsServer('local', { tag: '' }))
+    title.value = 'edit'
+  } else {
+    dnsServer.value = clonePlain(
+      createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) }),
+    )
+    title.value = 'add'
+  }
+  hydratePredefinedRows()
+}
+
+function changeType(dnsType: string): void {
+  dnsServer.value = clonePlain(createDnsServer(dnsType, { tag: dnsServer.value.tag }))
+  hydratePredefinedRows()
+}
+
+function close(): void {
+  emit('close')
+}
+
+function save(): void {
+  if (dnsServer.value.type === 'hosts') {
+    syncHostsPredefined()
+  }
+  const payload = clonePlain(dnsServer.value)
+  if (HasServer.includes(payload.type)) {
+    const port = Number(payload.server_port)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      delete payload.server_port
+    } else {
+      payload.server_port = port
+    }
+  }
+  emit('save', payload)
+}
+
+function addHostsPredefined(): void {
+  const name = nextUniqueHostName(hostsPredefinedRows.value)
+  hostsPredefinedRows.value.push({ id: nextRowId++, name, value: '127.0.0.1,::1' })
+  syncHostsPredefined()
+}
+
+function delHostsPredefined(i: number): void {
+  hostsPredefinedRows.value.splice(i, 1)
+  syncHostsPredefined()
+}
+
+const hostsPath = computed<string>({
+  get: () => {
+    if (Array.isArray(dnsServer.value.path)) {
+      return dnsServer.value.path.join(', ')
+    }
+    return typeof dnsServer.value.path === 'string' ? dnsServer.value.path : ''
+  },
+  set: (v: string) => {
+    const items = String(v ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+    dnsServer.value.path = items.length > 0 ? items : undefined
+  },
+})
+
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) {
+      updateData()
     }
   },
-  methods: {
-    hydratePredefinedRows() {
-      this.hostsPredefinedRows = predefinedToRows(this.dnsServer?.predefined, () => this.nextRowId++)
-    },
-    syncHostsPredefined() {
-      this.dnsServer.predefined = rowsToPredefined(this.hostsPredefinedRows)
-    },
-    updateData() {
-      if (this.$props.index != -1) {
-        this.dnsServer = this.$props.data ? JSON.parse(this.$props.data) : clonePlain(createDnsServer('local', { tag: '' }))
-        this.title = 'edit'
-      } else {
-        this.dnsServer = clonePlain(createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) }))
-        this.title = 'add'
-      }
-      this.hydratePredefinedRows()
-    },
-    changeType(dnsType: string) {
-      this.dnsServer = clonePlain(createDnsServer(dnsType, { tag: this.dnsServer.tag }))
-      this.hydratePredefinedRows()
-    },
-    close() {
-      this.$emit('close')
-    },
-    save() {
-      if (this.dnsServer.type === 'hosts') {
-        this.syncHostsPredefined()
-      }
-      const payload = clonePlain(this.dnsServer)
-      if (this.HasServer.includes(payload.type)) {
-        const port = Number(payload.server_port)
-        if (!Number.isInteger(port) || port < 1 || port > 65535) {
-          delete payload.server_port
-        } else {
-          payload.server_port = port
-        }
-      }
-      this.$emit('save', payload)
-    },
-    addHostsPredefined() {
-      const name = nextUniqueHostName(this.hostsPredefinedRows)
-      this.hostsPredefinedRows.push({ id: this.nextRowId++, name, value: '127.0.0.1,::1' })
-      this.syncHostsPredefined()
-    },
-    delHostsPredefined(i: number) {
-      this.hostsPredefinedRows.splice(i, 1)
-      this.syncHostsPredefined()
-    },
-  },
-  computed: {
-    hostsPath: {
-      get(): string {
-        if (Array.isArray(this.dnsServer.path)) return this.dnsServer.path.join(', ')
-        return typeof this.dnsServer.path === 'string' ? this.dnsServer.path : ''
-      },
-      set(v: string) {
-        const items = String(v ?? '').split(',').map((item: string) => item.trim()).filter(Boolean)
-        this.dnsServer.path = items.length > 0 ? items : undefined
-      },
-    },
-  },
-  watch: {
-    visible(v) {
-      if (v) {
-        this.updateData()
-      }
-    },
-    dnsServer() {
-      this.hydratePredefinedRows()
-    },
-  },
-  components: { DialVue, oTlsVue, Headers },
-}
+)
+
+watch(dnsServer, () => {
+  hydratePredefinedRows()
+})
 </script>

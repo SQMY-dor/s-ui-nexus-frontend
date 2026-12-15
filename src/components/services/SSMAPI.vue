@@ -1,107 +1,148 @@
 <template>
-  <v-card style="padding: 8px;" rounded="xl" class="border">
-    <v-card-subtitle>Shadowsocks API
-      <v-chip color="primary" density="compact" variant="elevated" @click="add_server"><v-icon icon="mdi-plus" /></v-chip>
+  <v-card class="sui-ssmapi-card border" rounded="lg">
+    <v-card-subtitle class="sui-ssmapi-header">
+      <span>Shadowsocks API</span>
+      <v-btn
+        type="button"
+        color="primary"
+        variant="tonal"
+        size="small"
+        icon="mdi-plus"
+        :aria-label="$t('actions.add')"
+        @click="addServer"
+      />
     </v-card-subtitle>
-    <v-row v-for="(server, index) in rows" :key="server.id">
-      <v-col cols="auto" align-self="center" justify-self="center">
-        <v-icon @click="del_server(index)" color="error" icon="mdi-delete" />
+    <v-row v-for="(server, index) in rows" :key="server.id" align="center">
+      <v-col cols="auto">
+        <v-btn
+          type="button"
+          color="error"
+          variant="text"
+          size="small"
+          icon="mdi-delete-outline"
+          :aria-label="$t('actions.del')"
+          @click="delServer(index)"
+        />
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-text-field
+          v-model="server.name"
           :label="$t('transport.path')"
           hide-details
-          v-model="server.name"
-          @update:model-value="syncToData">
-        </v-text-field>
+          @update:model-value="syncToData"
+        />
       </v-col>
       <v-col cols="12" sm="6" md="4">
         <v-select
-          :label="$t('objects.inbound')"
-          hide-details
-          :items="ssTags ?? []"
           v-model="server.value"
-          @update:model-value="syncToData">
-        </v-select>
+          :label="$t('objects.inbound')"
+          :items="ssTags ?? []"
+          hide-details
+          @update:model-value="syncToData"
+        />
       </v-col>
     </v-row>
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 import { parseKeyValueMap, serializeKeyValueMap } from '../helpers'
 
-type ServerRow = {
+interface ServerRow {
   id: number
   name: string
   value: string
 }
 
+interface SsmApiServiceData {
+  servers?: Record<string, string>
+}
+
 let nextServerRowId = 1
 
-export default {
-  props: ['data', 'ssTags'],
-  data() {
-    return {
-      rows: [] as ServerRow[],
-      lastSerialized: 'null',
-      lastDataRef: null as unknown,
-    }
-  },
-  watch: {
-    data: {
-      immediate: true,
-      handler(nextData: any) {
-        this.syncFromData(nextData, true)
-      },
-    },
-    'data.servers': {
-      deep: true,
-      handler() {
-        this.syncFromData(this.$props.data, false)
-      },
-    },
-  },
-  methods: {
-    syncFromData(target: any, forceReset: boolean) {
-      const refChanged = target !== this.lastDataRef
-      const parsed = parseKeyValueMap(target?.servers, false)
-      const serialized = JSON.stringify(serializeKeyValueMap(parsed, false) ?? null)
-      if (!forceReset && !refChanged && serialized === this.lastSerialized) return
-      this.lastDataRef = target
-      this.lastSerialized = serialized
-      this.rows = parsed.map((entry, idx) => ({
-        id: forceReset || refChanged ? nextServerRowId++ : (this.rows[idx]?.id ?? nextServerRowId++),
-        name: entry.name,
-        value: entry.value,
-      }))
-    },
-    syncToData() {
-      if (!this.$props.data) return
-      const serialized = serializeKeyValueMap(this.rows, false)
-      this.lastDataRef = this.$props.data
-      this.lastSerialized = JSON.stringify(serialized ?? null)
-      this.$props.data.servers = serialized
-    },
-    add_server() {
-      const existing = new Set(this.rows.map(r => r.name))
-      let suffix = this.rows.length
-      let path = `/ss${suffix}`
-      while (existing.has(path)) {
-        suffix++
-        path = `/ss${suffix}`
-      }
-      this.rows.push({
-        id: nextServerRowId++,
-        name: path,
-        value: this.$props.ssTags?.[0] || '',
-      })
-      this.syncToData()
-    },
-    del_server(i: number) {
-      this.rows.splice(i, 1)
-      this.syncToData()
-    },
-  },
+const props = defineProps<{
+  data?: SsmApiServiceData
+  ssTags?: string[]
+}>()
+
+const rows = ref<ServerRow[]>([])
+const lastSerialized = ref('null')
+const lastDataRef = ref<unknown>(null)
+
+const syncFromData = (target: SsmApiServiceData | undefined, forceReset: boolean): void => {
+  const refChanged = target !== lastDataRef.value
+  const parsed = parseKeyValueMap(target?.servers, false)
+  const serialized = JSON.stringify(serializeKeyValueMap(parsed, false) ?? null)
+  if (!forceReset && !refChanged && serialized === lastSerialized.value) {
+    return
+  }
+  lastDataRef.value = target
+  lastSerialized.value = serialized
+  rows.value = parsed.map((entry, idx) => ({
+    id: forceReset || refChanged ? nextServerRowId++ : (rows.value[idx]?.id ?? nextServerRowId++),
+    name: entry.name,
+    value: entry.value,
+  }))
 }
+
+const syncToData = (): void => {
+  if (!props.data) {
+    return
+  }
+  const serialized = serializeKeyValueMap(rows.value, false)
+  lastDataRef.value = props.data
+  lastSerialized.value = JSON.stringify(serialized ?? null)
+  props.data.servers = serialized
+}
+
+const addServer = (): void => {
+  const existing = new Set(rows.value.map((r) => r.name))
+  let suffix = rows.value.length
+  let path = `/ss${suffix}`
+  while (existing.has(path)) {
+    suffix++
+    path = `/ss${suffix}`
+  }
+  rows.value.push({
+    id: nextServerRowId++,
+    name: path,
+    value: props.ssTags?.[0] || '',
+  })
+  syncToData()
+}
+
+const delServer = (index: number): void => {
+  rows.value.splice(index, 1)
+  syncToData()
+}
+
+watch(
+  () => props.data,
+  (nextData) => {
+    syncFromData(nextData, true)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.data?.servers,
+  () => {
+    syncFromData(props.data, false)
+  },
+  { deep: true },
+)
 </script>
+
+<style scoped>
+.sui-ssmapi-card {
+  padding-block: 8px;
+  padding-inline: 8px;
+}
+
+.sui-ssmapi-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+</style>

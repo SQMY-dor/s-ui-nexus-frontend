@@ -6,7 +6,7 @@
     max-width="600"
     :persistent="busy"
     :model-value="visible"
-    @update:model-value="v => { if (!v && !busy) emit('close') }"
+    @update:model-value="handleDialogUpdate"
   >
     <v-card class="sui-modal-card" :loading="busy">
       <div class="sui-modal-header">
@@ -19,6 +19,7 @@
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -73,10 +74,11 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="busy" @click="emit('close')">
+        <v-btn type="button" variant="text" :disabled="busy" @click="emit('close')">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           :loading="busy"
@@ -90,32 +92,57 @@
   </v-dialog>
 </template>
 
-<script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
+<script setup lang="ts">
 import { push } from 'notivue'
+import { computed, ref, watch } from 'vue'
 import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
 import { isAbsolutePath, isValidCertDomain, type CertInfo } from '@/plugins/certs'
+import { HttpUtils } from '@/plugins/httputil'
 
-const props = defineProps<{ visible: boolean, cert?: CertInfo | null }>()
-const emit = defineEmits<{ close: [], saved: [] }>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    cert?: CertInfo | null
+  }>(),
+  {
+    cert: null,
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  saved: []
+}>()
 
 const form = ref({ domain: '', certFile: '', keyFile: '' })
 const busy = ref(false)
-const editing = computed(() => !!props.cert)
+const editing = computed(() => Boolean(props.cert))
 
 const domainOk = computed(() => isValidCertDomain(form.value.domain.trim().toLowerCase()))
 const certOk = computed(() => isAbsolutePath(form.value.certFile))
 const keyOk = computed(() => isAbsolutePath(form.value.keyFile))
 
-watch(() => props.visible, (v) => {
-  if (v) form.value = props.cert
-    ? { domain: props.cert.domain, certFile: props.cert.certFile, keyFile: props.cert.keyFile }
-    : { domain: '', certFile: '', keyFile: '' }
-})
+function handleDialogUpdate(open: boolean): void {
+  if (!open && !busy.value) {
+    emit('close')
+  }
+}
 
-const save = async () => {
-  if (busy.value || !domainOk.value || !certOk.value || !keyOk.value) return
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) {
+      form.value = props.cert
+        ? { domain: props.cert.domain, certFile: props.cert.certFile, keyFile: props.cert.keyFile }
+        : { domain: '', certFile: '', keyFile: '' }
+    }
+  },
+)
+
+const save = async (): Promise<void> => {
+  if (busy.value || !domainOk.value || !certOk.value || !keyOk.value) {
+    return
+  }
   busy.value = true
   try {
     const msg = await HttpUtils.post('api/saveManualCert', {
@@ -124,7 +151,11 @@ const save = async () => {
       keyFile: form.value.keyFile.trim(),
     })
     if (msg.success) {
-      push.success({ title: i18n.global.t('success'), duration: 5000, message: i18n.global.t('cert.registered') })
+      push.success({
+        title: i18n.global.t('success'),
+        duration: 5000,
+        message: i18n.global.t('cert.registered'),
+      })
       emit('saved')
       emit('close')
     }

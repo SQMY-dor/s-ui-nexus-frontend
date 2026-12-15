@@ -3,6 +3,7 @@
     <PageHeader :title="$t('pages.analytics')">
       <template #actions>
         <v-btn
+          type="button"
           icon="mdi-refresh"
           variant="tonal"
           size="small"
@@ -69,23 +70,20 @@
             />
           </v-col>
           <v-col cols="6" sm="4" md="2">
-            <v-text-field
-              v-model="start"
-              :label="$t('analytics.from')"
-              type="date"
-              hide-details
-            />
+            <v-text-field v-model="start" :label="$t('analytics.from')" type="date" hide-details />
           </v-col>
           <v-col cols="6" sm="4" md="2">
-            <v-text-field
-              v-model="end"
-              :label="$t('analytics.to')"
-              type="date"
-              hide-details
-            />
+            <v-text-field v-model="end" :label="$t('analytics.to')" type="date" hide-details />
           </v-col>
           <v-col cols="12" sm="4" md="1">
-            <v-btn block color="primary" variant="flat" :loading="loading" @click="load">
+            <v-btn
+              type="button"
+              block
+              color="primary"
+              variant="flat"
+              :loading="loading"
+              @click="load"
+            >
               {{ $t('analytics.apply') }}
             </v-btn>
           </v-col>
@@ -102,7 +100,7 @@
             <v-card class="sui-resource-card">
               <v-card-text class="d-flex align-center ga-3 pa-4">
                 <v-avatar :color="summary.tone" variant="tonal" size="40" rounded="md">
-                  <v-icon :icon="summary.icon" size="20" />
+                  <v-icon :icon="summary.icon" size="20" aria-hidden="true" />
                 </v-avatar>
                 <div class="min-w-0">
                   <div class="text-caption text-medium-emphasis">{{ summary.label }}</div>
@@ -139,10 +137,18 @@
                 <tr v-for="item in usageItems" :key="item.user">
                   <td class="connection-break font-weight-medium">{{ item.user }}</td>
                   <td class="connection-break text-medium-emphasis">{{ item.group || '—' }}</td>
-                  <td class="text-end sui-num sui-val-upload" dir="ltr">{{ bytes(item.upload) }}</td>
-                  <td class="text-end sui-num sui-val-download" dir="ltr">{{ bytes(item.download) }}</td>
-                  <td class="text-end sui-num font-weight-medium" dir="ltr">{{ bytes(item.total) }}</td>
-                  <td class="text-end sui-num text-medium-emphasis" dir="ltr">{{ bytes(item.quota) }}</td>
+                  <td class="text-end sui-num sui-val-upload" dir="ltr">
+                    {{ bytes(item.upload) }}
+                  </td>
+                  <td class="text-end sui-num sui-val-download" dir="ltr">
+                    {{ bytes(item.download) }}
+                  </td>
+                  <td class="text-end sui-num font-weight-medium" dir="ltr">
+                    {{ bytes(item.total) }}
+                  </td>
+                  <td class="text-end sui-num text-medium-emphasis" dir="ltr">
+                    {{ bytes(item.quota) }}
+                  </td>
                   <td class="text-center">
                     <v-chip
                       size="x-small"
@@ -153,11 +159,13 @@
                       <v-icon
                         :icon="item.online ? 'mdi-circle' : 'mdi-circle-outline'"
                         size="8"
+                        aria-hidden="true"
                       />
                     </v-chip>
                   </td>
                   <td class="text-end">
                     <v-btn
+                      type="button"
                       size="small"
                       variant="text"
                       color="primary"
@@ -181,11 +189,7 @@
             <div v-if="chartData.labels?.length" class="sui-chart-stage">
               <Line :data="chartData" :options="chartOptions" />
             </div>
-            <EmptyState
-              v-else
-              icon="mdi-chart-line"
-              :title="$t('analytics.noTraffic')"
-            />
+            <EmptyState v-else icon="mdi-chart-line" :title="$t('analytics.noTraffic')" />
           </v-card-text>
         </v-card>
       </v-window-item>
@@ -193,7 +197,9 @@
       <!-- Connections Tab -->
       <v-window-item value="connections">
         <v-alert type="info" variant="tonal" density="compact" class="mb-4">
-          <span class="sui-num">{{ $t('analytics.scannedLogs', { count: connectionData.scanned ?? 0 }) }}</span>
+          <span class="sui-num">
+            {{ $t('analytics.scannedLogs', { count: connectionData.scanned ?? 0 }) }}
+          </span>
         </v-alert>
 
         <v-row class="mb-4">
@@ -225,6 +231,7 @@
                       </td>
                       <td class="text-end">
                         <v-btn
+                          type="button"
                           size="small"
                           variant="text"
                           color="primary"
@@ -280,13 +287,21 @@
                   </td>
                   <td class="connection-break">{{ item.user || '—' }}</td>
                   <td class="connection-break">
-                    <div class="sui-mono text-caption">{{ item.destination || item.source || '—' }}</div>
+                    <div class="sui-mono text-caption">
+                      {{ item.destination || item.source || '—' }}
+                    </div>
                     <div v-if="connectionMeta(item)" class="text-caption text-medium-emphasis">
                       {{ connectionMeta(item) }}
                     </div>
                   </td>
                   <td class="text-end">
-                    <v-btn size="small" variant="text" color="primary" @click="openConnectionLog(item)">
+                    <v-btn
+                      type="button"
+                      size="small"
+                      variant="text"
+                      color="primary"
+                      @click="openConnectionLog(item)"
+                    >
                       {{ $t('analytics.viewLog') }}
                     </v-btn>
                   </td>
@@ -355,7 +370,10 @@
                   </td>
                   <td class="log-message sui-mono">
                     <div>{{ item.message }}</div>
-                    <div v-if="connectionMeta(item.connection)" class="text-caption text-medium-emphasis">
+                    <div
+                      v-if="connectionMeta(item.connection)"
+                      class="text-caption text-medium-emphasis"
+                    >
                       {{ connectionMeta(item.connection) }}
                     </div>
                   </td>
@@ -373,6 +391,7 @@
         <div class="sui-modal-header">
           <span class="text-subtitle-1 font-weight-semibold text-truncate">{{ detailTitle }}</span>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -425,13 +444,19 @@
                     <td class="connection-break">{{ item.user || '—' }}</td>
                     <td class="connection-break">
                       <div class="sui-mono text-caption">{{ item.destination || '—' }}</div>
-                      <div v-if="endpointMeta(item.destinationInfo)" class="text-caption text-medium-emphasis">
+                      <div
+                        v-if="endpointMeta(item.destinationInfo)"
+                        class="text-caption text-medium-emphasis"
+                      >
                         {{ endpointMeta(item.destinationInfo) }}
                       </div>
                     </td>
                     <td class="connection-break">
                       <div class="sui-mono text-caption">{{ item.source || '—' }}</div>
-                      <div v-if="endpointMeta(item.sourceInfo)" class="text-caption text-medium-emphasis">
+                      <div
+                        v-if="endpointMeta(item.sourceInfo)"
+                        class="text-caption text-medium-emphasis"
+                      >
                         {{ endpointMeta(item.sourceInfo) }}
                       </div>
                     </td>
@@ -475,7 +500,10 @@
                     <dt class="sui-kv-label">{{ $t('analytics.destination') }}</dt>
                     <dd class="sui-kv-value sui-mono text-caption">
                       {{ item.destination || '—' }}
-                      <small v-if="endpointMeta(item.destinationInfo)" class="d-block text-medium-emphasis">
+                      <small
+                        v-if="endpointMeta(item.destinationInfo)"
+                        class="d-block text-medium-emphasis"
+                      >
                         {{ endpointMeta(item.destinationInfo) }}
                       </small>
                     </dd>
@@ -484,7 +512,10 @@
                     <dt class="sui-kv-label">{{ $t('analytics.source') }}</dt>
                     <dd class="sui-kv-value sui-mono text-caption">
                       {{ item.source || '—' }}
-                      <small v-if="endpointMeta(item.sourceInfo)" class="d-block text-medium-emphasis">
+                      <small
+                        v-if="endpointMeta(item.sourceInfo)"
+                        class="d-block text-medium-emphasis"
+                      >
                         {{ endpointMeta(item.sourceInfo) }}
                       </small>
                     </dd>
@@ -497,7 +528,7 @@
         </div>
         <v-divider />
         <div class="sui-modal-actions">
-          <v-btn color="primary" variant="flat" @click="detailVisible = false">
+          <v-btn type="button" color="primary" variant="flat" @click="detailVisible = false">
             {{ $t('actions.close') }}
           </v-btn>
         </div>
@@ -508,8 +539,11 @@
     <v-dialog v-model="connectionLogVisible" max-width="880">
       <v-card>
         <div class="sui-modal-header">
-          <span class="text-subtitle-1 font-weight-semibold">{{ $t('analytics.connectionLog') }}</span>
+          <span class="text-subtitle-1 font-weight-semibold">
+            {{ $t('analytics.connectionLog') }}
+          </span>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -530,7 +564,9 @@
             <div class="sui-kv-row">
               <dt class="sui-kv-label">{{ $t('analytics.resource') }}</dt>
               <dd class="sui-kv-value sui-mono">
-                {{ selectedConnection.resource }}/{{ selectedConnection.protocol }}[{{ selectedConnection.tag }}]
+                {{ selectedConnection.resource }}/{{ selectedConnection.protocol }}[{{
+                  selectedConnection.tag
+                }}]
               </dd>
             </div>
             <div class="sui-kv-row">
@@ -566,7 +602,7 @@
         </div>
         <v-divider />
         <div class="sui-modal-actions">
-          <v-btn color="primary" variant="flat" @click="connectionLogVisible = false">
+          <v-btn type="button" color="primary" variant="flat" @click="connectionLogVisible = false">
             {{ $t('actions.close') }}
           </v-btn>
         </div>
@@ -575,28 +611,118 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useTheme } from 'vuetify'
 import { Line } from 'vue-chartjs'
 import {
-  Chart as ChartJS,
   CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
+  Chart as ChartJS,
   Filler,
+  Legend,
+  LinearScale,
+  LineElement,
+  PointElement,
+  Tooltip,
+  type ChartData,
+  type ChartOptions,
 } from 'chart.js'
-import type { ChartData, ChartOptions } from 'chart.js'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { i18n } from '@/locales'
 import { getChartPalette } from '@/plugins/chartTheme'
-import HttpUtils from '@/plugins/httputil'
+import { HttpUtils } from '@/plugins/httputil'
 import { logLevelColor as levelColor } from '@/plugins/logs'
 import { HumanReadable } from '@/plugins/utils'
-import { i18n } from '@/locales'
+
+interface EndpointInfo {
+  host?: string
+  ip?: string
+  address?: string
+  isp?: string
+  attribution?: string
+  city?: string
+  region?: string
+  country?: string
+  scope?: string
+}
+
+interface UsageItem {
+  user: string
+  group?: string
+  upload?: number
+  download?: number
+  total?: number
+  quota?: number
+  online?: boolean
+}
+
+interface UsageResponse {
+  items?: UsageItem[]
+  upload?: number
+  download?: number
+}
+
+interface StatItem {
+  dateTime?: number
+  traffic?: number
+  direction?: boolean
+}
+
+interface StatsResponse {
+  items?: StatItem[]
+}
+
+interface ConnectionSummaryItem {
+  tag: string
+  count: number
+  lastSeen: number
+  resource?: string
+}
+
+interface ConnectionSummary {
+  users?: ConnectionSummaryItem[]
+  inbounds?: ConnectionSummaryItem[]
+  outbounds?: ConnectionSummaryItem[]
+  endpoints?: ConnectionSummaryItem[]
+  destinations?: ConnectionSummaryItem[]
+}
+
+interface ConnectionItem {
+  timestamp: number
+  time?: string
+  resource?: string
+  protocol?: string
+  tag?: string
+  user?: string
+  destination?: string
+  source?: string
+  remote?: string
+  message?: string
+  destinationInfo?: EndpointInfo
+  sourceInfo?: EndpointInfo
+  remoteInfo?: EndpointInfo
+}
+
+interface ConnectionsResponse {
+  items?: ConnectionItem[]
+  summary?: ConnectionSummary
+  scanned?: number
+}
+
+interface StructuredLogItem {
+  timestamp: number
+  time?: string
+  level: string
+  user?: string
+  source?: string
+  message?: string
+  connection?: ConnectionItem
+}
+
+interface StructuredLogsResponse {
+  items?: StructuredLogItem[]
+}
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler)
 
@@ -610,7 +736,9 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}`
 }
 
-const t = (key: string, params?: any) => i18n.global.t(key, params)
+const t = (key: string, params?: Record<string, unknown>): string =>
+  params ? i18n.global.t(key, params) : i18n.global.t(key)
+
 const tab = ref('usage')
 const loading = ref(false)
 const search = ref<string | null>('')
@@ -619,18 +747,18 @@ const resource = ref('all')
 const logLevel = ref('ALL')
 const start = ref<string | null>(formatLocalDate(new Date(Date.now() - 7 * 86400000)))
 const end = ref<string | null>(formatLocalDate(new Date()))
-const usageItems = ref<any[]>([])
-const statItems = ref<any[]>([])
-const usage = ref<any>({ upload: 0, download: 0 })
-const connectionData = ref<any>({ items: [], summary: {}, scanned: 0 })
-const logItems = ref<any[]>([])
+const usageItems = ref<UsageItem[]>([])
+const statItems = ref<StatItem[]>([])
+const usage = ref<{ upload?: number; download?: number }>({ upload: 0, download: 0 })
+const connectionData = ref<ConnectionsResponse>({ items: [], summary: {}, scanned: 0 })
+const logItems = ref<StructuredLogItem[]>([])
 const detailVisible = ref(false)
 const detailTitle = ref('')
-const detailItems = ref<any[]>([])
+const detailItems = ref<ConnectionItem[]>([])
 const detailLoading = ref(false)
 const connectionLogVisible = ref(false)
 const connectionLogResolving = ref(false)
-const selectedConnection = ref<any>(null)
+const selectedConnection = ref<ConnectionItem | null>(null)
 let loadRequest = 0
 let detailRequest = 0
 let connectionLogRequest = 0
@@ -646,13 +774,15 @@ const resources = computed(() => [
   { title: t('all'), value: 'all' },
 ])
 
-const tagLabel = computed(() =>
+const tagLabel = computed<string>(() =>
   tab.value === 'usage' || tab.value === 'logs' ? t('analytics.user') : t('analytics.tag'),
 )
 
 const unix = (value: string | null | undefined, last = false): number => {
   const trimmed = String(value ?? '').trim()
-  if (!trimmed) return 0
+  if (!trimmed) {
+    return 0
+  }
   const ms = new Date(`${trimmed}T${last ? '23:59:59' : '00:00:00'}`).getTime()
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0
 }
@@ -664,37 +794,48 @@ const query = (limit = 2000) => ({
   limit,
 })
 
-const load = async () => {
+const load = async (): Promise<void> => {
   const requestId = ++loadRequest
   const activeTab = tab.value
   const tagText = (tag.value ?? '').trim()
   loading.value = true
   try {
     if (activeTab === 'usage') {
-      const response = await HttpUtils.get('api/analytics-usage', { ...query(2000), user: tagText })
-      if (requestId !== loadRequest) return
-      usageItems.value = response.success ? response.obj?.items ?? [] : []
-      usage.value = response.success ? response.obj ?? {} : { upload: 0, download: 0 }
+      const response = await HttpUtils.get<UsageResponse>('api/analytics-usage', {
+        ...query(2000),
+        user: tagText,
+      })
+      if (requestId !== loadRequest) {
+        return
+      }
+      usageItems.value = response.success ? (response.obj?.items ?? []) : []
+      usage.value = response.success
+        ? (response.obj ?? { upload: 0, download: 0 })
+        : { upload: 0, download: 0 }
     } else if (activeTab === 'stats') {
-      const response = await HttpUtils.get('api/analytics-stats', {
+      const response = await HttpUtils.get<StatsResponse>('api/analytics-stats', {
         ...query(2000),
         tag: tagText,
         resource: resource.value,
       })
-      if (requestId !== loadRequest) return
-      statItems.value = response.success ? response.obj?.items ?? [] : []
+      if (requestId !== loadRequest) {
+        return
+      }
+      statItems.value = response.success ? (response.obj?.items ?? []) : []
     } else if (activeTab === 'connections') {
-      const response = await HttpUtils.get('api/analytics-connections', {
+      const response = await HttpUtils.get<ConnectionsResponse>('api/analytics-connections', {
         ...query(500),
         tag: tagText,
         resource: resource.value,
       })
-      if (requestId !== loadRequest) return
+      if (requestId !== loadRequest) {
+        return
+      }
       connectionData.value = response.success
-        ? response.obj ?? { items: [], summary: {}, scanned: 0 }
+        ? (response.obj ?? { items: [], summary: {}, scanned: 0 })
         : { items: [], summary: {}, scanned: 0 }
     } else {
-      const response = await HttpUtils.get('api/structured-logs', {
+      const response = await HttpUtils.get<StructuredLogsResponse>('api/structured-logs', {
         level: logLevel.value,
         user: tagText,
         search: (search.value ?? '').trim(),
@@ -702,11 +843,15 @@ const load = async () => {
         end: unix(end.value, true),
         limit: 1000,
       })
-      if (requestId !== loadRequest) return
-      logItems.value = response.success ? response.obj?.items ?? [] : []
+      if (requestId !== loadRequest) {
+        return
+      }
+      logItems.value = response.success ? (response.obj?.items ?? []) : []
     }
   } finally {
-    if (requestId === loadRequest) loading.value = false
+    if (requestId === loadRequest) {
+      loading.value = false
+    }
   }
 }
 
@@ -734,8 +879,8 @@ const summaries = computed(() => [
   },
 ])
 
-const bytes = (value: any) => HumanReadable.sizeFormat(Number(value || 0))
-const formatTime = (value: number) =>
+const bytes = (value: unknown): string => HumanReadable.sizeFormat(Number(value || 0))
+const formatTime = (value: number): string =>
   Number.isFinite(value) && value > 0 ? new Date(value * 1000).toLocaleString() : '—'
 
 const chartData = computed<ChartData<'line'>>(() => {
@@ -745,10 +890,14 @@ const chartData = computed<ChartData<'line'>>(() => {
   const timeSet = new Set<number>()
   for (const item of statItems.value) {
     const ts = Number(item?.dateTime)
-    if (!Number.isFinite(ts)) continue
+    if (!Number.isFinite(ts)) {
+      continue
+    }
     timeSet.add(ts)
     const amount = Number(item?.traffic || 0)
-    if (!Number.isFinite(amount)) continue
+    if (!Number.isFinite(amount)) {
+      continue
+    }
     if (item.direction) {
       uploadByTime.set(ts, (uploadByTime.get(ts) ?? 0) + amount)
     } else {
@@ -841,68 +990,117 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
   }
 })
 
-const connectionItems = computed(() => connectionData.value?.items ?? [])
+const connectionItems = computed<ConnectionItem[]>(() => connectionData.value?.items ?? [])
 const connectionGroups = computed(() => {
   const summary = connectionData.value?.summary ?? {}
   return [
     { key: 'users', resource: 'user', title: t('analytics.users'), items: summary.users ?? [] },
-    { key: 'inbounds', resource: 'inbound', title: t('analytics.inbounds'), items: summary.inbounds ?? [] },
-    { key: 'outbounds', resource: 'outbound', title: t('analytics.outbounds'), items: summary.outbounds ?? [] },
-    { key: 'endpoints', resource: 'endpoint', title: t('analytics.nodes'), items: summary.endpoints ?? [] },
-    { key: 'destinations', resource: 'destination', title: t('analytics.destinations'), items: summary.destinations ?? [] },
+    {
+      key: 'inbounds',
+      resource: 'inbound',
+      title: t('analytics.inbounds'),
+      items: summary.inbounds ?? [],
+    },
+    {
+      key: 'outbounds',
+      resource: 'outbound',
+      title: t('analytics.outbounds'),
+      items: summary.outbounds ?? [],
+    },
+    {
+      key: 'endpoints',
+      resource: 'endpoint',
+      title: t('analytics.nodes'),
+      items: summary.endpoints ?? [],
+    },
+    {
+      key: 'destinations',
+      resource: 'destination',
+      title: t('analytics.destinations'),
+      items: summary.destinations ?? [],
+    },
   ]
 })
 
 const logRowClass = (level: string): string => {
   const c = levelColor(level || '')
-  if (c === 'error') return 'sui-log-tr--error'
-  if (c === 'warning') return 'sui-log-tr--warning'
+  if (c === 'error') {
+    return 'sui-log-tr--error'
+  }
+  if (c === 'warning') {
+    return 'sui-log-tr--warning'
+  }
   return ''
 }
 
-const endpointTarget = (info: any) => info?.host || info?.ip || info?.address || ''
-const endpointOwnership = (info: any) => {
-  if (!info) return ''
+const SCOPE_KEY_MAP: Record<string, string> = {
+  private: 'analytics.scopePrivate',
+  loopback: 'analytics.scopeLoopback',
+  link_local: 'analytics.scopeLinkLocal',
+  multicast: 'analytics.scopeMulticast',
+  reserved: 'analytics.scopeReserved',
+  unspecified: 'analytics.scopeReserved',
+  public: 'analytics.scopePublic',
+  domain: 'analytics.scopeDomain',
+}
+
+const scopeLabel = (scope?: string): string => {
+  const key = (scope ? SCOPE_KEY_MAP[scope] : undefined) ?? 'analytics.scopeUnknown'
+  return t(key)
+}
+
+const endpointTarget = (info?: EndpointInfo): string =>
+  info?.host || info?.ip || info?.address || ''
+
+const endpointOwnership = (info?: EndpointInfo): string => {
+  if (!info) {
+    return ''
+  }
   const parts: string[] = []
-  const add = (value: any) => {
+  const add = (value: unknown): void => {
     const text = String(value || '').trim()
     if (text && !parts.some((item) => item.toLocaleLowerCase() === text.toLocaleLowerCase())) {
       parts.push(text)
     }
   }
-  if (info.isp) add(info.isp)
-  else if (info.scope !== 'domain') add(info.attribution)
+  if (info.isp) {
+    add(info.isp)
+  } else if (info.scope !== 'domain') {
+    add(info.attribution)
+  }
   add(info.city || info.region || info.country)
-  if (info.ip && info.ip !== endpointTarget(info)) add(info.ip)
-  if (!parts.length && info.scope !== 'domain') add(scopeLabel(info.scope))
+  if (info.ip && info.ip !== endpointTarget(info)) {
+    add(info.ip)
+  }
+  if (!parts.length && info.scope !== 'domain') {
+    add(scopeLabel(info.scope))
+  }
   return parts.join(' · ')
 }
-const endpointMeta = (info: any) => {
-  if (!info) return ''
-  const parts = [endpointTarget(info), endpointOwnership(info)].filter(Boolean)
-  return parts.join(' · ')
-}
-const connectionMeta = (item: any) =>
-  item ? endpointMeta(item.destinationInfo) || endpointMeta(item.sourceInfo) : ''
-const scopeLabel = (scope: string) => {
-  const key =
-    ({
-      private: 'analytics.scopePrivate',
-      loopback: 'analytics.scopeLoopback',
-      link_local: 'analytics.scopeLinkLocal',
-      multicast: 'analytics.scopeMulticast',
-      reserved: 'analytics.scopeReserved',
-      unspecified: 'analytics.scopeReserved',
-      public: 'analytics.scopePublic',
-      domain: 'analytics.scopeDomain',
-    } as any)[scope] ?? 'analytics.scopeUnknown'
-  return t(key)
-}
-const sameEndpoint = (left: any, right: any) =>
-  left && right && left.address === right.address && left.ip === right.ip && left.host === right.host
 
-const endpointSections = (item: any) => {
-  if (!item) return []
+const endpointMeta = (info?: EndpointInfo): string => {
+  if (!info) {
+    return ''
+  }
+  return [endpointTarget(info), endpointOwnership(info)].filter(Boolean).join(' · ')
+}
+
+const connectionMeta = (item?: ConnectionItem): string =>
+  item ? endpointMeta(item.destinationInfo) || endpointMeta(item.sourceInfo) : ''
+
+const sameEndpoint = (left?: EndpointInfo, right?: EndpointInfo): boolean =>
+  Boolean(
+    left &&
+    right &&
+    left.address === right.address &&
+    left.ip === right.ip &&
+    left.host === right.host,
+  )
+
+const endpointSections = (item: ConnectionItem | null) => {
+  if (!item) {
+    return []
+  }
   const endpoints = [
     { title: t('analytics.source'), info: item.sourceInfo },
     { title: t('analytics.destination'), info: item.destinationInfo },
@@ -918,84 +1116,109 @@ const endpointSections = (item: any) => {
         { label: t('analytics.ipAttribution'), value: endpointOwnership(entry.info) },
       ].filter((field) => field.value),
     }))
-    .filter((entry) => entry.fields.length)
+    .filter((entry) => entry.fields.length > 0)
 }
 
-const openConnections = async (nextResource: string, nextTag: string) => {
+const openConnections = async (nextResource: string, nextTag: string): Promise<void> => {
   const requestId = ++detailRequest
   detailTitle.value = `${t('analytics.connectionDetails')} · ${nextResource}/${nextTag}`
   detailVisible.value = true
   detailItems.value = []
   detailLoading.value = true
   try {
-    const response = await HttpUtils.get('api/analytics-connections', {
+    const response = await HttpUtils.get<ConnectionsResponse>('api/analytics-connections', {
       ...query(500),
       resource: nextResource,
       tag: nextTag,
     })
-    if (requestId !== detailRequest) return
-    detailItems.value = response.success ? response.obj?.items ?? [] : []
+    if (requestId !== detailRequest) {
+      return
+    }
+    detailItems.value = response.success ? (response.obj?.items ?? []) : []
   } finally {
-    if (requestId === detailRequest) detailLoading.value = false
+    if (requestId === detailRequest) {
+      detailLoading.value = false
+    }
   }
 }
 
-const openConnectionLog = async (item: any) => {
+const openConnectionLog = async (item: ConnectionItem): Promise<void> => {
   const requestId = ++connectionLogRequest
   selectedConnection.value = { ...item }
   connectionLogVisible.value = true
   connectionLogResolving.value = false
   const address = item.destination || item.source
-  const infoKey = item.destination ? 'destinationInfo' : item.source ? 'sourceInfo' : ''
-  const currentInfo = infoKey ? item[infoKey] : null
-  const hasLocation = currentInfo?.city || currentInfo?.region || currentInfo?.country
-  const needsPublicLookup = currentInfo && ['domain', 'public'].includes(currentInfo.scope)
+  const infoKey: 'destinationInfo' | 'sourceInfo' | '' = item.destination
+    ? 'destinationInfo'
+    : item.source
+      ? 'sourceInfo'
+      : ''
+  const currentInfo = infoKey ? item[infoKey] : undefined
+  const hasLocation = Boolean(currentInfo?.city || currentInfo?.region || currentInfo?.country)
+  const needsPublicLookup = Boolean(
+    currentInfo?.scope && ['domain', 'public'].includes(currentInfo.scope),
+  )
   const complete = Boolean(
     currentInfo && (!needsPublicLookup || (currentInfo.ip && currentInfo.isp && hasLocation)),
   )
-  if (!address || !infoKey || complete) return
+  if (!address || !infoKey || complete) {
+    return
+  }
   connectionLogResolving.value = true
   try {
-    const response = await HttpUtils.get('api/analytics-address-info', { address })
-    if (requestId !== connectionLogRequest || !response.success || !selectedConnection.value) return
-    const next = { ...selectedConnection.value, [infoKey]: response.obj }
-    if (infoKey === 'destinationInfo' && next.remote === next.destination) next.remoteInfo = response.obj
+    const response = await HttpUtils.get<EndpointInfo>('api/analytics-address-info', { address })
+    if (requestId !== connectionLogRequest || !response.success || !selectedConnection.value) {
+      return
+    }
+    const next: ConnectionItem = {
+      ...selectedConnection.value,
+      [infoKey]: response.obj ?? undefined,
+    }
+    if (infoKey === 'destinationInfo' && next.remote === next.destination) {
+      next.remoteInfo = response.obj ?? undefined
+    }
     selectedConnection.value = next
   } catch {
     // Leave the original connection details visible when lookup is unavailable.
   } finally {
-    if (requestId === connectionLogRequest) connectionLogResolving.value = false
+    if (requestId === connectionLogRequest) {
+      connectionLogResolving.value = false
+    }
   }
 }
 
 watch(tab, () => {
-  if (tab.value === 'usage') resource.value = 'all'
-  load()
+  if (tab.value === 'usage') {
+    resource.value = 'all'
+  }
+  void load()
 })
 
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 </script>
 
 <style scoped>
 .sui-analytics {
-  width: 100%;
-  min-width: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .sui-analytics-window {
-  min-width: 0;
+  min-inline-size: 0;
   overflow: visible;
 }
 
 .sui-analytics-window :deep(.v-window__container) {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-kpi-num {
   font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.25;
-  margin-top: 2px;
+  margin-block-start: 2px;
 }
 
 .sui-val-upload {
@@ -1011,7 +1234,7 @@ onMounted(load)
 }
 
 .sui-online-chip {
-  min-width: 24px;
+  min-inline-size: 24px;
   justify-content: center;
 }
 
@@ -1019,14 +1242,15 @@ onMounted(load)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: var(--sui-space-3, 12px);
+  padding-block: var(--sui-space-3, 12px);
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-chart-stage {
   position: relative;
-  height: 400px;
-  width: 100%;
+  block-size: 400px;
+  inline-size: 100%;
 }
 
 .sui-data-table :deep(thead th) {
@@ -1034,8 +1258,8 @@ onMounted(load)
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  background: rgb(var(--v-theme-surface-light));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  background-color: rgb(var(--v-theme-surface-light));
   white-space: nowrap;
 }
 
@@ -1044,94 +1268,93 @@ onMounted(load)
 }
 
 .usage-table :deep(table) {
-  min-width: 860px;
+  min-inline-size: 860px;
 }
 
 .connection-group-table :deep(table) {
-  min-width: 480px;
+  min-inline-size: 480px;
   table-layout: fixed;
 }
 
 .connection-group-table :deep(th:nth-child(1)) {
-  width: 42%;
+  inline-size: 42%;
 }
 
 .connection-group-table :deep(th:nth-child(2)) {
-  width: 12%;
+  inline-size: 12%;
 }
 
 .connection-group-table :deep(th:nth-child(3)) {
-  width: 28%;
+  inline-size: 28%;
 }
 
 .connection-group-table :deep(th:nth-child(4)) {
-  width: 18%;
+  inline-size: 18%;
 }
 
 .connection-list-table :deep(table) {
-  min-width: 880px;
+  min-inline-size: 880px;
   table-layout: fixed;
 }
 
 .connection-list-time {
-  width: 170px;
+  inline-size: 170px;
 }
 
 .connection-list-resource {
-  width: 210px;
+  inline-size: 210px;
 }
 
 .connection-list-user {
-  width: 130px;
+  inline-size: 130px;
 }
 
 .connection-list-destination {
-  width: 270px;
+  inline-size: 270px;
 }
 
 .connection-list-action {
-  width: 100px;
+  inline-size: 100px;
 }
 
 .logs-table :deep(table) {
-  min-width: 900px;
+  min-inline-size: 900px;
   table-layout: fixed;
 }
 
 .logs-col-time {
-  width: 170px;
+  inline-size: 170px;
 }
 
 .logs-col-level {
-  width: 92px;
+  inline-size: 92px;
 }
 
 .logs-col-user {
-  width: 128px;
+  inline-size: 128px;
 }
 
 .logs-col-source {
-  width: 164px;
+  inline-size: 164px;
 }
 
 .logs-col-message {
-  width: 346px;
+  inline-size: 346px;
 }
 
 .sui-log-tr--error {
-  background-color: rgba(var(--v-theme-error), 0.04);
+  background-color: rgb(var(--v-theme-error), 0.04);
 }
 
 .sui-log-tr--warning {
-  background-color: rgba(var(--v-theme-warning), 0.04);
+  background-color: rgb(var(--v-theme-warning), 0.04);
 }
 
 .log-message {
-  min-width: 0;
-  max-width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-word;
   font-size: 0.78rem;
 }
 
@@ -1140,23 +1363,23 @@ onMounted(load)
 }
 
 .connection-detail-scroll {
-  max-height: min(65vh, 560px);
+  max-block-size: min(65vh, 560px);
   overflow: auto;
 }
 
 .connection-detail-table :deep(table) {
-  min-width: 1020px;
+  min-inline-size: 1020px;
   table-layout: fixed;
 }
 
 .connection-detail-table :deep(th) {
   position: sticky;
-  top: 0;
+  inset-block-start: 0;
   z-index: 1;
 }
 
 .connection-detail-table :deep(td) {
-  height: auto;
+  block-size: auto;
   vertical-align: top;
   padding-block: 10px;
 }
@@ -1169,37 +1392,36 @@ onMounted(load)
   padding: 14px;
   border: 1px solid var(--sui-hairline);
   border-radius: var(--sui-radius-md);
-  background: rgb(var(--v-theme-surface-light));
+  background-color: rgb(var(--v-theme-surface-light));
 }
 
 .connection-detail-card + .connection-detail-card {
-  margin-top: 10px;
+  margin-block-start: 10px;
 }
 
 .connection-col-time {
-  width: 96px;
+  inline-size: 96px;
 }
 
 .connection-col-resource {
-  width: 190px;
+  inline-size: 190px;
 }
 
 .connection-col-user {
-  width: 100px;
+  inline-size: 100px;
 }
 
 .connection-col-endpoint {
-  width: 186px;
+  inline-size: 186px;
 }
 
 .connection-col-message {
-  width: 262px;
+  inline-size: 262px;
 }
 
 .connection-break {
-  min-width: 0;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .connection-message {
@@ -1213,34 +1435,34 @@ onMounted(load)
 }
 
 .sui-conn-kv .sui-kv-row {
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--sui-hairline);
+  padding-block-end: 6px;
+  border-block-end: 1px solid var(--sui-hairline);
 }
 
 .sui-conn-kv .sui-kv-row:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+  padding-block-end: 0;
+  border-block-end: 0;
 }
 
 .sui-log-pre {
   margin: 0;
-  padding: 12px 14px;
+  padding-block: var(--sui-space-3, 12px);
+  padding-inline: 14px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
-  background: rgb(var(--v-theme-surface-light));
+  background-color: rgb(var(--v-theme-surface-light));
   color: rgb(var(--v-theme-on-surface));
   font-size: 0.78rem;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .min-w-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
-@media (max-width: 700px) {
+@media (width <= 700px) {
   .connection-detail-table {
     display: none;
   }
@@ -1250,7 +1472,7 @@ onMounted(load)
   }
 
   .connection-detail-scroll {
-    max-height: 65vh;
+    max-block-size: 65vh;
   }
 }
 </style>

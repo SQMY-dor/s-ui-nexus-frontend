@@ -1,83 +1,95 @@
 <template>
   <v-row>
     <v-col cols="12" sm="6" md="4">
-      <v-text-field
-      :label="$t('transport.hosts')"
-      hide-details
-      v-model="hosts">
-      </v-text-field>
+      <v-text-field v-model="hosts" :label="$t('transport.hosts')" hide-details />
     </v-col>
     <v-col cols="12" sm="6" md="4">
-      <v-text-field
-      :label="$t('transport.path')"
-      hide-details
-      v-model="transport.path">
-      </v-text-field>
+      <v-text-field v-model="httpTransport.path" :label="$t('transport.path')" hide-details />
     </v-col>
     <v-col cols="12" sm="6" md="4">
       <v-select
-      :label="$t('transport.httpMethod')"
-      hide-details
-      clearable
-      @click:clear="delete transport.method"
-      :items="methodList"
-      v-model="transport.method">
-      </v-select>
+        v-model="httpTransport.method"
+        :label="$t('transport.httpMethod')"
+        clearable
+        :items="methodList"
+        hide-details
+        @click:clear="clearMethod"
+      />
     </v-col>
   </v-row>
   <v-row>
     <v-col cols="12" sm="6" md="4">
       <v-text-field
-      :label="$t('transport.idleTimeout')"
-      hide-details
-      type="number"
-      suffix="s"
-      min="1"
-      v-model.number="idle_timeout">
-      </v-text-field>
+        v-model.number="idleTimeout"
+        :label="$t('transport.idleTimeout')"
+        type="number"
+        suffix="s"
+        min="1"
+        hide-details
+      />
     </v-col>
     <v-col cols="12" sm="6" md="4">
       <v-text-field
-      :label="$t('transport.pingTimeout')"
-      hide-details
-      type="number"
-      suffix="s"
-      min="1"
-      v-model.number="ping_timeout">
-      </v-text-field>
+        v-model.number="pingTimeout"
+        :label="$t('transport.pingTimeout')"
+        type="number"
+        suffix="s"
+        min="1"
+        hide-details
+      />
     </v-col>
   </v-row>
-  <Headers :data="transport" />
+  <Headers :data="transport ? httpTransport : undefined" />
 </template>
 
-<script lang="ts">
-import { HTTP } from '../../types/transport'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { type HTTP, type Transport } from '@/types/transport'
 import Headers from '../Headers.vue'
 import { formatDuration, parseDuration } from '../helpers'
-export default {
-  props: ['transport'],
-  data() {
-    return {
-      methodList: ['POST', 'GET', 'PUT', 'PATCH', 'DELETE']
-    }
-  },
-  computed: {
-    Http(): HTTP {
-      return <HTTP> (this.$props.transport ?? {})
-    },
-    hosts: {
-      get() { return this.Http.host ? this.Http.host.join(',') : '' },
-      set(newValue:string) { this.$props.transport.host = newValue.length>0 ? newValue.split(',') : [] }
-    },
-    idle_timeout: {
-      get() { return parseDuration(this.Http.idle_timeout, 's', '') },
-      set(newValue: number) { this.$props.transport.idle_timeout = formatDuration(newValue, 's', 1) }
-    },
-    ping_timeout: {
-      get() { return parseDuration(this.Http.ping_timeout, 's', '') },
-      set(newValue: number) { this.$props.transport.ping_timeout = formatDuration(newValue, 's', 1) }
-    }
-  },
-  components: { Headers }
+
+const methodList: string[] = ['POST', 'GET', 'PUT', 'PATCH', 'DELETE']
+
+const props = defineProps<{
+  transport?: Partial<Transport>
+}>()
+
+const httpTransport = computed<Partial<HTTP>>(() => (props.transport ?? {}) as Partial<HTTP>)
+
+const clearMethod = (): void => {
+  if (!props.transport) {
+    return
+  }
+  delete httpTransport.value.method
 }
+
+const hosts = computed<string>({
+  get: () => (httpTransport.value.host ? httpTransport.value.host.join(',') : ''),
+  set: (newValue: string) => {
+    if (!props.transport) {
+      return
+    }
+    httpTransport.value.host = newValue.length > 0 ? newValue.split(',') : []
+  },
+})
+
+const idleTimeout = computed<number | ''>({
+  get: () => parseDuration(httpTransport.value.idle_timeout, 's', ''),
+  set: (newValue: number | '') => {
+    if (!props.transport) {
+      return
+    }
+    httpTransport.value.idle_timeout = formatDuration(newValue, 's', 1)
+  },
+})
+
+const pingTimeout = computed<number | ''>({
+  get: () => parseDuration(httpTransport.value.ping_timeout, 's', ''),
+  set: (newValue: number | '') => {
+    if (!props.transport) {
+      return
+    }
+    httpTransport.value.ping_timeout = formatDuration(newValue, 's', 1)
+  },
+})
 </script>
