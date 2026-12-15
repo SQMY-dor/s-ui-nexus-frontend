@@ -70,11 +70,7 @@ test('all 9 locales have exact key parity, non-empty strings, security.passkey, 
       assert.ok(value.trim().length > 0, `${code}:${key} must be non-empty`)
       const enPlaceholders = (merged.en[key].match(/\{[a-zA-Z0-9_]+\}/g) ?? []).sort()
       const locPlaceholders = (value.match(/\{[a-zA-Z0-9_]+\}/g) ?? []).sort()
-      assert.deepEqual(
-        locPlaceholders,
-        enPlaceholders,
-        `${code}:${key} placeholders must match en`,
-      )
+      assert.deepEqual(locPlaceholders, enPlaceholders, `${code}:${key} placeholders must match en`)
     }
   }
 
@@ -90,7 +86,7 @@ test('AppBar, Drawer, and Login match e2e theme selectors, POST logout, and safe
 
   const drawer = readSrc('layouts/default/Drawer.vue')
   assert.match(drawer, /logout as logoutSession/)
-  assert.match(drawer, /if \(loggingOut\.value\) return/)
+  assert.match(drawer, /if \(loggingOut\.value\) \{\s*return\s*\}/)
   const httputil = readSrc('plugins/httputil.ts')
   assert.match(httputil, /HttpUtils\.post\('api\/logout',\s*\{\}\)/)
 
@@ -109,7 +105,10 @@ test('Settings.vue fixes inverted restart redirect, honors webNginx via panelURL
   assert.doesNotMatch(settings, /if\s*\(\s*url\s*!==\s*['"]['"]\s*\)/)
   assert.match(settings, /import\s*\{\s*panelURL\s*\}\s*from\s*'@\/plugins\/certs'/)
   assert.match(settings, /webNginx === 'true'/)
-  assert.match(settings, /webCertFile\s*\?\?\s*''\)\s*!==\s*''\s*&&\s*\(settings\.value\.webKeyFile\s*\?\?\s*''\)\s*!==\s*''/)
+  assert.match(
+    settings,
+    /webCertFile\s*\?\?\s*''\)\s*!==\s*''\s*&&\s*\(settings\.value\.webKeyFile\s*\?\?\s*''\)\s*!==\s*''/,
+  )
   assert.match(settings, /parsed\.protocol === 'https:' \|\| parsed\.protocol === 'http:'/)
   assert.match(settings, /finally\s*\{\s*loading\.value = false\s*\}/)
   assert.match(settings, /Number\.isFinite\(/)
@@ -176,8 +175,16 @@ test('Tools.vue uses POST api/keypairs, resolves download URLs against BASE_URL,
 test('Basics, Dns, and Rules eliminate while(lastLoad===0) loops and direct Pinia mutations', () => {
   for (const file of ['views/Basics.vue', 'views/Dns.vue', 'views/Rules.vue']) {
     const src = readSrc(file)
-    assert.doesNotMatch(src, /while\s*\(\s*Data\(\)\.lastLoad\s*===?\s*0\s*\)/, `${file} must not busy-wait`)
-    assert.doesNotMatch(src, /return\s*<Config>\s*Data\(\)\.config/, `${file} must not bind computed directly to Pinia config`)
+    assert.doesNotMatch(
+      src,
+      /while\s*\(\s*Data\(\)\.lastLoad\s*===?\s*0\s*\)/,
+      `${file} must not busy-wait`,
+    )
+    assert.doesNotMatch(
+      src,
+      /return\s*<Config>\s*Data\(\)\.config/,
+      `${file} must not bind computed directly to Pinia config`,
+    )
     assert.match(src, /watch\(/, `${file} must reactively watch store config`)
   }
 
@@ -186,8 +193,16 @@ test('Basics, Dns, and Rules eliminate while(lastLoad===0) loops and direct Pini
   assert.match(basics, /ensureV2rayStats/)
 
   const rules = readSrc('views/Rules.vue')
-  assert.doesNotMatch(rules, /if \(!\('rules' in data\)/, 'Rules computed must have no side effects')
-  assert.doesNotMatch(rules, /if \(!\('rule_set' in data\)/, 'Rulesets computed must have no side effects')
+  assert.doesNotMatch(
+    rules,
+    /if \(!\('rules' in data\)/,
+    'Rules computed must have no side effects',
+  )
+  assert.doesNotMatch(
+    rules,
+    /if \(!\('rule_set' in data\)/,
+    'Rulesets computed must have no side effects',
+  )
   assert.match(rules, /existingTags\.add\(rs\.tag\)/)
 })
 
@@ -223,7 +238,12 @@ test('Outbounds bounds checkAllOutbounds concurrency; Admins/Domains/Nodes/Servi
   assert.match(clients, /Number\.isFinite\(expiry\)/)
 
   // No double-icon <v-btn icon="mdi-..."><v-icon ...> anti-pattern in fixed views
-  for (const file of ['views/Admins.vue', 'views/Domains.vue', 'views/Nodes.vue', 'views/Services.vue']) {
+  for (const file of [
+    'views/Admins.vue',
+    'views/Domains.vue',
+    'views/Nodes.vue',
+    'views/Services.vue',
+  ]) {
     const src = readSrc(file)
     assert.doesNotMatch(
       src,

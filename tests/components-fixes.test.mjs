@@ -32,8 +32,11 @@ function listFilesRecursive(dir) {
   const out = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    if (entry.isDirectory()) out.push(...listFilesRecursive(full))
-    else out.push(full)
+    if (entry.isDirectory()) {
+      out.push(...listFilesRecursive(full))
+    } else {
+      out.push(full)
+    }
   }
   return out
 }
@@ -47,10 +50,9 @@ test('WebSocket Host header setter preserves custom headers on update and clear'
     updateWebSocketHostHeader({ 'X-Auth': 'token', 'User-Agent': 'custom' }, 'cdn.example.com'),
     { 'X-Auth': 'token', 'User-Agent': 'custom', Host: 'cdn.example.com' },
   )
-  assert.deepEqual(
-    updateWebSocketHostHeader({ 'X-Auth': 'token', Host: 'cdn.example.com' }, ''),
-    { 'X-Auth': 'token' },
-  )
+  assert.deepEqual(updateWebSocketHostHeader({ 'X-Auth': 'token', Host: 'cdn.example.com' }, ''), {
+    'X-Auth': 'token',
+  })
   assert.equal(updateWebSocketHostHeader({ Host: 'cdn.example.com' }, ''), undefined)
   assert.equal(updateWebSocketHostHeader(undefined, ''), undefined)
   assert.deepEqual(updateWebSocketHostHeader(undefined, 'a.example.com'), { Host: 'a.example.com' })
@@ -99,7 +101,10 @@ test('WireGuard secret helpers never leak redacted/bullet values into editable i
   assert.equal(peer.pre_shared_key, '')
   assert.equal(peer.pre_shared_key_set, false)
   assert.equal(peer.pre_shared_key_clear, true)
-  assert.equal(isStoredSecretRedacted(peer.pre_shared_key, peer.pre_shared_key_set, peer.pre_shared_key_clear), false)
+  assert.equal(
+    isStoredSecretRedacted(peer.pre_shared_key, peer.pre_shared_key_set, peer.pre_shared_key_clear),
+    false,
+  )
   // Empty input after explicit Clear keeps clear flag intact
   applyWireGuardPskInput(peer, '', true)
   assert.equal(peer.pre_shared_key, '')
@@ -151,7 +156,7 @@ test('Key-value map serialization handles multi-value headers, strict string map
     'X-Empty': ['', 'second'],
     toString: 'safe-header',
   })
-  assert.equal(({}).polluted, undefined)
+  assert.equal({}.polluted, undefined)
 
   // Strict map[string]string (SSMAPI.vue / Tor.vue): never produces string[]
   const strict = serializeKeyValueMap(
@@ -184,7 +189,10 @@ test('Key-value map serialization handles multi-value headers, strict string map
 })
 
 test('parsePortList and parsePortListFromTokens never emit NaN or out-of-range ports', () => {
-  assert.deepEqual(parsePortList('80, 443, abc, , 70000, -1, 80abc, 0, 65535', ','), [80, 443, 0, 65535])
+  assert.deepEqual(
+    parsePortList('80, 443, abc, , 70000, -1, 80abc, 0, 65535', ','),
+    [80, 443, 0, 65535],
+  )
   assert.deepEqual(parsePortList('80\n443\nbad\n8080', '\n'), [80, 443, 8080])
   assert.deepEqual(parsePortListFromTokens(['53', ' 443 ', 'NaN', '99999']), [53, 443])
 })
@@ -222,9 +230,17 @@ test('Static component audits: zero v-html/XSS sinks, zero ChartJS.defaults poll
   for (const file of allFiles) {
     const content = readFileSync(file, 'utf8')
     assert.doesNotMatch(content, /\bv-html\b/, `v-html found in ${file}`)
-    assert.doesNotMatch(content, /\binnerHTML\b|\bouterHTML\b|document\.write\(/, `DOM XSS sink found in ${file}`)
+    assert.doesNotMatch(
+      content,
+      /\binnerHTML\b|\bouterHTML\b|document\.write\(/,
+      `DOM XSS sink found in ${file}`,
+    )
     assert.doesNotMatch(content, /ChartJS\.defaults/, `ChartJS.defaults mutation found in ${file}`)
-    assert.doesNotMatch(content, /document\.querySelector/, `Global document.querySelector leak found in ${file}`)
+    assert.doesNotMatch(
+      content,
+      /document\.querySelector/,
+      `Global document.querySelector leak found in ${file}`,
+    )
   }
 })
 
@@ -249,13 +265,16 @@ test('Targeted SFC regression checks across fixed components', () => {
   assert.match(outTls, /cloneDefault\(defaultOutTls\.ech\)/)
 
   const transport = readComponent('Transport.vue')
-  assert.match(transport, /transport != null && typeof transport === 'object' && Object\.hasOwn\(transport, 'type'\)/)
+  assert.match(
+    transport,
+    /current !== null &&[\s\S]*current !== undefined &&[\s\S]*typeof current === 'object' &&[\s\S]*Object\.hasOwn\(current, 'type'\)/,
+  )
 
   // DnsRule, Rule, ExpTextarea
   const dnsRule = readComponent('DnsRule.vue')
-  assert.match(dnsRule, /v-if="rule\.source_ip_cidr != undefined"/)
-  assert.match(dnsRule, /v-if="rule\.source_ip_is_private != undefined"/)
-  assert.match(dnsRule, /parsePortList\(v, ','\)/)
+  assert.match(dnsRule, /v-if="rule\.source_ip_cidr !== undefined"/)
+  assert.match(dnsRule, /v-if="rule\.source_ip_is_private !== undefined"/)
+  assert.match(dnsRule, /parsePortList\(value, ','\)/)
 
   const rule = readComponent('Rule.vue')
   assert.match(rule, /:items="outTags\?\.length \? outTags : inTags"/)
@@ -264,27 +283,31 @@ test('Targeted SFC regression checks across fixed components', () => {
   assert.match(rule, /parsePortListFromTokens/)
 
   const expTextarea = readComponent('ExpTextarea.vue')
-  assert.match(expTextarea, /props:\s*\['modelValue'/)
-  assert.match(expTextarea, /emits:\s*\['update:modelValue'/)
+  assert.match(expTextarea, /modelValue\?:\s*boolean/)
+  assert.match(expTextarea, /'update:modelValue':\s*\[value:\s*boolean\]/)
 
   // Headers, SSMAPI, Tor: no dual v-model + @input, and reset rows on data prop switch
   for (const rel of ['Headers.vue', 'services/SSMAPI.vue', 'protocols/Tor.vue']) {
     const src = readComponent(rel)
     assert.doesNotMatch(src, /@input="update_/, `Double-update handler still in ${rel}`)
     assert.match(src, /lastDataRef/, `Expected data ref reset tracking in ${rel}`)
-    assert.match(src, /syncFromData\(nextData, true\)/, `Expected forced reset on data switch in ${rel}`)
+    assert.match(
+      src,
+      /syncFromData\(nextData, true\)/,
+      `Expected forced reset on data switch in ${rel}`,
+    )
   }
 
   // Ech.vue: never call t('error') (nested object), uses t('failed') and try/finally
   const ech = readComponent('tls/Ech.vue')
   assert.doesNotMatch(ech, /t\(['"]error['"]\)/)
   assert.match(ech, /t\(['"]failed['"]\)/)
-  assert.match(ech, /finally\s*\{\s*this\.loading = false/)
+  assert.match(ech, /finally\s*\{\s*loading\.value = false/)
 
   // SSH, OutShadowTls, Acme, SubJsonExt, DateTime
   const ssh = readComponent('protocols/Ssh.vue')
   assert.doesNotMatch(ssh, /delete this\.\$props\.data\.user/)
-  assert.match(ssh, /this\.data\.host_key = v \? \[\] : undefined/)
+  assert.match(ssh, /model\.value\.host_key = v \? \[\] : undefined/)
 
   const outShadowTls = readComponent('protocols/OutShadowTls.vue')
   assert.match(outShadowTls, /v-if="version > 1"/)
@@ -294,8 +317,8 @@ test('Targeted SFC regression checks across fixed components', () => {
   assert.doesNotMatch(acme, /max="65532"/)
 
   const subJson = readComponent('SubJsonExt.vue')
-  assert.match(subJson, /title: "Site-Private", value: "geosite-private"/)
-  assert.match(subJson, /title: "IP-Private", value: "geoip-private"/)
+  assert.match(subJson, /title: 'Site-Private', value: 'geosite-private'/)
+  assert.match(subJson, /title: 'IP-Private', value: 'geoip-private'/)
 
   const dateTime = readComponent('DateTime.vue')
   assert.doesNotMatch(dateTime, /\bid="expiry"/)

@@ -1,4 +1,4 @@
-import { RandomUtil } from '@/plugins/randomUtil'
+import { RandomUtil } from '../plugins/randomUtil.ts'
 
 /**
  * Subscription or external link attached to a client.

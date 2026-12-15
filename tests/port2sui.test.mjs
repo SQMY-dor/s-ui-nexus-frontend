@@ -4,8 +4,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { asLines, echHasConfig, echQueryLocked, splitEchPems } from '../src/plugins/ech.ts'
 import {
-  inboundEnabled, inboundDepleted, inboundUsagePercent, gbToBytes, bytesToGb,
-  inboundPickerTitle, bindableClients, resolveInitUsers, initUsersIncomplete,
+  inboundEnabled,
+  inboundDepleted,
+  inboundUsagePercent,
+  gbToBytes,
+  bytesToGb,
+  inboundPickerTitle,
+  bindableClients,
+  resolveInitUsers,
+  initUsersIncomplete,
 } from '../src/plugins/inbounds.ts'
 import { nexusMessages, nexusEnglish } from '../src/locales/nexus.ts'
 
@@ -29,8 +36,15 @@ test('ECH: the query name is locked only while empty next to a config', () => {
 
 test('ECH: generator output splits into its config and key blocks', () => {
   const out = [
-    '-----BEGIN ECH CONFIGS-----', 'AAAA', '-----END ECH CONFIGS-----', '',
-    '-----BEGIN ECH KEYS-----', 'BBBB', 'CCCC', '-----END ECH KEYS-----', '',
+    '-----BEGIN ECH CONFIGS-----',
+    'AAAA',
+    '-----END ECH CONFIGS-----',
+    '',
+    '-----BEGIN ECH KEYS-----',
+    'BBBB',
+    'CCCC',
+    '-----END ECH KEYS-----',
+    '',
   ]
   const { config, key } = splitEchPems(out)
   assert.deepEqual(config, ['-----BEGIN ECH CONFIGS-----', 'AAAA', '-----END ECH CONFIGS-----'])
@@ -66,14 +80,23 @@ test('inbound cap: GiB form value round-trips, junk is unlimited', () => {
 test('client pickers mark a switched-off inbound and keep the node prefix', () => {
   assert.equal(inboundPickerTitle({ id: 1, tag: 'vless' }, '', 'off'), 'vless')
   assert.equal(inboundPickerTitle({ id: 1, tag: 'vless', enable: false }, '', 'off'), 'vless (off)')
-  assert.equal(inboundPickerTitle({ id: 1, tag: 'vless', enable: false }, 'jp', 'off'), '[jp] vless (off)')
+  assert.equal(
+    inboundPickerTitle({ id: 1, tag: 'vless', enable: false }, 'jp', 'off'),
+    '[jp] vless (off)',
+  )
 })
 
 test('adopt-time assignment resolves the Users picker like the inbound drawer', () => {
   const clients = [
-    { id: 1, group: 'a' }, { id: 2, group: 'b' }, { id: 3, group: '@cluster' }, { id: 4, group: null },
+    { id: 1, group: 'a' },
+    { id: 2, group: 'b' },
+    { id: 3, group: '@cluster' },
+    { id: 4, group: null },
   ]
-  assert.deepEqual(bindableClients(clients).map(c => c.id), [1, 2, 4])
+  assert.deepEqual(
+    bindableClients(clients).map((c) => c.id),
+    [1, 2, 4],
+  )
   assert.deepEqual(resolveInitUsers('none', [], clients), [])
   assert.deepEqual(resolveInitUsers('all', [], clients), [1, 2, 4])
   assert.deepEqual(resolveInitUsers('group', ['a'], clients), [1])

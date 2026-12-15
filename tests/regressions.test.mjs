@@ -7,7 +7,10 @@ import { writeClipboard } from '../src/plugins/clipboard.ts'
 test('success without optional fields is accepted; malformed responses are not successes', () => {
   assert.equal(normalizeResponse({ success: true, msg: 'restartSb' }).success, true)
   assert.equal(normalizeResponse({ success: true }).obj, null)
-  assert.equal(normalizeResponse({ success: true, warning: 'savedButRefreshFailed' }).warning, 'savedButRefreshFailed')
+  assert.equal(
+    normalizeResponse({ success: true, warning: 'savedButRefreshFailed' }).warning,
+    'savedButRefreshFailed',
+  )
   for (const value of [null, '', '<html>secret</html>', { success: 'false' }, []]) {
     assert.equal(normalizeResponse(value).success, false)
     assert.ok(!normalizeResponse(value).msg.includes('secret'))
@@ -29,16 +32,61 @@ test('log levels and ANSI colors never turn INFO into an error', () => {
 })
 
 test('copy handles HTTPS, denied permission and plain HTTP inside a dialog', async () => {
-  let copied = '', restored = false, removed = false
-  const container = { appendChild: field => { assert.equal(field.value, 'test-key'); } }
-  const active = { closest: () => container, focus: () => { restored = true } }
-  const field = { value: '', style: {}, focus() {}, select() {}, setSelectionRange() {}, remove() { removed = true } }
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { isSecureContext: true, getSelection: () => null } })
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { activeElement: active, body: {}, createElement: () => field, execCommand: () => { copied = field.value; return true } } })
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async text => { copied = text } } } })
+  let copied = '',
+    restored = false,
+    removed = false
+  const container = {
+    appendChild: (field) => {
+      assert.equal(field.value, 'test-key')
+    },
+  }
+  const active = {
+    closest: () => container,
+    focus: () => {
+      restored = true
+    },
+  }
+  const field = {
+    value: '',
+    style: {},
+    focus() {},
+    select() {},
+    setSelectionRange() {},
+    remove() {
+      removed = true
+    },
+  }
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { isSecureContext: true, getSelection: () => null },
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      activeElement: active,
+      body: {},
+      createElement: () => field,
+      execCommand: () => {
+        copied = field.value
+        return true
+      },
+    },
+  })
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      clipboard: {
+        writeText: async (text) => {
+          copied = text
+        },
+      },
+    },
+  })
   assert.equal(await writeClipboard('test-key'), true)
   assert.equal(copied, 'test-key')
-  navigator.clipboard.writeText = async () => { throw new Error('NotAllowedError') }
+  navigator.clipboard.writeText = async () => {
+    throw new Error('NotAllowedError')
+  }
   assert.equal(await writeClipboard('test-key'), true)
   assert.equal(restored && removed, true)
   window.isSecureContext = false
@@ -52,19 +100,32 @@ test('copy handles HTTPS, denied permission and plain HTTP inside a dialog', asy
 test('HTTP 401 and the legacy 200 "Invalid login" body are both an invalid login (s-ui-nexus#24)', async () => {
   const { errorToMsg, isInvalidLogin, INVALID_LOGIN } = await import('../src/plugins/response.ts')
   // Current backend: 401 JSON, with or without a body.
-  const unauthorized = errorToMsg({ response: { status: 401, data: { success: false, msg: INVALID_LOGIN } }, toString: () => 'AxiosError: Request failed with status code 401' })
+  const unauthorized = errorToMsg({
+    response: { status: 401, data: { success: false, msg: INVALID_LOGIN } },
+    toString: () => 'AxiosError: Request failed with status code 401',
+  })
   assert.equal(isInvalidLogin(unauthorized), true)
   assert.equal(isInvalidLogin(errorToMsg({ response: { status: 401, data: '' } })), true)
-  assert.equal(isInvalidLogin(errorToMsg({ response: { status: 401, data: { success: false, msg: 'invalid token' } } })), true)
+  assert.equal(
+    isInvalidLogin(
+      errorToMsg({ response: { status: 401, data: { success: false, msg: 'invalid token' } } }),
+    ),
+    true,
+  )
   // Legacy backend: 200 body.
   assert.equal(isInvalidLogin(normalizeResponse({ success: false, msg: 'Invalid login' })), true)
   // Not a login problem.
   assert.equal(isInvalidLogin(normalizeResponse({ success: true, msg: 'Invalid login' })), false)
   assert.equal(isInvalidLogin(normalizeResponse({ success: false, msg: 'apply failed' })), false)
-  const notFound = errorToMsg({ response: { status: 404, data: { success: false, msg: 'subscription not found' } } })
+  const notFound = errorToMsg({
+    response: { status: 404, data: { success: false, msg: 'subscription not found' } },
+  })
   assert.equal(notFound.msg, 'subscription not found')
   assert.equal(isInvalidLogin(notFound), false)
-  const html = errorToMsg({ response: { status: 502, data: '<html>secret</html>' }, toString: () => 'AxiosError: Request failed with status code 502' })
+  const html = errorToMsg({
+    response: { status: 502, data: '<html>secret</html>' },
+    toString: () => 'AxiosError: Request failed with status code 502',
+  })
   assert.ok(!html.msg.includes('secret'))
   assert.equal(errorToMsg(new Error('Network Error')).msg, 'Error: Network Error')
 })
@@ -84,12 +145,8 @@ test('panel HTTP clients route 401 to the login handler and use POST logout', as
 })
 
 test('audit-ci fails closed on audit errors and compares SemVer properly', async () => {
-  const {
-    compareSemver,
-    evaluateAudit,
-    parseAuditReport,
-    validatePackageName,
-  } = await import('../scripts/audit-ci.mjs')
+  const { compareSemver, evaluateAudit, parseAuditReport, validatePackageName } =
+    await import('../scripts/audit-ci.mjs')
 
   // Fail-closed report parsing
   assert.throws(() => parseAuditReport(''), /no JSON output/)
@@ -99,11 +156,21 @@ test('audit-ci fails closed on audit errors and compares SemVer properly', async
     /E404: Not Found/,
   )
   assert.throws(
-    () => parseAuditReport(JSON.stringify({ statusCode: 404, message: '404 Not Found', error: { summary: '', detail: '' } })),
+    () =>
+      parseAuditReport(
+        JSON.stringify({
+          statusCode: 404,
+          message: '404 Not Found',
+          error: { summary: '', detail: '' },
+        }),
+      ),
     /HTTP 404: 404 Not Found/,
   )
   assert.throws(() => parseAuditReport(JSON.stringify({})), /missing vulnerabilities/)
-  assert.throws(() => parseAuditReport(JSON.stringify({ vulnerabilities: [] })), /missing vulnerabilities/)
+  assert.throws(
+    () => parseAuditReport(JSON.stringify({ vulnerabilities: [] })),
+    /missing vulnerabilities/,
+  )
 
   // SemVer 2.0.0 precedence including prereleases and build metadata
   assert.equal(compareSemver('4.0.7', '4.0.7'), 0)
@@ -123,35 +190,64 @@ test('audit-ci fails closed on audit errors and compares SemVer properly', async
   assert.throws(() => validatePackageName('picomatch;id'), /invalid package name/)
   assert.throws(() => validatePackageName('$(whoami)'), /invalid package name/)
 
-  const allow = [{ id: 'GHSA-test-0001', package: 'picomatch', maxAffected: '4.0.7', reason: 'build-only' }]
-  const report = parseAuditReport(JSON.stringify({
-    vulnerabilities: {
-      picomatch: {
-        via: [{ url: 'https://github.com/advisories/GHSA-test-0001', severity: 'high', name: 'picomatch', range: '<=4.0.7', title: 'ReDoS' }],
+  const allow = [
+    { id: 'GHSA-test-0001', package: 'picomatch', maxAffected: '4.0.7', reason: 'build-only' },
+  ]
+  const report = parseAuditReport(
+    JSON.stringify({
+      vulnerabilities: {
+        picomatch: {
+          via: [
+            {
+              url: 'https://github.com/advisories/GHSA-test-0001',
+              severity: 'high',
+              name: 'picomatch',
+              range: '<=4.0.7',
+              title: 'ReDoS',
+            },
+          ],
+        },
       },
-    },
-  }))
+    }),
+  )
 
   // Prerelease of same version is NOT newer than maxAffected
-  const okPre = evaluateAudit({ report, allow, auditLevel: 'high', getLatestVersion: () => '4.0.7-rc.1' })
+  const okPre = evaluateAudit({
+    report,
+    allow,
+    auditLevel: 'high',
+    getLatestVersion: () => '4.0.7-rc.1',
+  })
   assert.deepEqual(okPre.failures, [])
   assert.equal(okPre.allowed.length, 1)
 
   // Newer release triggers allowlist expiry failure
-  const stale = evaluateAudit({ report, allow, auditLevel: 'high', getLatestVersion: () => '4.0.8' })
+  const stale = evaluateAudit({
+    report,
+    allow,
+    auditLevel: 'high',
+    getLatestVersion: () => '4.0.8',
+  })
   assert.equal(stale.failures.length, 1)
   assert.match(stale.failures[0], /picomatch@4\.0\.8 is newer than 4\.0\.7/)
 
   // Unallowlisted high advisory fails
-  const unallowed = evaluateAudit({ report, allow: [], auditLevel: 'high', getLatestVersion: () => '4.0.7' })
+  const unallowed = evaluateAudit({
+    report,
+    allow: [],
+    auditLevel: 'high',
+    getLatestVersion: () => '4.0.7',
+  })
   assert.equal(unallowed.failures.length, 1)
 
   // Invalid AUDIT_LEVEL fails closed
-  assert.throws(() => evaluateAudit({ report, allow, auditLevel: 'invalid', getLatestVersion: () => '4.0.7' }))
+  assert.throws(() =>
+    evaluateAudit({ report, allow, auditLevel: 'invalid', getLatestVersion: () => '4.0.7' }),
+  )
 })
 
 test('RandomUtil stays strictly in bounds even at max entropy and builds valid Reality shortIds', async () => {
-  const { default: RandomUtil } = await import('../src/plugins/randomUtil.ts')
+  const { RandomUtil } = await import('../src/plugins/randomUtil.ts')
 
   const seq = RandomUtil.randomSeq(5000)
   assert.equal(seq.length, 5000)
@@ -162,7 +258,10 @@ test('RandomUtil stays strictly in bounds even at max entropy and builds valid R
   assert.equal(lower.length, 5000)
   assert.match(lower, /^[0-9a-z]{5000}$/)
 
-  assert.match(RandomUtil.randomUUID(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.match(
+    RandomUtil.randomUUID(),
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  )
   assert.equal(RandomUtil.randomShadowsocksPassword(0), '')
   assert.equal(Buffer.from(RandomUtil.randomShadowsocksPassword(32), 'base64').length, 32)
 
@@ -186,8 +285,11 @@ test('RandomUtil stays strictly in bounds even at max entropy and builds valid R
       assert.equal(shortIds[i], 'ffffffffffffffff')
     }
   } finally {
-    if (desc) Object.defineProperty(globalThis.crypto, 'getRandomValues', desc)
-    else delete globalThis.crypto.getRandomValues
+    if (desc) {
+      Object.defineProperty(globalThis.crypto, 'getRandomValues', desc)
+    } else {
+      delete globalThis.crypto.getRandomValues
+    }
   }
 
   // Real entropy shortIds have valid even hex lengths in 2..16 and preserve shortIds[0] === ''

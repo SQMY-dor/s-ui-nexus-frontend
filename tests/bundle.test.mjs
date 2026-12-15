@@ -25,5 +25,7 @@ test('other @font-face blocks are left alone', () => {
 })
 
 test('missing woff2 source fails loudly', () => {
-  assert.throws(() => mdiWoff2Only('@font-face { font-family: "Material Design Icons"; src: url(a.ttf); }'))
+  assert.throws(() =>
+    mdiWoff2Only('@font-face { font-family: "Material Design Icons"; src: url(a.ttf); }'),
+  )
 })

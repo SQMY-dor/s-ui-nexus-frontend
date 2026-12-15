@@ -4,7 +4,15 @@
 // to the panel origin so the browser stays same-origin (cookies keep working).
 // SPDX-License-Identifier: GPL-3.0-only
 
-const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer']
+const HOP_BY_HOP = [
+  'connection',
+  'keep-alive',
+  'proxy-connection',
+  'transfer-encoding',
+  'upgrade',
+  'te',
+  'trailer',
+]
 const UNTRUSTED_HEADERS = [
   'host',
   'forwarded',
@@ -28,7 +36,9 @@ class EdgeError extends Error {
 }
 
 function parseOrigin(raw) {
-  if (!raw || typeof raw !== 'string') throw new Error('ORIGIN is not configured')
+  if (!raw || typeof raw !== 'string') {
+    throw new Error('ORIGIN is not configured')
+  }
   const origin = new URL(raw)
   if (origin.protocol !== 'http:' && origin.protocol !== 'https:') {
     throw new Error('ORIGIN must use http or https')
@@ -41,8 +51,12 @@ function parseOrigin(raw) {
 
 function normalizeConfiguredWebPath(raw) {
   let v = String(raw).trim()
-  if (!v.startsWith('/')) v = '/' + v
-  if (!v.endsWith('/')) v += '/'
+  if (!v.startsWith('/')) {
+    v = '/' + v
+  }
+  if (!v.endsWith('/')) {
+    v += '/'
+  }
   if (!/^\/[A-Za-z0-9._~\-/]*$/.test(v) || v.includes('//') || v.includes('..')) {
     throw new Error('WEB_PATH is invalid')
   }
@@ -50,7 +64,13 @@ function normalizeConfiguredWebPath(raw) {
 }
 
 function validateProxyPath(pathname, env) {
-  if (!pathname.startsWith('/') || pathname.startsWith('//') || pathname.includes('//') || pathname.includes('\\') || pathname.includes('\0')) {
+  if (
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    pathname.includes('//') ||
+    pathname.includes('\\') ||
+    pathname.includes('\0')
+  ) {
     throw new EdgeError(400, 'edge: invalid path')
   }
   let decoded
@@ -59,7 +79,12 @@ function validateProxyPath(pathname, env) {
   } catch {
     throw new EdgeError(400, 'edge: invalid path encoding')
   }
-  if (decoded.includes('\0') || decoded.includes('\\') || decoded.includes('//') || decoded.split('/').includes('..')) {
+  if (
+    decoded.includes('\0') ||
+    decoded.includes('\\') ||
+    decoded.includes('//') ||
+    decoded.split('/').includes('..')
+  ) {
     throw new EdgeError(400, 'edge: invalid path')
   }
   if (env && env.WEB_PATH) {
@@ -92,16 +117,26 @@ export function buildOriginRequest(request, env) {
   if (connectionHeader) {
     for (const token of connectionHeader.split(',')) {
       const name = token.trim().toLowerCase()
-      if (name) headers.delete(name)
+      if (name) {
+        headers.delete(name)
+      }
     }
   }
-  for (const h of HOP_BY_HOP) headers.delete(h)
-  for (const h of UNTRUSTED_HEADERS) headers.delete(h)
+  for (const h of HOP_BY_HOP) {
+    headers.delete(h)
+  }
+  for (const h of UNTRUSTED_HEADERS) {
+    headers.delete(h)
+  }
   headers.set('X-Forwarded-Proto', 'https')
   headers.set('X-Forwarded-Host', incoming.host)
   const ip = request.headers.get('CF-Connecting-IP')
-  if (ip) headers.set('X-Forwarded-For', ip)
-  if (env.ORIGIN_SECRET) headers.set('X-Nexus-Edge-Secret', env.ORIGIN_SECRET)
+  if (ip) {
+    headers.set('X-Forwarded-For', ip)
+  }
+  if (env.ORIGIN_SECRET) {
+    headers.set('X-Nexus-Edge-Secret', env.ORIGIN_SECRET)
+  }
 
   const hasBody = !['GET', 'HEAD'].includes(request.method)
   return new Request(target.toString(), {
@@ -115,7 +150,9 @@ export function buildOriginRequest(request, env) {
 
 export function rewriteResponse(response, request, env) {
   const location = response.headers.get('Location')
-  if (!location) return response
+  if (!location) {
+    return response
+  }
   let origin
   let loc
   try {
@@ -124,7 +161,9 @@ export function rewriteResponse(response, request, env) {
   } catch {
     return response
   }
-  if ((loc.protocol !== 'http:' && loc.protocol !== 'https:') || loc.host !== origin.host) return response
+  if ((loc.protocol !== 'http:' && loc.protocol !== 'https:') || loc.host !== origin.host) {
+    return response
+  }
   const incoming = new URL(request.url)
   loc.protocol = incoming.protocol
   loc.username = ''
@@ -133,7 +172,11 @@ export function rewriteResponse(response, request, env) {
   loc.port = incoming.port
   const headers = new Headers(response.headers)
   headers.set('Location', loc.toString())
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
 }
 
 export default {

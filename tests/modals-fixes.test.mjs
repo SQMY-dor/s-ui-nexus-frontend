@@ -30,7 +30,8 @@ import {
   validateInbound,
 } from '../src/layouts/modals/modalUtils.ts'
 
-const readModal = (name) => readFileSync(new URL(`../src/layouts/modals/${name}`, import.meta.url), 'utf8')
+const readModal = (name) =>
+  readFileSync(new URL(`../src/layouts/modals/${name}`, import.meta.url), 'utf8')
 
 test('WireGuard helpers: strict CIDR host parsing, canonical IPv6, free IP search, and key validation', () => {
   assert.equal(cidrHost('10.66.66.0/24', 1), '10.66.66.1/32')
@@ -61,10 +62,16 @@ test('WireGuard helpers: strict CIDR host parsing, canonical IPv6, free IP searc
 
   // /30 where server took .2 leaves .1 available for peer
   assert.equal(
-    findFreeWgIP({ address: ['10.66.66.2/32'], tunnel_ipv4_cidr: '10.66.66.0/30', peers: [] }, false),
+    findFreeWgIP(
+      { address: ['10.66.66.2/32'], tunnel_ipv4_cidr: '10.66.66.0/30', peers: [] },
+      false,
+    ),
     '10.66.66.1/32',
   )
-  assert.equal(findFreeWgIP({ address: ['10.66.66.1/32'], tunnel_ipv4_cidr: '', peers: [] }, false), '')
+  assert.equal(
+    findFreeWgIP({ address: ['10.66.66.1/32'], tunnel_ipv4_cidr: '', peers: [] }, false),
+    '',
+  )
 
   const validKey = 'A'.repeat(43) + '='
   assert.equal(isValidWgKey(validKey), true)
@@ -73,20 +80,40 @@ test('WireGuard helpers: strict CIDR host parsing, canonical IPv6, free IP searc
   assert.equal(isRedactedWgSecret('••••••••'), true)
   assert.equal(isRedactedWgSecret(validKey), false)
 
-  assert.deepEqual(
-    parseWgKeypair([`PrivateKey: ${validKey}`, `PublicKey: ${validKey}`]),
-    { private_key: validKey, public_key: validKey },
-  )
-  assert.deepEqual(
-    parseWgKeypair(['Failed to generate wireguard keypair']),
-    { private_key: '', public_key: '' },
-  )
+  assert.deepEqual(parseWgKeypair([`PrivateKey: ${validKey}`, `PublicKey: ${validKey}`]), {
+    private_key: validKey,
+    public_key: validKey,
+  })
+  assert.deepEqual(parseWgKeypair(['Failed to generate wireguard keypair']), {
+    private_key: '',
+    public_key: '',
+  })
 })
 
 test('ClientEditBulk helpers: model==="all" selection, deep clone immutability, predictable enable, numeric sort', () => {
   const storeClients = [
-    { id: 1, name: 'a', group: 'vip', enable: true, volume: 10 * (1024 ** 3), up: 100, down: 200, expiry: 2000, inbounds: [10, 2] },
-    { id: 2, name: 'b', group: 'std', enable: false, volume: 10 * (1024 ** 3), up: 10 * (1024 ** 3), down: 1, expiry: 500, inbounds: [1] },
+    {
+      id: 1,
+      name: 'a',
+      group: 'vip',
+      enable: true,
+      volume: 10 * 1024 ** 3,
+      up: 100,
+      down: 200,
+      expiry: 2000,
+      inbounds: [10, 2],
+    },
+    {
+      id: 2,
+      name: 'b',
+      group: 'std',
+      enable: false,
+      volume: 10 * 1024 ** 3,
+      up: 10 * 1024 ** 3,
+      down: 1,
+      expiry: 500,
+      inbounds: [1],
+    },
   ]
   const snapshot = JSON.stringify(storeClients)
 
@@ -94,33 +121,73 @@ test('ClientEditBulk helpers: model==="all" selection, deep clone immutability, 
   const allTargets = selectTargetClients(storeClients, { model: 'all', values: [] })
   assert.equal(allTargets.length, 2)
   assert.equal(selectTargetClients(storeClients, { model: 'none', values: [] }).length, 0)
-  assert.deepEqual(selectTargetClients(storeClients, { model: 'group', values: ['vip'] }).map(c => c.id), [1])
-  assert.deepEqual(selectTargetClients(storeClients, { model: 'client', values: [2] }).map(c => c.id), [2])
+  assert.deepEqual(
+    selectTargetClients(storeClients, { model: 'group', values: ['vip'] }).map((c) => c.id),
+    [1],
+  )
+  assert.deepEqual(
+    selectTargetClients(storeClients, { model: 'client', values: [2] }).map((c) => c.id),
+    [2],
+  )
 
   // Disabling works explicitly and does NOT mutate live store objects
-  const disabled = applyBulkClientChanges(allTargets, 'change_limits', { enable: false, addDays: 0, addVolume: 0, inboundTags: [] }, 1000)
-  assert.deepEqual(disabled.map(c => c.enable), [false, false])
+  const disabled = applyBulkClientChanges(
+    allTargets,
+    'change_limits',
+    { enable: false, addDays: 0, addVolume: 0, inboundTags: [] },
+    1000,
+  )
+  assert.deepEqual(
+    disabled.map((c) => c.enable),
+    [false, false],
+  )
   assert.equal(JSON.stringify(storeClients), snapshot)
 
   // Null enable leaves each client's enable flag untouched while extending volume/days
-  const extendedOnly = applyBulkClientChanges(allTargets, 'change_limits', { enable: null, addDays: 1, addVolume: 5, inboundTags: [] }, 1000)
-  assert.deepEqual(extendedOnly.map(c => c.enable), [true, false])
-  assert.equal(extendedOnly[0].volume, 15 * (1024 ** 3))
+  const extendedOnly = applyBulkClientChanges(
+    allTargets,
+    'change_limits',
+    { enable: null, addDays: 1, addVolume: 5, inboundTags: [] },
+    1000,
+  )
+  assert.deepEqual(
+    extendedOnly.map((c) => c.enable),
+    [true, false],
+  )
+  assert.equal(extendedOnly[0].volume, 15 * 1024 ** 3)
   assert.equal(extendedOnly[0].expiry, 2000 + 86400)
   assert.equal(JSON.stringify(storeClients), snapshot)
 
   // Enabling re-enables clients that are now within limits after adding quota/days
-  const reenabled = applyBulkClientChanges(allTargets, 'change_limits', { enable: true, addDays: 1, addVolume: 5, inboundTags: [] }, 1000)
-  assert.deepEqual(reenabled.map(c => c.enable), [true, true])
+  const reenabled = applyBulkClientChanges(
+    allTargets,
+    'change_limits',
+    { enable: true, addDays: 1, addVolume: 5, inboundTags: [] },
+    1000,
+  )
+  assert.deepEqual(
+    reenabled.map((c) => c.enable),
+    [true, true],
+  )
 
   // Numeric sort on inbounds ([1, 2, 10], not [1, 10, 2])
-  const withInbounds = applyBulkClientChanges(allTargets, 'add_inbounds', { enable: null, addDays: 0, addVolume: 0, inboundTags: [1, 10, 2, 20] }, 1000)
+  const withInbounds = applyBulkClientChanges(
+    allTargets,
+    'add_inbounds',
+    { enable: null, addDays: 0, addVolume: 0, inboundTags: [1, 10, 2, 20] },
+    1000,
+  )
   assert.deepEqual(withInbounds[0].inbounds, [1, 2, 10, 20])
   assert.deepEqual(withInbounds[1].inbounds, [1, 2, 10, 20])
   assert.equal(JSON.stringify(storeClients), snapshot)
 
   // Negative addVolume clamps at 0 instead of going negative
-  const clamped = applyBulkClientChanges(allTargets, 'change_limits', { enable: null, addDays: -100, addVolume: -50, inboundTags: [] }, 1000)
+  const clamped = applyBulkClientChanges(
+    allTargets,
+    'change_limits',
+    { enable: null, addDays: -100, addVolume: -50, inboundTags: [] },
+    1000,
+  )
   assert.equal(clamped[0].volume, 0)
   assert.equal(clamped[0].expiry, 0)
   assert.deepEqual(sortNumericIds([10, 2, 1, 20]), [1, 2, 10, 20])
@@ -142,15 +209,37 @@ test('Inbound validation handles Tun, port bounds, and OnlyTLS (with inline tls 
   assert.equal(validateInbound({ type: 'direct', tag: 'd1', listen_port: 0 }, onlyTls), false)
   assert.equal(validateInbound({ type: 'direct', tag: 'd1', listen_port: 70000 }, onlyTls), false)
   assert.equal(validateInbound({ type: 'tun', tag: 'tun-in' }, onlyTls), true)
-  assert.equal(validateInbound({ type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 0 }, onlyTls), false)
-  assert.equal(validateInbound({ type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 3 }, onlyTls), true)
-  assert.equal(validateInbound({ type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 0, tls: { enabled: true } }, onlyTls), true)
+  assert.equal(
+    validateInbound({ type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 0 }, onlyTls),
+    false,
+  )
+  assert.equal(
+    validateInbound({ type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 3 }, onlyTls),
+    true,
+  )
+  assert.equal(
+    validateInbound(
+      { type: 'hysteria2', tag: 'hy2', listen_port: 8443, tls_id: 0, tls: { enabled: true } },
+      onlyTls,
+    ),
+    true,
+  )
 })
 
 test('RuleImport & RulesetImport validate external http(s) URLs, route blocks, and deduplicate tags', () => {
   assert.ok(validateExternalHttpUrl('https://raw.githubusercontent.com/example/rules.json'))
   assert.ok(validateExternalHttpUrl('http://example.com/rules.json'))
-  for (const bad of ['', '   ', '/app/api/tokens', 'api/getdb', 'javascript:alert(1)', 'data:application/json,{}', 'file:///etc/passwd', 'httpfoo', 'http://']) {
+  for (const bad of [
+    '',
+    '   ',
+    '/app/api/tokens',
+    'api/getdb',
+    'javascript:alert(1)',
+    'data:application/json,{}',
+    'file:///etc/passwd',
+    'httpfoo',
+    'http://',
+  ]) {
     assert.equal(validateExternalHttpUrl(bad), null, `should reject ${bad}`)
   }
 
@@ -176,23 +265,32 @@ test('RuleImport & RulesetImport validate external http(s) URLs, route blocks, a
     'binary',
   )
   assert.equal(parsed.length, 3)
-  assert.deepEqual(parsed.map(i => [i.tag, i.exists]), [
-    ['geoip-cn', false],
-    ['geoip-cn', true],
-    ['geosite-ads', true],
-  ])
+  assert.deepEqual(
+    parsed.map((i) => [i.tag, i.exists]),
+    [
+      ['geoip-cn', false],
+      ['geoip-cn', true],
+      ['geosite-ads', true],
+    ],
+  )
   // Deleting the first geoip-cn promotes the second one from skipped to new
   const afterDelete = recomputeRulesetPreviewExists(parsed.slice(1), ['geosite-ads'])
-  assert.deepEqual(afterDelete.map(i => [i.tag, i.exists]), [
-    ['geoip-cn', false],
-    ['geosite-ads', true],
-  ])
+  assert.deepEqual(
+    afterDelete.map((i) => [i.tag, i.exists]),
+    [
+      ['geoip-cn', false],
+      ['geosite-ads', true],
+    ],
+  )
 })
 
 test('QrCode URI builders encode #name fragment and guard empty client', () => {
   assert.equal(buildClientSubUrl('https://sub.example/s/', {}), '')
   assert.equal(buildSingboxProfileUrl('https://sub.example/s/', {}), '')
-  const url = buildSingboxProfileUrl('https://sub.example/s/', { subId: 'abc123', name: 'Alice #1 100% 日本' })
+  const url = buildSingboxProfileUrl('https://sub.example/s/', {
+    subId: 'abc123',
+    name: 'Alice #1 100% 日本',
+  })
   assert.equal(
     url,
     'sing-box://import-remote-profile?url=' +
@@ -240,21 +338,34 @@ test('DNS predefined row helpers avoid duplicate-key collisions, prototype pollu
 })
 
 test('TLS PEM & Reality keypair parsers reject error strings without clobbering state', () => {
-  assert.deepEqual(parseTlsPemOutput(['Failed to generate TLS keypair: bad host']), { privateKey: [], certificate: [] })
+  assert.deepEqual(parseTlsPemOutput(['Failed to generate TLS keypair: bad host']), {
+    privateKey: [],
+    certificate: [],
+  })
   const pem = parseTlsPemOutput([
-    '-----BEGIN PRIVATE KEY-----', 'KEYDATA', '-----END PRIVATE KEY-----',
-    '-----BEGIN CERTIFICATE-----', 'CERTDATA', '-----END CERTIFICATE-----',
+    '-----BEGIN PRIVATE KEY-----',
+    'KEYDATA',
+    '-----END PRIVATE KEY-----',
+    '-----BEGIN CERTIFICATE-----',
+    'CERTDATA',
+    '-----END CERTIFICATE-----',
   ])
   assert.equal(pem.privateKey.length, 3)
   assert.equal(pem.certificate.length, 3)
 
-  assert.deepEqual(
-    parseRealityKeypair(['PrivateKey: priv123', 'PublicKey: pub456']),
-    { privateKey: 'priv123', publicKey: 'pub456' },
-  )
-  assert.deepEqual(parseRealityKeypair(['Failed to generate Reality keypair']), { privateKey: '', publicKey: '' })
+  assert.deepEqual(parseRealityKeypair(['PrivateKey: priv123', 'PublicKey: pub456']), {
+    privateKey: 'priv123',
+    publicKey: 'pub456',
+  })
+  assert.deepEqual(parseRealityKeypair(['Failed to generate Reality keypair']), {
+    privateKey: '',
+    publicKey: '',
+  })
 
-  assert.equal(resolveApiUrl('api/getdb?exclude=stats', '/panel/'), '/panel/api/getdb?exclude=stats')
+  assert.equal(
+    resolveApiUrl('api/getdb?exclude=stats', '/panel/'),
+    '/panel/api/getdb?exclude=stats',
+  )
   assert.equal(resolveApiUrl('api/getdb', '/panel'), '/panel/api/getdb')
   assert.equal(resolveApiUrl('api/getdb'), './api/getdb')
   const orig = { a: [1, 2] }
@@ -266,7 +377,10 @@ test('TLS PEM & Reality keypair parsers reject error strings without clobbering 
 test('Source-level regression checks across fixed modals', () => {
   const endpoint = readModal('Endpoint.vue')
   assert.doesNotMatch(endpoint, /HttpUtils\.get\(['"]api\/keypairs['"]/)
-  assert.match(endpoint, /HttpUtils\.post\(['"]api\/keypairs['"],\s*\{\s*k:\s*['"]wireguard['"],\s*o:\s*trimmedKey\s*\}/)
+  assert.match(
+    endpoint,
+    /HttpUtils\.post\(['"]api\/keypairs['"],\s*\{\s*k:\s*['"]wireguard['"],\s*o:\s*trimmedKey\s*\}/,
+  )
   assert.doesNotMatch(endpoint, /t\(['"]error['"]\)/)
 
   const editBulk = readModal('ClientEditBulk.vue')
@@ -281,7 +395,7 @@ test('Source-level regression checks across fixed modals', () => {
   assert.match(tls, /structuredClone\(defaultOutTls\.utls\)/)
   assert.match(tls, /structuredClone\(defaultInTls\.alpn\)/)
   assert.match(tls, /structuredClone\(defaultInTls\.cipher_suites\)/)
-  assert.match(tls, /structuredClone\(defaultOutTls\.ech\)/)
+  assert.match(tls, /<EchVue\s+:i-tls="inTls"\s+:o-tls="outTls"\s*\/>/)
   assert.doesNotMatch(tls, /o:\s*this\.inTls\.server_name\s*\?\?\s*"''"/)
   assert.match(tls, /showRealityKey\s*\?\s*'text'\s*:\s*'password'/)
   assert.doesNotMatch(tls, /t\(['"]error['"]\)/)
@@ -299,7 +413,7 @@ test('Source-level regression checks across fixed modals', () => {
 
   const stats = readModal('Stats.vue')
   assert.match(stats, /stopLiveTimer\(\)/)
-  assert.match(stats, /beforeUnmount\(\)/)
+  assert.match(stats, /onBeforeUnmount\(/)
 
   const certIssue = readModal('CertIssue.vue')
   assert.match(certIssue, /finally\s*\{\s*stopTimer\(\)/)
@@ -309,5 +423,5 @@ test('Source-level regression checks across fixed modals', () => {
   assert.doesNotMatch(client, /\.sort\(\)/)
 
   const token = readModal('Token.vue')
-  assert.match(token, /await this\.loadData\(\)/)
+  assert.match(token, /await loadData\(\)/)
 })

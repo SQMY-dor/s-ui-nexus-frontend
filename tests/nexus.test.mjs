@@ -3,16 +3,47 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  nodeCardState, nodeStateColor, nodeStateKey, memPercent, cpuPercent, relativeParts,
-  displayBaseUrl, validateNode, nodePayload, isNodeLinkRemark, replicaNodeName, defaultNode,
+  nodeCardState,
+  nodeStateColor,
+  nodeStateKey,
+  memPercent,
+  cpuPercent,
+  relativeParts,
+  displayBaseUrl,
+  validateNode,
+  nodePayload,
+  isNodeLinkRemark,
+  replicaNodeName,
+  defaultNode,
 } from '../src/plugins/cluster.ts'
 import {
-  certStatusOf, certStatusColor, daysLeft, isValidDomain, isValidCertDomain, isValidEmail,
-  isAbsolutePath, targetsField, domainCovers, canDelete, panelURL, isLoopbackListen, formBool,
+  certStatusOf,
+  certStatusColor,
+  daysLeft,
+  isValidDomain,
+  isValidCertDomain,
+  isValidEmail,
+  isAbsolutePath,
+  targetsField,
+  domainCovers,
+  canDelete,
+  panelURL,
+  isLoopbackListen,
+  formBool,
 } from '../src/plugins/certs.ts'
 import { nexusMessages, nexusEnglish, deepMerge, withNexus } from '../src/locales/nexus.ts'
 
-const st = (state, extra = {}) => ({ state, latency: 12, cpu: 3.4, mem: { current: 1, total: 4 }, appVersion: 'v1', coreVersion: 'v1.13', checkedAt: 1, lastOnline: 1, ...extra })
+const st = (state, extra = {}) => ({
+  state,
+  latency: 12,
+  cpu: 3.4,
+  mem: { current: 1, total: 4 },
+  appVersion: 'v1',
+  coreVersion: 'v1.13',
+  checkedAt: 1,
+  lastOnline: 1,
+  ...extra,
+})
 
 test('node card state: disabled wins, missing snapshot is pending, unknown is offline', () => {
   assert.equal(nodeCardState({ enable: false }, st('online')), 'disabled')
@@ -57,22 +88,42 @@ test('node form validation mirrors the backend rules', () => {
   assert.ok(validateNode({ ...ok, name: ' ' }, true).includes('node.err.nameRequired'))
   assert.ok(validateNode({ ...ok, name: 'a[b]' }, true).includes('node.err.nameBrackets'))
   // a legacy bracketed name stays editable as long as it is not changed
-  assert.deepEqual(validateNode({ ...ok, name: 'a[b]', tokenSet: true, token: '' }, false, 'a[b]'), [])
+  assert.deepEqual(
+    validateNode({ ...ok, name: 'a[b]', tokenSet: true, token: '' }, false, 'a[b]'),
+    [],
+  )
   assert.ok(validateNode({ ...ok, baseUrl: 'n.example.com' }, true).includes('node.err.baseUrl'))
   assert.ok(validateNode({ ...ok, baseUrl: 'ftp://x' }, true).includes('node.err.baseUrl'))
-  assert.ok(validateNode({ ...ok, baseUrl: 'https://n.example.com/app/' }, true).includes('node.err.baseUrlPath'))
+  assert.ok(
+    validateNode({ ...ok, baseUrl: 'https://n.example.com/app/' }, true).includes(
+      'node.err.baseUrlPath',
+    ),
+  )
   assert.deepEqual(validateNode({ ...ok, baseUrl: 'https://n.example.com/' }, true), [])
   // empty token: required on new, "keep" on edit when one is stored
   assert.ok(validateNode({ ...ok, token: '' }, true).includes('node.err.tokenRequired'))
   assert.deepEqual(validateNode({ ...ok, token: '', tokenSet: true }, false, 'jp-1'), [])
-  assert.ok(validateNode({ ...ok, token: '', tokenSet: false }, false, 'jp-1').includes('node.err.tokenRequired'))
+  assert.ok(
+    validateNode({ ...ok, token: '', tokenSet: false }, false, 'jp-1').includes(
+      'node.err.tokenRequired',
+    ),
+  )
   assert.ok(validateNode({ ...ok, certPin: 'abc' }, true).includes('node.err.certPin'))
   const pin = 'AB:'.repeat(31) + 'AB'
   assert.deepEqual(validateNode({ ...ok, certPin: pin }, true), [])
 })
 
 test('node payload trims, drops server-only fields and keeps empty token for "keep"', () => {
-  const p = nodePayload({ ...defaultNode(), id: 3, name: ' n1 ', baseUrl: ' https://h:1/// ', webPath: '', token: '', tokenSet: true, status: st('online') })
+  const p = nodePayload({
+    ...defaultNode(),
+    id: 3,
+    name: ' n1 ',
+    baseUrl: ' https://h:1/// ',
+    webPath: '',
+    token: '',
+    tokenSet: true,
+    status: st('online'),
+  })
   assert.equal(p.name, 'n1')
   assert.equal(p.baseUrl, 'https://h:1')
   assert.equal(p.webPath, '/app/')
@@ -116,14 +167,33 @@ test('certificate status and colors match the server classification', () => {
 })
 
 test('domain / email / path validation rejects injection and IPs', () => {
-  for (const d of ['a.com', 'panel.example.com', 'x-1.y.co']) assert.equal(isValidDomain(d), true, d)
-  for (const d of ['', 'localhost', '1.2.3.4', '::1', 'a.com;id', 'a..com', '-a.com', 'a-.com', 'a.com/x', 'a com.x', '$(id).a.com', '*.a.com', 'a'.repeat(64) + '.com'])
+  for (const d of ['a.com', 'panel.example.com', 'x-1.y.co']) {
+    assert.equal(isValidDomain(d), true, d)
+  }
+  for (const d of [
+    '',
+    'localhost',
+    '1.2.3.4',
+    '::1',
+    'a.com;id',
+    'a..com',
+    '-a.com',
+    'a-.com',
+    'a.com/x',
+    'a com.x',
+    '$(id).a.com',
+    '*.a.com',
+    'a'.repeat(64) + '.com',
+  ]) {
     assert.equal(isValidDomain(d), false, d)
+  }
   assert.equal(isValidCertDomain('*.a.com'), true)
   assert.equal(isValidCertDomain('*.com'), false)
   assert.equal(isValidEmail(''), true)
   assert.equal(isValidEmail('me@example.com'), true)
-  for (const e of ['me', 'me@', 'a;b@x.com', 'a b@x.com', 'a@x', '$(id)@x.com']) assert.equal(isValidEmail(e), false, e)
+  for (const e of ['me', 'me@', 'a;b@x.com', 'a b@x.com', 'a@x', '$(id)@x.com']) {
+    assert.equal(isValidEmail(e), false, e)
+  }
   assert.equal(isAbsolutePath('/etc/ssl/a.pem'), true)
   assert.equal(isAbsolutePath('C:\\certs\\a.pem'), true)
   assert.equal(isAbsolutePath('certs/a.pem'), false)
@@ -147,14 +217,31 @@ test('apply helpers: targets order, wildcard coverage, delete guard, booleans', 
 })
 
 test('panel URL after restart follows TLS / nginx / port rules', () => {
-  const base = { domain: 'p.example.com', port: '2095', path: '/app/', tls: true, behindNginx: false, fallbackHost: '1.2.3.4', page: 'domains' }
+  const base = {
+    domain: 'p.example.com',
+    port: '2095',
+    path: '/app/',
+    tls: true,
+    behindNginx: false,
+    fallbackHost: '1.2.3.4',
+    page: 'domains',
+  }
   assert.equal(panelURL(base), 'https://p.example.com:2095/app/domains')
   assert.equal(panelURL({ ...base, tls: false }), 'http://p.example.com:2095/app/domains')
   assert.equal(panelURL({ ...base, port: '443' }), 'https://p.example.com/app/domains')
   assert.equal(panelURL({ ...base, behindNginx: true }), 'https://p.example.com/app/domains')
-  assert.equal(panelURL({ ...base, domain: '', tls: false, path: 'app' }), 'http://1.2.3.4:2095/app/domains')
-  assert.equal(panelURL({ ...base, domain: '', tls: false, fallbackHost: '::1' }), 'http://[::1]:2095/app/domains')
-  assert.equal(panelURL({ ...base, domain: '', tls: false, fallbackHost: '[::1]' }), 'http://[::1]:2095/app/domains')
+  assert.equal(
+    panelURL({ ...base, domain: '', tls: false, path: 'app' }),
+    'http://1.2.3.4:2095/app/domains',
+  )
+  assert.equal(
+    panelURL({ ...base, domain: '', tls: false, fallbackHost: '::1' }),
+    'http://[::1]:2095/app/domains',
+  )
+  assert.equal(
+    panelURL({ ...base, domain: '', tls: false, fallbackHost: '[::1]' }),
+    'http://[::1]:2095/app/domains',
+  )
   assert.equal(isLoopbackListen('127.0.0.1'), true)
   assert.equal(isLoopbackListen('::1'), true)
   assert.equal(isLoopbackListen('[::1]'), true)
@@ -163,8 +250,10 @@ test('panel URL after restart follows TLS / nginx / port rules', () => {
   assert.equal(isLoopbackListen('0.0.0.0'), false)
 })
 
-const keysOf = (o, prefix = '') => Object.entries(o).flatMap(([k, v]) =>
-  v && typeof v === 'object' ? keysOf(v, prefix + k + '.') : [prefix + k]).sort()
+const keysOf = (o, prefix = '') =>
+  Object.entries(o)
+    .flatMap(([k, v]) => (v && typeof v === 'object' ? keysOf(v, prefix + k + '.') : [prefix + k]))
+    .sort()
 
 test('nexus locale strings: every translation has exactly the English keys and is vue-i18n safe', () => {
   const enKeys = keysOf(nexusEnglish)
@@ -175,10 +264,17 @@ test('nexus locale strings: every translation has exactly the English keys and i
       assert.equal(typeof value, 'string', code + ':' + key)
       assert.ok(!/[@|]/.test(value), `${code}:${key} contains @ or |`)
       // placeholders only of the form {name}
-      assert.ok(!/\{[^a-zA-Z}]|\{[a-zA-Z]+[^a-zA-Z}]/.test(value), `${code}:${key} has a malformed placeholder`)
+      assert.ok(
+        !/\{[^a-zA-Z}]|\{[a-zA-Z]+[^a-zA-Z}]/.test(value),
+        `${code}:${key} has a malformed placeholder`,
+      )
       const placeholders = (value.match(/\{[a-zA-Z]+\}/g) ?? []).sort()
       const enValue = key.split('.').reduce((o, k) => o[k], nexusEnglish)
-      assert.deepEqual(placeholders, (enValue.match(/\{[a-zA-Z]+\}/g) ?? []).sort(), `${code}:${key} placeholders differ from English`)
+      assert.deepEqual(
+        placeholders,
+        (enValue.match(/\{[a-zA-Z]+\}/g) ?? []).sort(),
+        `${code}:${key} placeholders differ from English`,
+      )
     }
   }
 })
