@@ -13,14 +13,8 @@
       </v-tabs>
     </div>
 
-    <v-window v-model="tab" :touch="false">
-      <v-window-item value="settings">
-        <Settings />
-      </v-window-item>
-      <v-window-item value="tools">
-        <Tools />
-      </v-window-item>
-    </v-window>
+    <Settings v-if="tab === 'settings'" />
+    <Tools v-else-if="tab === 'tools'" />
   </div>
 </template>
 

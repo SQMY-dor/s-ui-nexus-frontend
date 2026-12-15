@@ -8,7 +8,7 @@
       :cancel-text="$t('ui.cancel')"
       confirm-color="warning"
       icon="mdi-restart"
-      :loading="loading"
+      :loading="restarting"
       @confirm="confirmRestartApp"
     />
 
@@ -36,7 +36,7 @@
             variant="text"
             size="small"
             prepend-icon="mdi-undo"
-            :disabled="!stateChange || loading"
+            :disabled="!stateChange || saving || restarting"
             @click="resetChanges"
           >
             {{ $t('reset') }}
@@ -47,8 +47,8 @@
             variant="flat"
             size="small"
             prepend-icon="mdi-content-save-outline"
-            :loading="loading"
-            :disabled="!stateChange"
+            :loading="saving"
+            :disabled="!stateChange || restarting"
             @click="save"
           >
             {{ $t('actions.save') }}
@@ -59,8 +59,8 @@
             color="warning"
             size="small"
             prepend-icon="mdi-restart"
-            :loading="loading"
-            :disabled="stateChange"
+            :loading="restarting"
+            :disabled="stateChange || saving"
             @click="restartConfirm = true"
           >
             {{ $t('actions.restartApp') }}
@@ -632,7 +632,9 @@ const DEFAULT_SETTINGS: PanelSettings = {
 
 const tab = ref('t1')
 const loading = inject<Ref<boolean>>('loading') ?? ref(false)
-const oldSettings = ref<Record<string, string>>({})
+const saving = ref(false)
+const restarting = ref(false)
+const oldSettings = ref<Record<string, string>>({ ...DEFAULT_SETTINGS })
 const showOidcSecret = ref(false)
 const restartConfirm = ref(false)
 
@@ -671,9 +673,10 @@ const resetChanges = (): void => {
 }
 
 const save = async (): Promise<void> => {
-  if (loading.value) {
+  if (loading.value || saving.value) {
     return
   }
+  saving.value = true
   loading.value = true
   try {
     const msg = await HttpUtils.post<SaveSettingsResponse>('api/save', {
@@ -694,6 +697,7 @@ const save = async (): Promise<void> => {
       }
     }
   } finally {
+    saving.value = false
     loading.value = false
   }
 }
@@ -733,9 +737,10 @@ const confirmRestartApp = async (): Promise<void> => {
 }
 
 const restartApp = async (): Promise<void> => {
-  if (loading.value) {
+  if (loading.value || restarting.value) {
     return
   }
+  restarting.value = true
   loading.value = true
   try {
     const msg = await HttpUtils.post('api/restartApp', {})
@@ -745,6 +750,7 @@ const restartApp = async (): Promise<void> => {
       window.location.replace(url)
     }
   } finally {
+    restarting.value = false
     loading.value = false
   }
 }

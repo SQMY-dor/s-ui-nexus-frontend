@@ -314,7 +314,7 @@
     </v-row>
 
     <!-- Certificates list: desktop card + table (and empty state) -->
-    <v-card :loading="certsLoading" class="mb-4" :class="{ 'd-none d-md-block': certs.length > 0 }">
+    <v-card v-if="!smAndDown || certs.length === 0" :loading="certsLoading" class="mb-4">
       <div class="sui-cert-section__head">
         <div class="d-flex align-center ga-2">
           <span class="text-subtitle-1 font-weight-semibold">{{ $t('cert.listTitle') }}</span>
@@ -496,7 +496,7 @@
     </v-card>
 
     <!-- Mobile certificate cards (top-level depth 1 to avoid nested cards) -->
-    <section v-if="certs.length > 0" class="d-md-none mb-4">
+    <section v-else class="mb-4">
       <div class="sui-section-header">
         <span>{{ $t('cert.listTitle') }}</span>
         <v-chip size="x-small" variant="outlined" color="secondary" class="sui-num">
@@ -644,8 +644,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
 import { push } from 'notivue'
+import { computed, onMounted, ref } from 'vue'
+import { useDisplay } from 'vuetify'
 import NginxProxy from '@/components/NginxProxy.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -671,6 +672,8 @@ import { HttpUtils } from '@/plugins/httputil'
 interface RenewResult {
   renewed?: boolean
 }
+
+const { smAndDown } = useDisplay()
 
 const acme = ref<AcmeStatus>({
   supported: true,

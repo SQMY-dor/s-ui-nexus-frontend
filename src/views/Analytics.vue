@@ -92,7 +92,7 @@
       <v-progress-linear v-if="loading" indeterminate color="primary" height="2" />
     </v-card>
 
-    <v-window v-model="tab" class="sui-analytics-window">
+    <v-window v-model="tab" :touch="false" class="sui-analytics-window">
       <!-- User Usage Tab -->
       <v-window-item value="usage">
         <v-row class="mb-4">
@@ -1207,11 +1207,12 @@ onMounted(() => {
 
 .sui-analytics-window {
   min-inline-size: 0;
-  overflow: visible;
+  overflow-x: clip;
 }
 
 .sui-analytics-window :deep(.v-window__container) {
   min-inline-size: 0;
+  overflow-x: clip;
 }
 
 .sui-kpi-num {

@@ -3,7 +3,7 @@
     transition="dialog-bottom-transition"
     width="100%"
     max-width="880"
-    @after-enter="updateData(id)"
+    @after-enter="onAfterEnter"
   >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
@@ -598,16 +598,27 @@ async function saveChanges(): Promise<void> {
   }
 }
 
+function onAfterEnter(): void {
+  if (props.id > 0) {
+    updateData(props.id)
+  }
+}
+
 watch(
   () => props.visible,
   (newValue) => {
     if (newValue) {
-      loading.value = true
+      if (props.id > 0) {
+        loading.value = true
+      } else {
+        updateData(0)
+      }
     } else {
       loadSeq.value++
       loading.value = false
     }
   },
+  { flush: 'sync' },
 )
 </script>
 

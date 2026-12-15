@@ -78,23 +78,23 @@
           </div>
         </div>
 
+        <v-alert
+          v-if="alert"
+          :text="$t('noData')"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-3"
+        />
+
         <div id="container" class="sui-chart-wrap">
           <v-skeleton-loader v-if="loading && !loaded" class="mx-auto" type="image" height="300" />
-          <template v-else>
-            <v-alert
-              v-if="alert"
-              :text="$t('noData')"
-              type="warning"
-              variant="tonal"
-              density="compact"
-            />
-            <LineChart
-              v-if="loaded"
-              :key="chartThemeKey"
-              :data="chartData"
-              :options="chartOptions"
-            />
-          </template>
+          <LineChart
+            v-else-if="loaded"
+            :key="chartThemeKey"
+            :data="chartData"
+            :options="chartOptions"
+          />
         </div>
       </div>
 
@@ -395,16 +395,16 @@ const loadData = async (): Promise<void> => {
     if (seq !== requestSeq || !isOpen.value) {
       return
     }
-    if (data.success && data.obj) {
+    if (data.success) {
       const obj = Array.isArray(data.obj) ? data.obj : []
       const locale = dateLocale()
       const now = Date.now()
       const bucketed = bucketTrafficStats(obj, now, requestLimit, 360)
       chartLabels.value = bucketed.stepTimes.map((step) => formatLabel(step, locale))
-      uplinkData.value = bucketed.uplinkData
-      downlinkData.value = bucketed.downlinkData
+      uplinkData.value = obj.length > 0 ? bucketed.uplinkData : bucketed.stepTimes.map(() => 0)
+      downlinkData.value = obj.length > 0 ? bucketed.downlinkData : bucketed.stepTimes.map(() => 0)
       loaded.value = true
-      alert.value = false
+      alert.value = obj.length === 0
     } else {
       alert.value = true
       loaded.value = false

@@ -39,7 +39,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     title: 'navigation.network',
     items: [
-      { title: 'pages.outbounds', icon: 'mdi-logout-variant', path: '/outbounds' },
+      { title: 'pages.outbounds', icon: 'mdi-export', path: '/outbounds' },
       { title: 'pages.endpoints', icon: 'mdi-vpn', path: '/endpoints' },
       { title: 'pages.config', icon: 'mdi-routes', path: '/config' },
     ],
