@@ -2,19 +2,15 @@
   <v-card subtitle="ShadowTls">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-select
-          hide-details
-          :items="[1,2,3]"
-          :label="$t('version')"
-          v-model="version">
-        </v-select>
+        <v-select v-model="version" hide-details :items="[1, 2, 3]" :label="$t('version')" />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="version > 1">
+      <v-col v-if="version > 1" cols="12" sm="6" md="4">
         <v-text-field
+          v-model="model.password"
           :label="$t('types.pw')"
           :type="showPassword ? 'text' : 'password'"
           hide-details
-          v-model="data.password">
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -32,27 +28,31 @@
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { type Outbound, type ShadowTLS } from '@/types/outbounds'
 
-export default {
-  props: ['data'],
-  data() {
-    return {
-      showPassword: false,
+const props = defineProps<{
+  data?: Outbound | ShadowTLS
+}>()
+
+const model = computed<ShadowTLS>(() => (props.data ?? {}) as ShadowTLS)
+const showPassword = ref(false)
+
+const version = computed<1 | 2 | 3>({
+  get() {
+    return model.value.version ?? 3
+  },
+  set(v: 1 | 2 | 3) {
+    if (!props.data) {
+      return
+    }
+    model.value.version = v
+    if (v === 1) {
+      delete model.value.password
+    } else if (model.value.password === undefined) {
+      model.value.password = ''
     }
   },
-  computed: {
-    version: {
-      get() { return this.$props.data?.version ?? 3 },
-      set(v: number) {
-        this.$props.data.version = v
-        if (v == 1) {
-          delete this.$props.data.password
-        } else if (this.$props.data.password === undefined) {
-          this.$props.data.password = ""
-        }
-      }
-    },
-  }
-}
+})
 </script>

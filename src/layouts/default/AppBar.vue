@@ -2,6 +2,7 @@
   <v-app-bar flat elevation="0" height="56" class="sui-topbar px-2 px-sm-3">
     <v-btn
       v-if="props.isMobile"
+      type="button"
       icon="mdi-menu"
       variant="text"
       size="small"
@@ -10,6 +11,7 @@
     />
     <v-btn
       v-else
+      type="button"
       :icon="props.rail ? 'mdi-menu' : 'mdi-menu-open'"
       variant="text"
       size="small"
@@ -21,7 +23,9 @@
 
     <div class="sui-topbar-heading d-flex align-center ms-1">
       <template v-if="navMatch">
-        <span class="sui-topbar-group text-body-2 text-medium-emphasis d-none d-sm-inline text-truncate">
+        <span
+          class="sui-topbar-group text-body-2 text-medium-emphasis d-none d-sm-inline text-truncate"
+        >
           {{ $t(navMatch.groupTitle) }}
         </span>
         <v-icon
@@ -40,14 +44,15 @@
       <v-menu location="bottom end">
         <template #activator="{ props: activatorProps }">
           <v-btn
+            type="button"
             icon
             variant="text"
             size="small"
             v-bind="activatorProps"
-            :aria-label="currentLangTitle"
-            :title="currentLangTitle"
+            :aria-label="localeAriaLabel"
+            :title="currentLanguageTitle"
           >
-            <v-icon icon="mdi-translate" size="20" />
+            <v-icon icon="mdi-translate" size="20" aria-hidden="true" />
           </v-btn>
         </template>
         <v-list density="compact" nav min-width="160">
@@ -57,11 +62,11 @@
             :active="isActiveLocale(lang.value)"
             color="primary"
             rounded="md"
-            @click="changeLocale(lang.value)"
+            @click="onSelectLocale(lang.value)"
           >
             <v-list-item-title>{{ lang.title }}</v-list-item-title>
             <template v-if="isActiveLocale(lang.value)" #append>
-              <v-icon icon="mdi-check" size="16" />
+              <v-icon icon="mdi-check" size="16" aria-hidden="true" />
             </template>
           </v-list-item>
         </v-list>
@@ -70,29 +75,30 @@
       <v-menu location="bottom end">
         <template #activator="{ props: activatorProps }">
           <v-btn
+            type="button"
             icon
             variant="text"
             size="small"
             v-bind="activatorProps"
             :aria-label="themeAriaLabel"
-            :title="$t(`theme.${selectedTheme}`)"
+            :title="$t(`theme.${mode}`)"
           >
-            <v-icon :icon="currentThemeIcon" size="20" />
+            <v-icon :icon="themeIcon" size="20" aria-hidden="true" />
           </v-btn>
         </template>
         <v-list density="compact" nav min-width="160">
           <v-list-item
-            v-for="th in themes"
+            v-for="th in themeOptions"
             :key="th.value"
             :prepend-icon="th.icon"
-            :active="selectedTheme === th.value"
+            :active="mode === th.value"
             color="primary"
             rounded="md"
-            @click="changeTheme(th.value)"
+            @click="onSelectTheme(th.value)"
           >
             <v-list-item-title>{{ $t(`theme.${th.value}`) }}</v-list-item-title>
-            <template v-if="selectedTheme === th.value" #append>
-              <v-icon icon="mdi-check" size="16" />
+            <template v-if="mode === th.value" #append>
+              <v-icon icon="mdi-check" size="16" aria-hidden="true" />
             </template>
           </v-list-item>
         </v-list>
@@ -101,18 +107,19 @@
   </v-app-bar>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { useLocale, useRtl, useTheme } from 'vuetify'
-import { languages } from '@/locales'
+import { useLocale, useTheme, type ThemeMode } from '@/composables'
 import { findNavMatch } from './navigation'
 
-const props = defineProps<{
+interface Props {
   isMobile: boolean
   rail: boolean
-}>()
+}
+
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   toggleDrawer: []
@@ -120,78 +127,54 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
-const { locale: i18nLocale, t } = useI18n()
-const vuetifyLocale = useLocale()
-const { isRtl } = useRtl()
-const theme = useTheme()
+const { t } = useI18n()
+const { mode, themeIcon, setTheme } = useTheme()
+const { isRtl, languages, currentLanguageTitle, changeLocale, isActiveLocale } = useLocale()
 
-const navMatch = computed(() => findNavMatch(route.path))
-const pageTitle = computed(() => {
-  if (route.name) return t(String(route.name))
-  if (navMatch.value) return t(navMatch.value.itemTitle)
-  return ''
-})
-
-const currentLangTitle = computed(() => {
-  const match = languages.find((lang) => lang.value === i18nLocale.value)
-  return match?.title ?? 'Language'
-})
-
-const changeLocale = (l: string) => {
-  if (i18nLocale.value === l) return
-  i18nLocale.value = l
-  vuetifyLocale.current.value = l
-  try {
-    localStorage.setItem('locale', l)
-  } catch {
-    // Ignore storage write failures in restricted contexts
-  }
-  window.location.reload()
-}
-
-const isActiveLocale = (l: string) => i18nLocale.value === l
-
-const themes = [
+const themeOptions: ReadonlyArray<{ readonly value: ThemeMode; readonly icon: string }> = [
   { value: 'light', icon: 'mdi-white-balance-sunny' },
   { value: 'dark', icon: 'mdi-weather-night' },
   { value: 'system', icon: 'mdi-laptop' },
-] as const
+]
 
-const selectedTheme = computed<'light' | 'dark' | 'system'>(() => {
-  if (theme.isSystem.value) return 'system'
-  return theme.name.value === 'dark' ? 'dark' : 'light'
-})
+const navMatch = computed(() => findNavMatch(route.path))
 
-const themeAriaLabel = computed(() => `Theme: ${t(`theme.${selectedTheme.value}`)}`)
-
-const currentThemeIcon = computed(() => {
-  if (selectedTheme.value === 'light') return 'mdi-white-balance-sunny'
-  if (selectedTheme.value === 'dark') return 'mdi-weather-night'
-  return 'mdi-theme-light-dark'
-})
-
-const changeTheme = (th: 'light' | 'dark' | 'system') => {
-  theme.change(th)
-  try {
-    localStorage.setItem('theme', th)
-  } catch {
-    // Ignore storage write failures in restricted contexts
+const pageTitle = computed<string>(() => {
+  if (route.name) {
+    return t(String(route.name))
   }
+  if (navMatch.value) {
+    return t(navMatch.value.itemTitle)
+  }
+  return ''
+})
+
+const localeAriaLabel = computed<string>(() => `Language: ${currentLanguageTitle.value}`)
+const themeAriaLabel = computed<string>(() => `Theme: ${t(`theme.${mode.value}`)}`)
+
+const onSelectLocale = async (code: string): Promise<void> => {
+  if (isActiveLocale(code)) {
+    return
+  }
+  await changeLocale(code)
+}
+
+const onSelectTheme = (next: ThemeMode): void => {
+  setTheme(next)
 }
 </script>
 
 <style scoped>
 .sui-topbar.v-app-bar.v-toolbar {
   background: var(--sui-topbar-bg);
-  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block-end: 1px solid var(--sui-hairline);
   box-shadow: none;
 }
 
 .sui-topbar-heading {
   gap: 2px;
-  min-width: 0;
+  min-inline-size: 0;
   flex: 0 1 auto;
   overflow: hidden;
 }

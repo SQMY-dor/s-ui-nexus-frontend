@@ -1,6 +1,9 @@
 <template>
   <header class="sui-page-header">
-    <div v-if="props.title || props.subtitle || props.count !== undefined" class="sui-page-header__heading">
+    <div
+      v-if="props.title || props.subtitle || props.count !== undefined"
+      class="sui-page-header__heading"
+    >
       <div v-if="props.title || props.count !== undefined" class="sui-page-header__title-row">
         <h1 v-if="props.title" class="sui-page-header__title">{{ props.title }}</h1>
         <v-chip
@@ -18,7 +21,10 @@
       </p>
     </div>
 
-    <div v-if="props.searchable || $slots.prepend || $slots.actions" class="sui-page-header__controls">
+    <div
+      v-if="props.searchable || $slots.prepend || $slots.actions"
+      class="sui-page-header__controls"
+    >
       <div v-if="$slots.prepend" class="sui-page-header__prepend">
         <slot name="prepend" />
       </div>
@@ -73,9 +79,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const resolvedPlaceholder = computed(() => props.searchPlaceholder || t('ui.searchPlaceholder'))
+const resolvedPlaceholder = computed<string>(
+  () => props.searchPlaceholder || t('ui.searchPlaceholder'),
+)
 
-const onSearchUpdate = (value: string | null) => {
+const onSearchUpdate = (value: string | null): void => {
   emit('update:search', value ?? '')
 }
 </script>
@@ -86,12 +94,12 @@ const onSearchUpdate = (value: string | null) => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
-  margin-bottom: 16px;
+  gap: var(--sui-space-3, 12px) var(--sui-space-4, 16px);
+  margin-block-end: var(--sui-space-4, 16px);
 }
 
 .sui-page-header__heading {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
@@ -99,7 +107,7 @@ const onSearchUpdate = (value: string | null) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-page-header__title {
@@ -112,7 +120,8 @@ const onSearchUpdate = (value: string | null) => {
 }
 
 .sui-page-header__subtitle {
-  margin: 4px 0 0;
+  margin-block: var(--sui-space-1, 4px) 0;
+  margin-inline: 0;
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -121,8 +130,8 @@ const onSearchUpdate = (value: string | null) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  max-width: 100%;
+  gap: var(--sui-space-2, 8px);
+  max-inline-size: 100%;
 }
 
 .sui-page-header__prepend,
@@ -130,30 +139,30 @@ const onSearchUpdate = (value: string | null) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-page-header__search {
-  width: 240px;
-  max-width: 100%;
+  inline-size: 240px;
+  max-inline-size: 100%;
 }
 
-@media (max-width: 599.98px) {
+@media (width < 600px) {
   .sui-page-header {
     align-items: stretch;
   }
 
   .sui-page-header__controls {
-    width: 100%;
+    inline-size: 100%;
   }
 
   .sui-page-header__search {
     flex: 1 1 100%;
-    width: 100%;
+    inline-size: 100%;
   }
 
   .sui-page-header__actions {
-    width: 100%;
+    inline-size: 100%;
     justify-content: flex-end;
   }
 }

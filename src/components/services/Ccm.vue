@@ -3,65 +3,120 @@
     <v-row>
       <v-col cols="12" sm="6">
         <v-text-field
+          v-model="data.credential_path"
           :label="$t('types.ccm.credentialPath')"
           hide-details
-          v-model="data.credential_path">
-        </v-text-field>
+        />
       </v-col>
       <v-col cols="12" sm="6">
-        <v-text-field
-          :label="$t('types.ccm.usagesPath')"
-          hide-details
-          v-model="data.usages_path">
-        </v-text-field>
+        <v-text-field v-model="data.usages_path" :label="$t('types.ccm.usagesPath')" hide-details />
       </v-col>
       <v-col cols="12" sm="6">
         <v-select
+          v-model="data.detour"
           :label="$t('dial.detourText')"
-          hide-details
           :items="outTags"
-          v-model="data.detour">
-        </v-select>
+          hide-details
+        />
       </v-col>
     </v-row>
-    <v-card-title>
-      {{ $t('types.ccm.users') }}
-      <v-chip color="primary" density="compact" variant="elevated" @click="addUser"><v-icon icon="mdi-plus" /></v-chip>
+    <v-card-title class="sui-service-header">
+      <span>{{ $t('types.ccm.users') }}</span>
+      <v-btn
+        type="button"
+        color="primary"
+        variant="tonal"
+        size="small"
+        icon="mdi-plus"
+        :aria-label="$t('actions.add')"
+        @click="addUser"
+      />
     </v-card-title>
-    <v-card v-for="(user, index) in (data.users || [])" :key="index" class="border" style="margin: 4px; padding: 8px;" rounded="xl">
-      <v-row>
-        <v-col cols="auto" align-self="center">
-          <v-icon @click="delUser(index)" color="error" icon="mdi-delete" />
+    <v-card
+      v-for="(user, index) in data.users ?? []"
+      :key="index"
+      class="sui-service-item border"
+      rounded="lg"
+    >
+      <v-row align="center">
+        <v-col cols="auto">
+          <v-btn
+            type="button"
+            color="error"
+            variant="text"
+            size="small"
+            icon="mdi-delete-outline"
+            :aria-label="$t('actions.del')"
+            @click="delUser(index)"
+          />
         </v-col>
         <v-col cols="12" sm="4">
-          <v-text-field :label="$t('types.ccm.userName')" hide-details v-model="user.name" />
+          <v-text-field v-model="user.name" :label="$t('types.ccm.userName')" hide-details />
         </v-col>
         <v-col cols="12" sm="6">
-          <v-text-field :label="$t('types.ccm.userToken')" hide-details type="password" v-model="user.token" />
+          <v-text-field
+            v-model="user.token"
+            :label="$t('types.ccm.userToken')"
+            type="password"
+            hide-details
+          />
         </v-col>
       </v-row>
     </v-card>
   </v-card>
 </template>
 
-<script lang="ts">
-import Data from '@/store/modules/data'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useDataStore } from '@/store/modules/data'
 
-export default {
-  props: ['data'],
-  computed: {
-    outTags() {
-      return [...Data().outbounds?.map((o: any) => o.tag) ?? [], ...Data().endpoints?.map((e: any) => e.tag) ?? []]
-    },
-  },
-  methods: {
-    addUser() {
-      if (!this.$props.data.users) this.$props.data.users = []
-      this.$props.data.users.push({ name: '', token: '' })
-    },
-    delUser(i: number | string) {
-      this.$props.data.users?.splice(Number(i), 1)
-    },
-  },
+interface CcmUser {
+  name: string
+  token: string
+}
+
+interface CcmServiceData {
+  credential_path?: string
+  usages_path?: string
+  detour?: string
+  users?: CcmUser[]
+}
+
+const props = defineProps<{
+  data: CcmServiceData
+}>()
+
+const dataStore = useDataStore()
+
+const outTags = computed<string[]>(() =>
+  [...dataStore.outbounds.map((o) => o.tag), ...dataStore.endpoints.map((e) => e.tag)].filter(
+    (tag): tag is string => typeof tag === 'string',
+  ),
+)
+
+const addUser = (): void => {
+  if (!props.data.users) {
+    props.data.users = []
+  }
+  props.data.users.push({ name: '', token: '' })
+}
+
+const delUser = (index: number): void => {
+  props.data.users?.splice(index, 1)
 }
 </script>
+
+<style scoped>
+.sui-service-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sui-service-item {
+  margin-block: 4px;
+  margin-inline: 4px;
+  padding-block: 8px;
+  padding-inline: 8px;
+}
+</style>

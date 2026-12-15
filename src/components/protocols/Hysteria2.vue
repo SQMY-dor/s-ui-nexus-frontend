@@ -1,37 +1,43 @@
 <template>
   <v-card subtitle="Hysteria2">
     <v-row>
-      <v-col cols="12" sm="6" md="4" v-if="direction == 'in'">
-        <v-switch v-model="data.ignore_client_bandwidth" color="primary" :label="$t('types.hy.ignoreBw')" hide-details></v-switch>
+      <v-col v-if="direction === 'in'" cols="12" sm="6" md="4">
+        <v-switch
+          v-model="model.ignore_client_bandwidth"
+          color="primary"
+          :label="$t('types.hy.ignoreBw')"
+          hide-details
+        />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="!data.ignore_client_bandwidth">
+      <v-col v-if="!model.ignore_client_bandwidth" cols="12" sm="6" md="4">
         <v-text-field
-        :label="$t('stats.upload')"
-        hide-details
-        type="number"
-        :suffix="$t('stats.Mbps')"
-        min="0"
-        v-model.number="up_mbps">
-        </v-text-field>
+          v-model.number="upMbps"
+          :label="$t('stats.upload')"
+          hide-details
+          type="number"
+          :suffix="$t('stats.Mbps')"
+          min="0"
+        />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="!data.ignore_client_bandwidth">
+      <v-col v-if="!model.ignore_client_bandwidth" cols="12" sm="6" md="4">
         <v-text-field
-        :label="$t('stats.download')"
-        hide-details
-        type="number"
-        :suffix="$t('stats.Mbps')"
-        min="0"
-        v-model.number="down_mbps">
-        </v-text-field>
+          v-model.number="downMbps"
+          :label="$t('stats.download')"
+          hide-details
+          type="number"
+          :suffix="$t('stats.Mbps')"
+          min="0"
+        />
       </v-col>
     </v-row>
     <v-row>
-      <v-col cols="12" sm="6" md="4" v-if="data.obfs != undefined">
-      <v-text-field
-        :label="$t('types.hy.obfs')"
-        :type="showObfs ? 'text' : 'password'"
-        hide-details
-        v-model="data.obfs.password">
+      <v-col v-if="model.obfs !== undefined" cols="12" sm="6" md="4">
+        <v-text-field
+          v-model="model.obfs.password"
+          :label="$t('types.hy.obfs')"
+          :type="showObfs ? 'text' : 'password'"
+          hide-details
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -46,68 +52,69 @@
         </v-text-field>
       </v-col>
     </v-row>
-    <template v-if="direction == 'in'">
-      <v-card subtitle="Hysteria2 Masquerade" v-if="data.masquerade != undefined">
+    <template v-if="direction === 'in'">
+      <v-card v-if="model.masquerade !== undefined" subtitle="Hysteria2 Masquerade">
         <v-row>
           <v-col cols="12" sm="6" md="4">
-            <v-select v-model="masqueradeType" hide-details :label="$t('type')" :items="masqTypes"></v-select>
+            <v-select
+              v-model="masqueradeType"
+              hide-details
+              :label="$t('type')"
+              :items="masqTypes"
+            />
           </v-col>
-          <v-col cols="12" sm="8" v-if="masqueradeType == ''">
+          <v-col v-if="masqueradeType === ''" cols="12" sm="8">
             <v-text-field
-            label="HTTP3 server on auth fails"
-            placeholder="file:///var/www | http://127.0.0.1:8080"
-            v-model="data.masquerade"
-            hide-details>
-            </v-text-field>
+              v-model="masqueradeString"
+              label="HTTP3 server on auth fails"
+              placeholder="file:///var/www | http://127.0.0.1:8080"
+              hide-details
+            />
           </v-col>
-          <v-col cols="12" sm="8" v-if="masqueradeType == 'file'">
+          <v-col v-if="masqueradeType === 'file' && masqueradeObj" cols="12" sm="8">
             <v-text-field
-            label="File server root directory"
-            placeholder="/var/www"
-            v-model="data.masquerade.directory"
-            hide-details>
-            </v-text-field>
+              v-model="masqueradeObj.directory"
+              label="File server root directory"
+              placeholder="/var/www"
+              hide-details
+            />
           </v-col>
-          <v-col cols="12" sm="6" md="4" v-if="masqueradeType == 'string'">
+          <v-col v-if="masqueradeType === 'string' && masqueradeObj" cols="12" sm="6" md="4">
             <v-text-field
-            label="HTTP Code"
-            type="number"
-            min="100"
-            max="599"
-            v-model.number="data.masquerade.status_code"
-            hide-details>
-            </v-text-field>
+              v-model.number="masqueradeObj.status_code"
+              label="HTTP Code"
+              type="number"
+              min="100"
+              max="599"
+              hide-details
+            />
           </v-col>
         </v-row>
-        <v-row v-if="masqueradeType == 'proxy'">
+        <v-row v-if="masqueradeType === 'proxy' && masqueradeObj">
           <v-col cols="12" sm="6">
             <v-text-field
-            label="Target URL"
-            placeholder="http://example.com:8080"
-            v-model="data.masquerade.url"
-            hide-details>
-            </v-text-field>
+              v-model="masqueradeUrl"
+              label="Target URL"
+              placeholder="http://example.com:8080"
+              hide-details
+            />
           </v-col>
           <v-col cols="12" sm="6" md="4">
             <v-switch
-            label="Rewrite Host"
-            v-model="data.masquerade.rewrite_host"
-            color="primary"
-            hide-details>
-            </v-switch>
+              v-model="masqueradeRewriteHost"
+              label="Rewrite Host"
+              color="primary"
+              hide-details
+            />
           </v-col>
         </v-row>
-        <template v-if="masqueradeType == 'string'">
+        <template v-if="masqueradeType === 'string' && masqueradeObj">
           <v-row>
             <v-col cols="12" sm="8">
-              <v-text-field
-              label="Content"
-              v-model="data.masquerade.content"
-              hide-details>
-              </v-text-field>
+              <v-text-field v-model="masqueradeObj.content" label="Content" hide-details />
             </v-col>
           </v-row>
-          <Headers :data="data.masquerade" />
+          <Headers :data="masqueradeObj" />
         </template>
       </v-card>
     </template>
@@ -115,10 +122,11 @@
       <v-row>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
-          :label="$t('types.pw')"
-          :type="showPassword ? 'text' : 'password'"
-          hide-details
-          v-model="data.password">
+            v-model="model.password"
+            :label="$t('types.pw')"
+            :type="showPassword ? 'text' : 'password'"
+            hide-details
+          >
             <template #append-inner>
               <v-btn
                 type="button"
@@ -133,44 +141,56 @@
           </v-text-field>
         </v-col>
         <v-col cols="12" sm="6" md="4">
-          <Network :data="data" />
+          <Network :data="model" />
         </v-col>
-        <v-col cols="12" sm="8" v-if="optionMPort">
+        <v-col v-if="optionMPort" cols="12" sm="8">
           <v-text-field
+            v-model="serverPorts"
             :label="$t('rule.portRange') + ' ' + $t('commaSeparated')"
-            v-model="server_ports">
-          </v-text-field>
+          />
         </v-col>
-        <v-col cols="12" sm="6" md="4" v-if="optionMPort">
+        <v-col v-if="optionMPort" cols="12" sm="6" md="4">
           <v-text-field
+            v-model.number="hopInterval"
             :label="$t('ruleset.interval')"
             type="number"
             min="0"
             :suffix="$t('date.s')"
-            v-model.number="hop_interval">
-          </v-text-field>
+          />
         </v-col>
       </v-row>
     </template>
     <v-card-actions>
-      <v-spacer></v-spacer>
+      <v-spacer />
       <v-menu v-model="menu" :close-on-content-click="false" location="start">
-        <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" hide-details variant="tonal">{{ $t('types.hy.hy2Options') }}</v-btn>
+        <template #activator="{ props: activatorProps }">
+          <v-btn type="button" v-bind="activatorProps" variant="tonal">
+            {{ $t('types.hy.hy2Options') }}
+          </v-btn>
         </template>
         <v-card>
           <v-list>
             <v-list-item>
-              <v-switch v-model="optionObfs" color="primary" :label="$t('types.hy.obfs')" hide-details></v-switch>
+              <v-switch
+                v-model="optionObfs"
+                color="primary"
+                :label="$t('types.hy.obfs')"
+                hide-details
+              />
             </v-list-item>
-            <template v-if="direction == 'in'">
+            <template v-if="direction === 'in'">
               <v-list-item>
-                <v-switch v-model="optionMasq" color="primary" label="Masquerade" hide-details></v-switch>
+                <v-switch v-model="optionMasq" color="primary" label="Masquerade" hide-details />
               </v-list-item>
             </template>
             <template v-else>
               <v-list-item>
-                <v-switch v-model="optionMPort" color="primary" :label="$t('rule.portRange')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionMPort"
+                  color="primary"
+                  :label="$t('rule.portRange')"
+                  hide-details
+                />
               </v-list-item>
             </template>
           </v-list>
@@ -180,71 +200,200 @@
   </v-card>
 </template>
 
-<script lang="ts">
-import Network from '@/components/Network.vue'
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Headers from '@/components/Headers.vue'
+import Network from '@/components/Network.vue'
+import { type Inbound } from '@/types/inbounds'
+import { type Outbound } from '@/types/outbounds'
 import { formatDuration, parseDuration } from '../helpers'
 
-export default {
-  props: ['direction', 'data'],
-  data() {
-    return {
-      menu: false,
-      showObfs: false,
-      showPassword: false,
-    }
-  },
-  computed: {
-    masqTypes() {
-      return [
-        { title: this.$t('rule.simple'), value: '' },
-        { title: "File server", value: "file" },
-        { title: "Reverse Proxy", value: "proxy" },
-        { title: "Fixed response", value: "string" },
-      ]
-    },
-    down_mbps: {
-      get() { return this.$props.data.down_mbps?? 0 },
-      set(v:number) { this.$props.data.down_mbps = Number.isFinite(v) && v > 0 ? v : undefined }
-    },
-    up_mbps: {
-      get() { return this.$props.data.up_mbps?? 0 },
-      set(v:number) { this.$props.data.up_mbps = Number.isFinite(v) && v > 0 ? v : undefined }
-    },
-    server_ports: {
-      get(): string { return this.$props.data.server_ports?.join(',') ?? '' },
-      set(v:string) { this.$props.data.server_ports = v.length > 0 ? v.split(',') : [] }
-    },
-    masqueradeType: {
-      get() {
-        const m = this.$props.data.masquerade
-        return m && typeof m === 'object' ? m.type ?? '' : ''
-      },
-      set(v:string) {
-        if (v == '') {
-          this.$props.data.masquerade = ''
-        } else {
-          this.$props.data.masquerade = { type: v }
-        }
-      }
-    },
-    hop_interval: {
-      get() { return parseDuration(this.$props.data.hop_interval, 's', 0) },
-      set(v:number) { this.$props.data.hop_interval = formatDuration(v, 's', 1) }
-    },
-    optionObfs: {
-      get(): boolean { return this.$props.data.obfs != undefined },
-      set(v:boolean) { this.$props.data.obfs = v ? { type: "salamander", password: "" } : undefined }
-    },
-    optionMasq: {
-      get(): boolean { return this.$props.data.masquerade != undefined },
-      set(v:boolean) { this.$props.data.masquerade = v ? "" : undefined }
-    },
-    optionMPort: {
-      get(): boolean { return this.$props.data.server_ports != undefined },
-      set(v:boolean) { this.$props.data.server_ports = v ? [] : undefined }
-    }
-  },
-  components: { Network, Headers }
+interface Hysteria2MasqueradeConfig {
+  type: string
+  directory?: string
+  url?: string
+  rewrite_host?: boolean
+  status_code?: number
+  headers?: Record<string, string>
+  content?: string
 }
+
+interface Hysteria2Model {
+  up_mbps?: number
+  down_mbps?: number
+  obfs?: {
+    type?: 'salamander'
+    password: string
+  }
+  ignore_client_bandwidth?: boolean
+  masquerade?: string | Hysteria2MasqueradeConfig
+  password?: string
+  network?: 'udp' | 'tcp'
+  server_ports?: string[]
+  hop_interval?: string
+}
+
+const props = defineProps<{
+  data?: Inbound | Outbound | Hysteria2Model
+  direction?: 'in' | 'out' | string
+}>()
+
+const { t } = useI18n()
+
+const model = computed<Hysteria2Model>(() => (props.data ?? {}) as Hysteria2Model)
+const menu = ref(false)
+const showObfs = ref(false)
+const showPassword = ref(false)
+
+const masqTypes = computed(() => [
+  { title: t('rule.simple'), value: '' },
+  { title: 'File server', value: 'file' },
+  { title: 'Reverse Proxy', value: 'proxy' },
+  { title: 'Fixed response', value: 'string' },
+])
+
+const masqueradeObj = computed<Hysteria2MasqueradeConfig | null>(() => {
+  const m = model.value.masquerade
+  return m && typeof m === 'object' ? m : null
+})
+
+const masqueradeString = computed<string>({
+  get() {
+    return typeof model.value.masquerade === 'string' ? model.value.masquerade : ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    model.value.masquerade = v
+  },
+})
+
+const masqueradeUrl = computed<string>({
+  get() {
+    return masqueradeObj.value?.url ?? ''
+  },
+  set(v: string) {
+    if (!masqueradeObj.value) {
+      return
+    }
+    masqueradeObj.value.url = v
+  },
+})
+
+const masqueradeRewriteHost = computed<boolean>({
+  get() {
+    return Boolean(masqueradeObj.value?.rewrite_host)
+  },
+  set(v: boolean) {
+    if (!masqueradeObj.value) {
+      return
+    }
+    masqueradeObj.value.rewrite_host = v
+  },
+})
+
+const downMbps = computed<number>({
+  get() {
+    return model.value.down_mbps ?? 0
+  },
+  set(v: number | string) {
+    if (!props.data) {
+      return
+    }
+    const n = typeof v === 'number' ? v : Number(v)
+    model.value.down_mbps = Number.isFinite(n) && n > 0 ? n : undefined
+  },
+})
+
+const upMbps = computed<number>({
+  get() {
+    return model.value.up_mbps ?? 0
+  },
+  set(v: number | string) {
+    if (!props.data) {
+      return
+    }
+    const n = typeof v === 'number' ? v : Number(v)
+    model.value.up_mbps = Number.isFinite(n) && n > 0 ? n : undefined
+  },
+})
+
+const serverPorts = computed<string>({
+  get() {
+    return model.value.server_ports?.join(',') ?? ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    model.value.server_ports = v.length > 0 ? v.split(',') : []
+  },
+})
+
+const masqueradeType = computed<string>({
+  get() {
+    const m = model.value.masquerade
+    return m && typeof m === 'object' ? (m.type ?? '') : ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    if (v === '') {
+      model.value.masquerade = ''
+    } else {
+      model.value.masquerade = { type: v }
+    }
+  },
+})
+
+const hopInterval = computed<number>({
+  get() {
+    return parseDuration(model.value.hop_interval, 's', 0)
+  },
+  set(v: number | string) {
+    if (!props.data) {
+      return
+    }
+    model.value.hop_interval = formatDuration(v, 's', 1)
+  },
+})
+
+const optionObfs = computed<boolean>({
+  get() {
+    return model.value.obfs !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.obfs = v ? { type: 'salamander', password: '' } : undefined
+  },
+})
+
+const optionMasq = computed<boolean>({
+  get() {
+    return model.value.masquerade !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.masquerade = v ? '' : undefined
+  },
+})
+
+const optionMPort = computed<boolean>({
+  get() {
+    return model.value.server_ports !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.server_ports = v ? [] : undefined
+  },
+})
 </script>

@@ -1,9 +1,9 @@
 <template>
   <div class="sui-access-page">
     <TlsVue
+      :id="modal.id"
       v-model="modal.visible"
       :visible="modal.visible"
-      :id="modal.id"
       :data="modal.data"
       @close="closeModal"
       @save="saveModal"
@@ -24,13 +24,14 @@
     </ConfirmDialog>
 
     <PageHeader
+      v-model:search="searchQuery"
       :title="$t('pages.tls')"
       :count="filteredTlsConfigs.length"
       searchable
-      v-model:search="searchQuery"
     >
       <template #actions>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -60,14 +61,7 @@
     />
 
     <v-row v-else>
-      <v-col
-        v-for="item in filteredTlsConfigs"
-        :key="item.id"
-        cols="12"
-        sm="6"
-        md="4"
-        xl="3"
-      >
+      <v-col v-for="item in filteredTlsConfigs" :key="item.id" cols="12" sm="6" md="4" xl="3">
         <v-card class="sui-resource-card sui-tls-card d-flex flex-column h-100">
           <div class="sui-tls-card__header">
             <div class="sui-tls-card__title-group">
@@ -81,10 +75,14 @@
                 <v-icon
                   :icon="isReality(item) ? 'mdi-shield-key-outline' : 'mdi-certificate-outline'"
                   size="18"
+                  aria-hidden="true"
                 />
               </v-avatar>
               <div class="sui-tls-card__heading">
-                <div class="sui-tls-card__name font-weight-semibold text-truncate" :title="item.name">
+                <div
+                  class="sui-tls-card__name font-weight-semibold text-truncate"
+                  :title="item.name"
+                >
                   {{ item.name }}
                 </div>
                 <div
@@ -149,7 +147,11 @@
 
               <div v-if="isReality(item) && realityHandshake(item)" class="sui-kv-row">
                 <dt class="sui-kv-label">{{ $t('types.shdwTls.hs') }}</dt>
-                <dd class="sui-kv-value sui-mono text-truncate" dir="ltr" :title="realityHandshake(item)">
+                <dd
+                  class="sui-kv-value sui-mono text-truncate"
+                  dir="ltr"
+                  :title="realityHandshake(item)"
+                >
                   {{ realityHandshake(item) }}
                 </dd>
               </div>
@@ -180,7 +182,10 @@
                 </dd>
               </div>
 
-              <div v-else-if="!isReality(item) && item.server?.certificate?.length" class="sui-kv-row">
+              <div
+                v-else-if="!isReality(item) && item.server?.certificate?.length"
+                class="sui-kv-row"
+              >
                 <dt class="sui-kv-label">{{ $t('tls.cert') }}</dt>
                 <dd class="sui-kv-value">
                   <v-chip size="small" variant="tonal" color="secondary">
@@ -191,7 +196,11 @@
 
               <div v-if="acmeDomains(item)" class="sui-kv-row">
                 <dt class="sui-kv-label">{{ $t('cert.domain') }}</dt>
-                <dd class="sui-kv-value sui-mono text-truncate" dir="ltr" :title="acmeDomains(item)">
+                <dd
+                  class="sui-kv-value sui-mono text-truncate"
+                  dir="ltr"
+                  :title="acmeDomains(item)"
+                >
                   {{ acmeDomains(item) }}
                 </dd>
               </div>
@@ -209,17 +218,17 @@
                   <div class="sui-flag-group">
                     <v-chip
                       size="small"
-                      :variant="item.server?.acme != undefined ? 'outlined' : 'tonal'"
-                      :color="item.server?.acme != undefined ? 'success' : 'secondary'"
+                      :variant="item.server?.acme !== undefined ? 'outlined' : 'tonal'"
+                      :color="item.server?.acme !== undefined ? 'success' : 'secondary'"
                     >
-                      ACME: {{ $t(item.server?.acme == undefined ? 'no' : 'yes') }}
+                      ACME: {{ $t(item.server?.acme === undefined ? 'no' : 'yes') }}
                     </v-chip>
                     <v-chip
                       size="small"
-                      :variant="item.server?.ech != undefined ? 'outlined' : 'tonal'"
-                      :color="item.server?.ech != undefined ? 'info' : 'secondary'"
+                      :variant="item.server?.ech !== undefined ? 'outlined' : 'tonal'"
+                      :color="item.server?.ech !== undefined ? 'info' : 'secondary'"
                     >
-                      ECH: {{ $t(item.server?.ech == undefined ? 'no' : 'yes') }}
+                      ECH: {{ $t(item.server?.ech === undefined ? 'no' : 'yes') }}
                     </v-chip>
                   </div>
                 </dd>
@@ -231,6 +240,7 @@
 
           <v-card-actions class="sui-card-actions">
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -238,11 +248,12 @@
               :aria-label="$t('actions.edit')"
               @click="showModal(item.id)"
             >
-              <v-icon icon="mdi-pencil-outline" size="18" />
+              <v-icon icon="mdi-pencil-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
             </v-btn>
 
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -252,7 +263,7 @@
               :aria-label="$t('actions.clone')"
               @click="clone(item)"
             >
-              <v-icon icon="mdi-content-duplicate" size="18" />
+              <v-icon icon="mdi-content-duplicate" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.clone')" />
             </v-btn>
 
@@ -260,6 +271,7 @@
 
             <v-btn
               v-if="tlsInbounds(item.id).length === 0"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -268,7 +280,7 @@
               :aria-label="$t('actions.del')"
               @click="openDeleteDialog(item)"
             >
-              <v-icon icon="mdi-delete-outline" size="18" />
+              <v-icon icon="mdi-delete-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
             </v-btn>
           </v-card-actions>
@@ -278,45 +290,59 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import TlsVue from '@/layouts/modals/Tls.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import Data from '@/store/modules/data'
-import { Inbound } from '@/types/inbounds'
-import { tls } from '@/types/tls'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import TlsVue from '@/layouts/modals/Tls.vue'
+import { useDataStore } from '@/store/modules/data'
+import type { Inbound } from '@/types/inbounds'
+import type { tls } from '@/types/tls'
+
+interface FeatureBadge {
+  key: string
+  label: string
+  color: string
+  variant: 'tonal' | 'outlined'
+  mono?: boolean
+}
 
 const { t } = useI18n()
+const dataStore = useDataStore()
 
-const tlsConfigs = computed((): any[] => {
-  return Data().tlsConfigs ?? []
-})
+const tlsConfigs = computed<tls[]>(() => dataStore.tlsConfigs ?? [])
 
-const inbounds = computed((): Inbound[] => {
-  return Data().inbounds ?? []
-})
+const inbounds = computed<Inbound[]>(() => dataStore.inbounds ?? [])
 
-const tlsInbounds = (id: number): string[] => {
-  return inbounds.value.filter((i) => i.tls_id == id).map((i) => i.tag)
-}
+const tlsInbounds = (id: number): string[] =>
+  inbounds.value.filter((i) => i.tls_id === id).map((i) => i.tag)
 
 const searchQuery = ref('')
 
-const filteredTlsConfigs = computed((): any[] => {
+const filteredTlsConfigs = computed<tls[]>(() => {
   const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return tlsConfigs.value
-  return tlsConfigs.value.filter((item: any) => {
+  if (!q) {
+    return tlsConfigs.value
+  }
+  return tlsConfigs.value.filter((item) => {
     const domains = Array.isArray(item.server?.acme?.domain)
       ? item.server.acme.domain.join(' ')
       : ''
     return (
-      String(item.name ?? '').toLowerCase().includes(q) ||
-      String(item.server?.server_name ?? '').toLowerCase().includes(q) ||
-      String(item.server?.certificate_path ?? '').toLowerCase().includes(q) ||
-      String(item.server?.reality?.handshake?.server ?? '').toLowerCase().includes(q) ||
+      String(item.name ?? '')
+        .toLowerCase()
+        .includes(q) ||
+      String(item.server?.server_name ?? '')
+        .toLowerCase()
+        .includes(q) ||
+      String(item.server?.certificate_path ?? '')
+        .toLowerCase()
+        .includes(q) ||
+      String(item.server?.reality?.handshake?.server ?? '')
+        .toLowerCase()
+        .includes(q) ||
       domains.toLowerCase().includes(q)
     )
   })
@@ -328,35 +354,39 @@ const modal = ref({
   data: '',
 })
 
-const showModal = (id: number) => {
+const showModal = (id: number): void => {
   modal.value.id = id
-  const found = id == 0 ? undefined : tlsConfigs.value.find((t: any) => t.id == id)
+  const found = id === 0 ? undefined : tlsConfigs.value.find((entry) => entry.id === id)
   modal.value.data = found ? JSON.stringify(found) : '{}'
   modal.value.visible = true
 }
 
-const closeModal = () => {
+const closeModal = (): void => {
   modal.value.visible = false
 }
 
-const saveModal = async (data: tls) => {
-  const success = await Data().save('tls', data.id > 0 ? 'edit' : 'new', data)
-  if (success) modal.value.visible = false
+const saveModal = async (data: tls): Promise<void> => {
+  const success = await dataStore.save('tls', data.id > 0 ? 'edit' : 'new', data)
+  if (success) {
+    modal.value.visible = false
+  }
 }
 
 const cloningId = ref<number | null>(null)
 
-const clone = async (obj: any) => {
-  if (cloningId.value !== null) return
+const clone = async (obj: tls): Promise<void> => {
+  if (cloningId.value !== null) {
+    return
+  }
   cloningId.value = obj.id
   try {
-    const data = JSON.parse(JSON.stringify(obj))
+    const data = JSON.parse(JSON.stringify(obj)) as tls
     data.id = 0
     data.name = String(data.name ?? 'tls')
-    while (tlsConfigs.value.findIndex((item: any) => item.name == data.name) != -1) {
+    while (tlsConfigs.value.findIndex((item) => item.name === data.name) !== -1) {
       data.name += '-copy'
     }
-    await Data().save('tls', 'new', data)
+    await dataStore.save('tls', 'new', data)
   } finally {
     cloningId.value = null
   }
@@ -369,7 +399,7 @@ const deleteDialog = ref({
   loading: false,
 })
 
-const openDeleteDialog = (item: any) => {
+const openDeleteDialog = (item: tls): void => {
   deleteDialog.value = {
     visible: true,
     id: item.id,
@@ -378,49 +408,53 @@ const openDeleteDialog = (item: any) => {
   }
 }
 
-const confirmDeleteTls = async () => {
-  if (deleteDialog.value.loading || !deleteDialog.value.id) return
+const confirmDeleteTls = async (): Promise<void> => {
+  if (deleteDialog.value.loading || !deleteDialog.value.id) {
+    return
+  }
   deleteDialog.value.loading = true
   try {
-    const success = await Data().save('tls', 'del', deleteDialog.value.id)
-    if (success) deleteDialog.value.visible = false
+    const success = await dataStore.save('tls', 'del', deleteDialog.value.id)
+    if (success) {
+      deleteDialog.value.visible = false
+    }
   } finally {
     deleteDialog.value.loading = false
   }
 }
 
-const isReality = (item: any): boolean => item.server?.reality != undefined
+const isReality = (item: tls): boolean => item.server?.reality !== undefined
 
-const primaryServerName = (item: any): string => {
-  if (item.server?.server_name?.length > 0) return item.server.server_name
-  if (item.server?.acme?.default_server_name) return item.server.acme.default_server_name
+const primaryServerName = (item: tls): string => {
+  if (item.server?.server_name && item.server.server_name.length > 0) {
+    return item.server.server_name
+  }
+  if (item.server?.acme?.default_server_name) {
+    return item.server.acme.default_server_name
+  }
   if (Array.isArray(item.server?.acme?.domain) && item.server.acme.domain.length > 0) {
     return item.server.acme.domain[0]
   }
   return ''
 }
 
-const acmeDomains = (item: any): string => {
+const acmeDomains = (item: tls): string => {
   const domains = item.server?.acme?.domain
-  if (!Array.isArray(domains) || domains.length === 0) return ''
+  if (!Array.isArray(domains) || domains.length === 0) {
+    return ''
+  }
   return domains.join(', ')
 }
 
-const realityHandshake = (item: any): string => {
+const realityHandshake = (item: tls): string => {
   const hs = item.server?.reality?.handshake
-  if (!hs?.server) return ''
+  if (!hs?.server) {
+    return ''
+  }
   return hs.server_port ? `${hs.server}:${hs.server_port}` : String(hs.server)
 }
 
-interface FeatureBadge {
-  key: string
-  label: string
-  color: string
-  variant: 'tonal' | 'outlined'
-  mono?: boolean
-}
-
-const featureBadges = (item: any): FeatureBadge[] => {
+const featureBadges = (item: tls): FeatureBadge[] => {
   const badges: FeatureBadge[] = []
   if (item.client?.utls?.fingerprint) {
     badges.push({
@@ -454,13 +488,19 @@ const featureBadges = (item: any): FeatureBadge[] => {
 }
 
 const truncateMono = (val: string, maxLen = 16): string => {
-  if (!val) return ''
+  if (!val) {
+    return ''
+  }
   return val.length > maxLen ? `${val.slice(0, maxLen)}…` : val
 }
 
 const truncatePath = (path: string): string => {
-  if (!path) return ''
-  if (path.length <= 28) return path
+  if (!path) {
+    return ''
+  }
+  if (path.length <= 28) {
+    return path
+  }
   const parts = path.split(/[/\\]/)
   const tail = parts.slice(-2).join('/')
   return `…/${tail}`
@@ -469,7 +509,7 @@ const truncatePath = (path: string): string => {
 
 <style scoped>
 .sui-access-page {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-tls-card__header {
@@ -477,14 +517,15 @@ const truncatePath = (path: string): string => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px 10px;
+  padding-block: 14px 10px;
+  padding-inline: 16px;
 }
 
 .sui-tls-card__title-group {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
@@ -493,7 +534,7 @@ const truncatePath = (path: string): string => {
 }
 
 .sui-tls-card__heading {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
@@ -503,25 +544,27 @@ const truncatePath = (path: string): string => {
 }
 
 .sui-tls-card__sni {
-  margin-top: 2px;
+  margin-block-start: 2px;
 }
 
 .sui-tls-card__badges {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 0 16px 8px;
+  padding-block: 0 8px;
+  padding-inline: 16px;
 }
 
 .sui-tls-card__body {
-  padding: 6px 16px 14px;
+  padding-block: 6px 14px;
+  padding-inline: 16px;
 }
 
 .sui-fingerprint,
 .sui-path {
   font-size: 0.8125rem;
   display: inline-block;
-  max-width: 100%;
+  max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -535,14 +578,16 @@ const truncatePath = (path: string): string => {
 }
 
 .sui-card-actions {
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   gap: 2px;
 }
 
 .sui-confirm-target {
   display: inline-flex;
   align-items: center;
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
   background: rgb(var(--v-theme-surface-light));

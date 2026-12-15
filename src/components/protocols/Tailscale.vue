@@ -2,23 +2,28 @@
   <v-card subtitle="Tailscale">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" v-model="data.ephemeral" :label="$t('types.ts.ephemeral')"></v-switch>
+        <v-switch v-model="model.ephemeral" color="primary" :label="$t('types.ts.ephemeral')" />
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" v-model="data.accept_routes" :label="$t('types.ts.acceptRoutes')"></v-switch>
+        <v-switch
+          v-model="model.accept_routes"
+          color="primary"
+          :label="$t('types.ts.acceptRoutes')"
+        />
       </v-col>
     </v-row>
     <v-row v-if="optionStateDir">
       <v-col cols="12" sm="8">
-        <v-text-field v-model="data.state_directory" :label="$t('types.ts.stateDir')"></v-text-field>
+        <v-text-field v-model="model.state_directory" :label="$t('types.ts.stateDir')" />
       </v-col>
     </v-row>
     <v-row v-if="optionAuth">
       <v-col cols="12" sm="8">
         <v-text-field
-          v-model="data.auth_key"
+          v-model="model.auth_key"
           :type="showAuthKey ? 'text' : 'password'"
-          :label="$t('types.ts.authKey')">
+          :label="$t('types.ts.authKey')"
+        >
           <template #append-inner>
             <v-btn
               type="button"
@@ -35,86 +40,174 @@
     </v-row>
     <v-row v-if="optionCtrlUrl">
       <v-col cols="12" sm="8">
-        <v-text-field v-model="data.control_url" :label="$t('types.ts.controlUrl')"></v-text-field>
+        <v-text-field v-model="model.control_url" :label="$t('types.ts.controlUrl')" />
       </v-col>
     </v-row>
     <v-row>
-      <v-col cols="12" sm="6" md="4" v-if="optionHostname">
-        <v-text-field v-model="data.hostname" :label="$t('types.ts.hostname')"></v-text-field>
+      <v-col v-if="optionHostname" cols="12" sm="6" md="4">
+        <v-text-field v-model="model.hostname" :label="$t('types.ts.hostname')" />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="optionUdpTimeout">
-        <v-text-field type="number" v-model.number="udpTimeout" min="1" :suffix="$t('date.s')" :label="$t('types.ts.udpTimeout')"></v-text-field>
+      <v-col v-if="optionUdpTimeout" cols="12" sm="6" md="4">
+        <v-text-field
+          v-model.number="udpTimeout"
+          type="number"
+          min="1"
+          :suffix="$t('date.s')"
+          :label="$t('types.ts.udpTimeout')"
+        />
       </v-col>
     </v-row>
     <v-row v-if="optionExitNode">
       <v-col cols="12" sm="6" md="4">
-        <v-text-field v-model="data.exit_node" :label="$t('types.ts.exitNode')"></v-text-field>
+        <v-text-field v-model="model.exit_node" :label="$t('types.ts.exitNode')" />
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" v-model="data.exit_node_allow_lan_access" :label="$t('types.ts.allowLanAccess')"></v-switch>
+        <v-switch
+          v-model="model.exit_node_allow_lan_access"
+          color="primary"
+          :label="$t('types.ts.allowLanAccess')"
+        />
       </v-col>
     </v-row>
     <v-row v-if="optionRelay">
       <v-col cols="12" sm="6" md="4">
-        <v-text-field v-model.number="data.relay_server_port" type="number" min="0" :label="$t('types.ts.relayServerPort')" hide-details></v-text-field>
+        <v-text-field
+          v-model.number="model.relay_server_port"
+          type="number"
+          min="0"
+          :label="$t('types.ts.relayServerPort')"
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="8">
-        <v-text-field v-model="relay_endpoints" :label="$t('types.ts.relayEndpoints') + ' ' + $t('commaSeparated')" hide-details></v-text-field>
+        <v-text-field
+          v-model="relayEndpoints"
+          :label="$t('types.ts.relayEndpoints') + ' ' + $t('commaSeparated')"
+          hide-details
+        />
       </v-col>
     </v-row>
     <v-row v-if="optionSysIf">
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" v-model="data.system_interface" :label="$t('types.ts.systemInterface')"></v-switch>
+        <v-switch
+          v-model="model.system_interface"
+          color="primary"
+          :label="$t('types.ts.systemInterface')"
+        />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data.system_interface">
-        <v-text-field v-model="data.system_interface_name" :label="$t('types.ts.sysIfName')" hide-details></v-text-field>
+      <v-col v-if="model.system_interface" cols="12" sm="6" md="4">
+        <v-text-field
+          v-model="model.system_interface_name"
+          :label="$t('types.ts.sysIfName')"
+          hide-details
+        />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="data.system_interface">
-        <v-text-field v-model.number="data.system_interface_mtu" type="number" min="0" :label="$t('types.ts.sysIfMtu')" hide-details></v-text-field>
+      <v-col v-if="model.system_interface" cols="12" sm="6" md="4">
+        <v-text-field
+          v-model.number="model.system_interface_mtu"
+          type="number"
+          min="0"
+          :label="$t('types.ts.sysIfMtu')"
+          hide-details
+        />
       </v-col>
     </v-row>
     <v-row v-if="optionAdvRoutes">
       <v-col cols="12" sm="8">
-        <v-text-field v-model="advertise_routes" :label="$t('types.ts.advRoutes') + ' ' + $t('commaSeparated')"></v-text-field>
+        <v-text-field
+          v-model="advertiseRoutes"
+          :label="$t('types.ts.advRoutes') + ' ' + $t('commaSeparated')"
+        />
       </v-col>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" v-model="data.advertise_exit_node" :label="$t('types.ts.advExitNode')"></v-switch>
+        <v-switch
+          v-model="model.advertise_exit_node"
+          color="primary"
+          :label="$t('types.ts.advExitNode')"
+        />
       </v-col>
     </v-row>
     <v-card-actions>
-      <v-spacer></v-spacer>
+      <v-spacer />
       <v-menu v-model="menu" :close-on-content-click="false" location="start">
-        <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" hide-details variant="tonal">{{ $t('types.ts.options') }}</v-btn>
+        <template #activator="{ props: activatorProps }">
+          <v-btn type="button" v-bind="activatorProps" variant="tonal">
+            {{ $t('types.ts.options') }}
+          </v-btn>
         </template>
         <v-card>
           <v-list>
             <v-list-item>
-              <v-switch v-model="optionStateDir" color="primary" :label="$t('types.ts.stateDir')" hide-details></v-switch>
+              <v-switch
+                v-model="optionStateDir"
+                color="primary"
+                :label="$t('types.ts.stateDir')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionAuth" color="primary" :label="$t('types.ts.authKey')" hide-details></v-switch>
+              <v-switch
+                v-model="optionAuth"
+                color="primary"
+                :label="$t('types.ts.authKey')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionCtrlUrl" color="primary" :label="$t('types.ts.controlUrl')" hide-details></v-switch>
+              <v-switch
+                v-model="optionCtrlUrl"
+                color="primary"
+                :label="$t('types.ts.controlUrl')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionHostname" color="primary" :label="$t('types.ts.hostname')" hide-details></v-switch>
+              <v-switch
+                v-model="optionHostname"
+                color="primary"
+                :label="$t('types.ts.hostname')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionExitNode" color="primary" :label="$t('types.ts.exitNode')" hide-details></v-switch>
+              <v-switch
+                v-model="optionExitNode"
+                color="primary"
+                :label="$t('types.ts.exitNode')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionRelay" color="primary" :label="$t('types.ts.relayServer')" hide-details></v-switch>
+              <v-switch
+                v-model="optionRelay"
+                color="primary"
+                :label="$t('types.ts.relayServer')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionSysIf" color="primary" :label="$t('types.ts.systemInterface')" hide-details></v-switch>
+              <v-switch
+                v-model="optionSysIf"
+                color="primary"
+                :label="$t('types.ts.systemInterface')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionAdvRoutes" color="primary" :label="$t('types.ts.advRoutes')" hide-details></v-switch>
+              <v-switch
+                v-model="optionAdvRoutes"
+                color="primary"
+                :label="$t('types.ts.advRoutes')"
+                hide-details
+              />
             </v-list-item>
             <v-list-item>
-              <v-switch v-model="optionUdpTimeout" color="primary" :label="$t('types.ts.udpTimeout')" hide-details></v-switch>
+              <v-switch
+                v-model="optionUdpTimeout"
+                color="primary"
+                :label="$t('types.ts.udpTimeout')"
+                hide-details
+              />
             </v-list-item>
           </v-list>
         </v-card>
@@ -123,95 +216,185 @@
   </v-card>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { type Endpoint, type Tailscale } from '@/types/endpoints'
 import { formatDuration, parseDuration } from '../helpers'
-export default {
-  props: ['data'],
-  data() {
-    return {
-      menu: false,
-      showAuthKey: false,
+
+const props = defineProps<{
+  data?: Endpoint | Tailscale
+}>()
+
+const model = computed<Tailscale>(() => (props.data ?? {}) as Tailscale)
+const menu = ref(false)
+const showAuthKey = ref(false)
+
+const optionStateDir = computed<boolean>({
+  get() {
+    return model.value.state_directory !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.state_directory = v ? '$HOME/.tailscale' : undefined
+  },
+})
+
+const optionAuth = computed<boolean>({
+  get() {
+    return model.value.auth_key !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.auth_key = v ? '' : undefined
+  },
+})
+
+const optionCtrlUrl = computed<boolean>({
+  get() {
+    return model.value.control_url !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.control_url = v ? 'https://controlplane.tailscale.com' : undefined
+  },
+})
+
+const optionHostname = computed<boolean>({
+  get() {
+    return model.value.hostname !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.hostname = v ? 'localhost' : undefined
+  },
+})
+
+const optionExitNode = computed<boolean>({
+  get() {
+    return model.value.exit_node !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    if (v) {
+      model.value.exit_node = ''
+    } else {
+      delete model.value.exit_node
+      delete model.value.exit_node_allow_lan_access
     }
   },
-  computed: {
-    optionStateDir: {
-      get() { return this.$props.data?.state_directory !== undefined },
-      set(v: boolean) { this.$props.data.state_directory = v ? "$HOME/.tailscale" : undefined }
-    },
-    optionAuth: {
-      get() { return this.$props.data?.auth_key !== undefined },
-      set(v: boolean) { this.$props.data.auth_key = v ? "" : undefined }
-    },
-    optionCtrlUrl: {
-      get() { return this.$props.data?.control_url !== undefined },
-      set(v: boolean) { this.$props.data.control_url = v ? "https://controlplane.tailscale.com" : undefined }
-    },
-    optionHostname: {
-      get() { return this.$props.data?.hostname !== undefined },
-      set(v: boolean) { this.$props.data.hostname = v ? "localhost" : undefined }
-    },
-    optionExitNode: {
-      get() { return this.$props.data?.exit_node !== undefined },
-      set(v: boolean) { 
-        if (v) {
-          this.$props.data.exit_node = ""
-        } else {
-          delete this.$props.data.exit_node
-          delete this.$props.data.exit_node_allow_lan_access
-        }
-      }
-    },
-    optionAdvRoutes: {
-      get() { return this.$props.data?.advertise_routes !== undefined },
-      set(v: boolean) { 
-        if (v) {
-          this.$props.data.advertise_routes = []
-        } else {
-          delete this.$props.data.advertise_routes
-          delete this.$props.data.advertise_exit_node
-        }
-      }
-    },
-    optionRelay: {
-      get() { return this.$props.data?.relay_server_port !== undefined || (this.$props.data?.relay_server_static_endpoints?.length ?? 0) > 0 },
-      set(v: boolean) {
-        if (v) {
-          this.$props.data.relay_server_port = 0
-          this.$props.data.relay_server_static_endpoints = []
-        } else {
-          delete this.$props.data.relay_server_port
-          delete this.$props.data.relay_server_static_endpoints
-        }
-      }
-    },
-    optionSysIf: {
-      get() { return this.$props.data?.system_interface !== undefined },
-      set(v: boolean) {
-        if (v) {
-          this.$props.data.system_interface = false
-        } else {
-          delete this.$props.data.system_interface
-          delete this.$props.data.system_interface_name
-          delete this.$props.data.system_interface_mtu
-        }
-      }
-    },
-    optionUdpTimeout: {
-      get() { return this.$props.data?.udp_timeout !== undefined },
-      set(v: boolean) { this.$props.data.udp_timeout = v ? '30s' : undefined }
-    },
-    udpTimeout: {
-      get() { return parseDuration(this.$props.data?.udp_timeout, 's', '') },
-      set(v: number) { this.$props.data.udp_timeout = formatDuration(v, 's', 1) ?? '30s' }
-    },
-    advertise_routes: {
-      get() { return this.$props.data?.advertise_routes?.join(',') ?? "" },
-      set(v: string) { this.$props.data.advertise_routes = v.length > 0 ? v.split(',') : [] }
-    },
-    relay_endpoints: {
-      get() { return this.$props.data?.relay_server_static_endpoints?.join(',') ?? "" },
-      set(v: string) { this.$props.data.relay_server_static_endpoints = v.length > 0 ? v.split(',') : [] }
-    },
+})
+
+const optionAdvRoutes = computed<boolean>({
+  get() {
+    return model.value.advertise_routes !== undefined
   },
-}
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    if (v) {
+      model.value.advertise_routes = []
+    } else {
+      delete model.value.advertise_routes
+      delete model.value.advertise_exit_node
+    }
+  },
+})
+
+const optionRelay = computed<boolean>({
+  get() {
+    return (
+      model.value.relay_server_port !== undefined ||
+      (model.value.relay_server_static_endpoints?.length ?? 0) > 0
+    )
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    if (v) {
+      model.value.relay_server_port = 0
+      model.value.relay_server_static_endpoints = []
+    } else {
+      delete model.value.relay_server_port
+      delete model.value.relay_server_static_endpoints
+    }
+  },
+})
+
+const optionSysIf = computed<boolean>({
+  get() {
+    return model.value.system_interface !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    if (v) {
+      model.value.system_interface = false
+    } else {
+      delete model.value.system_interface
+      delete model.value.system_interface_name
+      delete model.value.system_interface_mtu
+    }
+  },
+})
+
+const optionUdpTimeout = computed<boolean>({
+  get() {
+    return model.value.udp_timeout !== undefined
+  },
+  set(v: boolean) {
+    if (!props.data) {
+      return
+    }
+    model.value.udp_timeout = v ? '30s' : undefined
+  },
+})
+
+const udpTimeout = computed<number | ''>({
+  get() {
+    return parseDuration(model.value.udp_timeout, 's', '')
+  },
+  set(v: number | string) {
+    if (!props.data) {
+      return
+    }
+    model.value.udp_timeout = formatDuration(v, 's', 1) ?? '30s'
+  },
+})
+
+const advertiseRoutes = computed<string>({
+  get() {
+    return model.value.advertise_routes?.join(',') ?? ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    model.value.advertise_routes = v.length > 0 ? v.split(',') : []
+  },
+})
+
+const relayEndpoints = computed<string>({
+  get() {
+    return model.value.relay_server_static_endpoints?.join(',') ?? ''
+  },
+  set(v: string) {
+    if (!props.data) {
+      return
+    }
+    model.value.relay_server_static_endpoints = v.length > 0 ? v.split(',') : []
+  },
+})
 </script>

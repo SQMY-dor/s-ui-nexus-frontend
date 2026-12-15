@@ -1,5 +1,10 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="780" :persistent="loading">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="780"
+    :persistent="loading"
+  >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
@@ -11,6 +16,7 @@
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -116,6 +122,7 @@
         <div class="sui-section-header mt-5">
           <span>{{ $t('client.inboundTags') }}</span>
           <v-btn
+            type="button"
             size="small"
             variant="tonal"
             color="primary"
@@ -142,10 +149,11 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="loading" @click="closeModal">
+        <v-btn type="button" variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           :loading="loading"
@@ -159,151 +167,212 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
-import DatePick from '@/components/DateTime.vue'
+<script setup lang="ts">
 import { push } from 'notivue'
-import RandomUtil from '@/plugins/randomUtil'
-import { Client, createClient, randomConfigs } from '@/types/clients'
+import { computed, ref, watch } from 'vue'
+import DatePick from '@/components/DateTime.vue'
 import { i18n } from '@/locales'
-import Data from '@/store/modules/data'
+import { RandomUtil } from '@/plugins/randomUtil'
+import { useDataStore } from '@/store/modules/data'
+import { createClient, randomConfigs, type Client } from '@/types/clients'
 import { sortNumericIds } from './modalUtils'
 
-export default {
-  props: ['visible', 'inboundTags', 'groups'],
-  emits: ['close'],
-  data() {
-    return {
-      count: 1,
-      clients: <Client[]>[],
-      bulkData: {
-        name: <any[]>[],
-        desc: <any[]>[],
-        group: '',
-        clientInbounds: <number[]>[],
-        expiry: 0,
-        Volume: 0,
-        delayStart: false,
-        autoReset: false,
-        resetDays: 0,
-      },
-      loading: false,
+interface InboundTagOption {
+  title: string
+  value: number
+}
+
+interface PatternOption {
+  title: string
+  value: 'random' | 'order'
+}
+
+type PatternToken = string | PatternOption
+
+interface BulkAddForm {
+  name: PatternToken[]
+  desc: PatternToken[]
+  group: string
+  clientInbounds: number[]
+  expiry: number
+  Volume: number
+  delayStart: boolean
+  autoReset: boolean
+  resetDays: number
+}
+
+const props = withDefaults(
+  defineProps<{
+    visible?: boolean
+    inboundTags?: InboundTagOption[]
+    groups?: string[]
+  }>(),
+  {
+    visible: false,
+    inboundTags: () => [],
+    groups: () => [],
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const dataStore = useDataStore()
+
+const count = ref(1)
+const clients = ref<Client[]>([])
+const loading = ref(false)
+const bulkData = ref<BulkAddForm>({
+  name: [],
+  desc: [],
+  group: '',
+  clientInbounds: [],
+  expiry: 0,
+  Volume: 0,
+  delayStart: false,
+  autoReset: false,
+  resetDays: 0,
+})
+
+const patterns = computed<PatternOption[]>(() => [
+  { title: i18n.global.t('bulk.random'), value: 'random' },
+  { title: i18n.global.t('bulk.order'), value: 'order' },
+])
+
+const normalizedCount = computed<number>(() => {
+  const parsed = Number(count.value)
+  return Number.isInteger(parsed) ? parsed : Math.floor(parsed)
+})
+
+const isCountValid = computed<boolean>(
+  () =>
+    Number.isInteger(normalizedCount.value) &&
+    normalizedCount.value >= 1 &&
+    normalizedCount.value <= 100,
+)
+
+function resetData(): void {
+  count.value = 1
+  clients.value = []
+  bulkData.value = {
+    name: [patterns.value[1], '-', patterns.value[0]],
+    desc: [],
+    group: '',
+    clientInbounds: [],
+    expiry: 0,
+    Volume: 0,
+    delayStart: false,
+    autoReset: false,
+    resetDays: 0,
+  }
+}
+
+function closeModal(): void {
+  if (loading.value) {
+    return
+  }
+  emit('close')
+}
+
+function genByPattern(pattern: PatternToken[], order: number): string {
+  if (!Array.isArray(pattern) || pattern.length === 0) {
+    return RandomUtil.randomSeq(8)
+  }
+  let result = ''
+  pattern.forEach((p) => {
+    if (p !== null && p !== undefined && typeof p === 'object') {
+      switch (p.value) {
+        case 'random':
+          result += RandomUtil.randomSeq(8)
+          break
+        case 'order':
+          result += String(order + 1)
+          break
+        default:
+          break
+      }
+    } else if (p !== null && p !== undefined) {
+      result += String(p)
+    }
+  })
+  return result
+}
+
+async function saveChanges(): Promise<void> {
+  if (!props.visible || loading.value || !isCountValid.value) {
+    return
+  }
+  const targetCount = normalizedCount.value
+  const hasDynamicNameToken = bulkData.value.name.some(
+    (n) => n !== null && n !== undefined && typeof n === 'object',
+  )
+  if (targetCount > 1 && bulkData.value.name.length > 0 && !hasDynamicNameToken) {
+    push.error(i18n.global.t('error.dplData'))
+    return
+  }
+  clients.value = []
+  loading.value = true
+  try {
+    const sortedInbounds = sortNumericIds(bulkData.value.clientInbounds)
+    const rawVolume = Number(bulkData.value.Volume)
+    const volume =
+      Number.isFinite(rawVolume) && rawVolume > 0 ? Math.round(rawVolume * 1024 ** 3) : 0
+    const needsResetDays = bulkData.value.delayStart || bulkData.value.autoReset
+    const rawResetDays = Number(bulkData.value.resetDays)
+    const resetDays = needsResetDays
+      ? Math.max(1, Number.isFinite(rawResetDays) ? Math.floor(rawResetDays) : 1)
+      : 0
+    for (let i = 0; i < targetCount; i++) {
+      const name = genByPattern(bulkData.value.name, i)
+      clients.value.push(
+        createClient({
+          enable: true,
+          name,
+          config: randomConfigs(name),
+          inbounds: [...sortedInbounds],
+          links: [],
+          volume,
+          expiry:
+            bulkData.value.delayStart && !bulkData.value.autoReset ? 0 : bulkData.value.expiry,
+          up: 0,
+          down: 0,
+          desc: bulkData.value.desc.length > 0 ? genByPattern(bulkData.value.desc, i) : '',
+          group: bulkData.value.group,
+          delayStart: bulkData.value.delayStart,
+          autoReset: bulkData.value.autoReset,
+          resetDays,
+        }),
+      )
+    }
+    // Check duplicate names
+    const isDuplicateName = dataStore.checkBulkClientNames(clients.value.map((c) => c.name))
+    if (isDuplicateName) {
+      return
+    }
+    const success = await dataStore.save('clients', 'addbulk', clients.value)
+    if (success) {
+      emit('close')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+function setDate(v: number): void {
+  bulkData.value.expiry = v
+}
+
+function setAllInbounds(): void {
+  bulkData.value.clientInbounds = sortNumericIds((props.inboundTags ?? []).map((i) => i.value))
+}
+
+watch(
+  () => props.visible,
+  (newValue) => {
+    if (newValue) {
+      resetData()
     }
   },
-  computed: {
-    patterns() {
-      return [
-        { title: i18n.global.t('bulk.random'), value: 'random' },
-        { title: i18n.global.t('bulk.order'), value: 'order' },
-      ]
-    },
-    normalizedCount(): number {
-      const parsed = Number(this.count)
-      return Number.isInteger(parsed) ? parsed : Math.floor(parsed)
-    },
-    isCountValid(): boolean {
-      return Number.isInteger(this.normalizedCount) && this.normalizedCount >= 1 && this.normalizedCount <= 100
-    },
-  },
-  methods: {
-    resetData() {
-      this.count = 1
-      this.clients = []
-      this.bulkData = {
-        name: [this.patterns[1], '-', this.patterns[0]],
-        desc: [],
-        group: '',
-        clientInbounds: [],
-        expiry: 0,
-        Volume: 0,
-        delayStart: false,
-        autoReset: false,
-        resetDays: 0,
-      }
-    },
-    closeModal() {
-      if (this.loading) return
-      this.$emit('close')
-    },
-    async saveChanges() {
-      if (!this.$props.visible || this.loading || !this.isCountValid) return
-      const count = this.normalizedCount
-      const hasDynamicNameToken = this.bulkData.name.some(n => n != null && typeof n === 'object')
-      if (count > 1 && this.bulkData.name.length > 0 && !hasDynamicNameToken) {
-        push.error(i18n.global.t('error.dplData'))
-        return
-      }
-      this.clients = []
-      this.loading = true
-      try {
-        const sortedInbounds = sortNumericIds(this.bulkData.clientInbounds)
-        const volume = Number.isFinite(Number(this.bulkData.Volume)) && Number(this.bulkData.Volume) > 0
-          ? Math.round(Number(this.bulkData.Volume) * (1024 ** 3))
-          : 0
-        const needsResetDays = this.bulkData.delayStart || this.bulkData.autoReset
-        const resetDays = needsResetDays
-          ? Math.max(1, Number.isFinite(Number(this.bulkData.resetDays)) ? Math.floor(Number(this.bulkData.resetDays)) : 1)
-          : 0
-        for (let i = 0; i < count; i++) {
-          const name = this.genByPattern(this.bulkData.name, i)
-          this.clients.push(createClient({
-            enable: true,
-            name: name,
-            config: randomConfigs(name),
-            inbounds: [...sortedInbounds],
-            links: [],
-            volume,
-            expiry: (this.bulkData.delayStart && !this.bulkData.autoReset) ? 0 : this.bulkData.expiry,
-            up: 0,
-            down: 0,
-            desc: this.bulkData.desc.length > 0 ? this.genByPattern(this.bulkData.desc, i) : '',
-            group: this.bulkData.group,
-            delayStart: this.bulkData.delayStart,
-            autoReset: this.bulkData.autoReset,
-            resetDays,
-          }))
-        }
-        // Check duplicate names
-        const isDuplicateName = Data().checkBulkClientNames(this.clients.map(c => c.name))
-        if (isDuplicateName) return
-        const success = await Data().save('clients', 'addbulk', this.clients)
-        if (success) this.$emit('close')
-      } finally {
-        this.loading = false
-      }
-    },
-    genByPattern(pattern: any[], order: number) {
-      if (!Array.isArray(pattern) || pattern.length == 0) return RandomUtil.randomSeq(8)
-      let result = ''
-      pattern.forEach(p => {
-        if (p != null && typeof p === 'object') {
-          switch (p.value) {
-            case 'random':
-              result += RandomUtil.randomSeq(8)
-              break
-            case 'order':
-              result += order + 1
-              break
-          }
-        } else if (p != null) {
-          result += String(p)
-        }
-      })
-      return result
-    },
-    setDate(v: number) {
-      this.bulkData.expiry = v
-    },
-    setAllInbounds() {
-      this.bulkData.clientInbounds = sortNumericIds((this.inboundTags ?? []).map((i: any) => i.value))
-    },
-  },
-  watch: {
-    visible(newValue) {
-      if (newValue) {
-        this.resetData()
-      }
-    },
-  },
-  components: { DatePick },
-}
+)
 </script>

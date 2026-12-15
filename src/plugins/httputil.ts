@@ -1,17 +1,36 @@
-import api from './api'
-import { i18n } from '@/locales'
-import router, { stopDataPolling } from '@/router'
+import axios, { type AxiosRequestConfig } from 'axios'
 import { push } from 'notivue'
-import type { AxiosRequestConfig } from 'axios'
-
+import { i18n } from '@/locales'
+import { router, stopDataPolling } from '@/router'
+import { api } from './api'
 import { errorToMsg, isInvalidLogin, normalizeResponse, type Msg } from './response'
-export type { Msg } from './response'
 
-function _handleMsg(msg: Msg): void {
-  if (msg.warning) push.warning({ message: i18n.global.t('feedback.' + msg.warning) })
+export { type Msg } from './response'
+
+function isCanceledError(error: unknown, signal?: AxiosRequestConfig['signal']): boolean {
+  if (signal?.aborted || axios.isCancel(error)) {
+    return true
+  }
+  if (error !== null && typeof error === 'object') {
+    const candidate = error as { name?: unknown; code?: unknown }
+    if (
+      candidate.name === 'AbortError' ||
+      candidate.name === 'CanceledError' ||
+      candidate.code === 'ERR_CANCELED'
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function handleMsg(msg: Msg): void {
+  if (msg.warning) {
+    push.warning({ message: i18n.global.t('feedback.' + msg.warning) })
+  }
   if (msg.msg) {
     if (isInvalidLogin(msg)) {
-      handleInvalidLogin()
+      void handleInvalidLogin()
       return
     }
     if (msg.success) {
@@ -29,11 +48,14 @@ function _handleMsg(msg: Msg): void {
 
 let invalidLoginPending = false
 
-// handleInvalidLogin runs once per expired session (the panel polls several
-// endpoints at a time), shows the toast and sends the user to the login page.
-// router.replace('/login') resolves under the configured base path.
-export const handleInvalidLogin = async () => {
-  if (invalidLoginPending) return
+/**
+ * Runs once per expired session (the panel polls several endpoints at a time),
+ * displays the invalid-login toast, stops background polling, and redirects to `/login`.
+ */
+export const handleInvalidLogin = async (): Promise<void> => {
+  if (invalidLoginPending) {
+    return
+  }
   invalidLoginPending = true
   try {
     push.error({
@@ -54,7 +76,10 @@ export const handleInvalidLogin = async () => {
   }
 }
 
-export const logout = async () => {
+/**
+ * Stops polling, calls POST `api/logout`, clears session state, and navigates to `/login`.
+ */
+export const logout = async (): Promise<void> => {
   stopDataPolling()
   const response = await HttpUtils.post('api/logout', {})
   if (response.success) {
@@ -63,29 +88,46 @@ export const logout = async () => {
   }
 }
 
-const HttpUtils = {
-  async get(url: string, data: object = {}, options: AxiosRequestConfig = {}): Promise<Msg> {
+/**
+ * High-level panel HTTP client that normalizes responses, triggers toast notifications,
+ * and handles expired sessions automatically. Supports `AxiosRequestConfig` (including `signal`).
+ */
+export const HttpUtils = {
+  async get<T = unknown>(
+    url: string,
+    data: object = {},
+    options: AxiosRequestConfig = {},
+  ): Promise<Msg<T>> {
     let msg: Msg
     try {
-        const resp = await api.get(url, { params: data, ...options })
-        msg = normalizeResponse(resp.data)
-    } catch (e: any) {
-        msg = errorToMsg(e)
+      const resp = await api.get(url, { params: data, ...options })
+      msg = normalizeResponse(resp.data)
+    } catch (e: unknown) {
+      if (isCanceledError(e, options.signal)) {
+        return { success: false, msg: '', obj: null }
+      }
+      msg = errorToMsg(e)
     }
-    _handleMsg(msg)
-    return msg
+    handleMsg(msg)
+    return msg as Msg<T>
   },
-  async post(url: string, data: object | null, options: any = undefined): Promise<Msg> {
+
+  async post<T = unknown>(
+    url: string,
+    data: unknown = null,
+    options?: AxiosRequestConfig,
+  ): Promise<Msg<T>> {
     let msg: Msg
     try {
-        const resp = await api.post(url, data, options)
-        msg = normalizeResponse(resp.data)
-    } catch (e: any) {
-        msg = errorToMsg(e)
+      const resp = await api.post(url, data, options)
+      msg = normalizeResponse(resp.data)
+    } catch (e: unknown) {
+      if (isCanceledError(e, options?.signal)) {
+        return { success: false, msg: '', obj: null }
+      }
+      msg = errorToMsg(e)
     }
-    _handleMsg(msg)
-    return msg
+    handleMsg(msg)
+    return msg as Msg<T>
   },
 }
-
-export default HttpUtils

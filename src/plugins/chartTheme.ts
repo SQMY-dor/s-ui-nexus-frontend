@@ -1,5 +1,8 @@
-import type { useTheme } from 'vuetify'
+import { type useTheme } from 'vuetify'
 
+/**
+ * Resolved Chart.js theme palette derived from the active Vuetify light/dark theme.
+ */
 export interface ChartPalette {
   isDark: boolean
   textColor: string
@@ -25,11 +28,16 @@ const DEFAULT_CHART_FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Vazirmatn', system-ui, sans-serif"
 
 const clampAlpha = (alpha: number): number => {
-  if (!Number.isFinite(alpha)) return 1
+  if (!Number.isFinite(alpha)) {
+    return 1
+  }
   return Math.min(1, Math.max(0, alpha))
 }
 
-/** Convert #RGB, #RRGGBB, #RRGGBBAA, or rgb()/rgba() string to rgba(r, g, b, alpha). */
+/**
+ * Converts a `#RGB`, `#RRGGBB`, `#RRGGBBAA`, or `rgb()`/`rgba()` color string
+ * into `rgba(r, g, b, alpha)`.
+ */
 export function hexToRgba(color: string, alpha: number): string {
   const a = clampAlpha(alpha)
   const trimmed = color.trim()
@@ -66,11 +74,17 @@ const resolveChartFont = (): string => {
     const cssFont = getComputedStyle(document.documentElement)
       .getPropertyValue('--sui-font-sans')
       .trim()
-    if (cssFont.length > 0) return cssFont
+    if (cssFont.length > 0) {
+      return cssFont
+    }
   }
   return DEFAULT_CHART_FONT
 }
 
+/**
+ * Builds a cool-slate/teal Chart.js palette synchronized with the active Vuetify
+ * theme (distinct values across light and dark modes, zero purple on dark).
+ */
 export function getChartPalette(theme: ReturnType<typeof useTheme>): ChartPalette {
   const current = theme.current.value
   const isDark = Boolean(current.dark)
@@ -94,7 +108,7 @@ export function getChartPalette(theme: ReturnType<typeof useTheme>): ChartPalett
     isDark,
     textColor,
     mutedColor: hexToRgba(textColor, isDark ? 0.72 : 0.68),
-    gridColor: isDark ? hexToRgba('#CBD5E1', 0.10) : hexToRgba('#0F172A', 0.08),
+    gridColor: isDark ? hexToRgba('#CBD5E1', 0.1) : hexToRgba('#0F172A', 0.08),
     borderColor,
     tooltipBg,
     tooltipBorder: borderColor,

@@ -5,13 +5,7 @@
         <span>{{ group.title }}</span>
       </div>
       <v-row>
-        <v-col
-          v-for="item in group.items"
-          :key="item.id"
-          cols="12"
-          sm="6"
-          lg="4"
-        >
+        <v-col v-for="item in group.items" :key="item.id" cols="12" sm="6" lg="4">
           <v-card class="sui-resource-card sui-tool-card d-flex flex-column fill-height">
             <div class="sui-tool-card__body flex-grow-1">
               <v-avatar
@@ -21,7 +15,7 @@
                 rounded="md"
                 class="flex-shrink-0"
               >
-                <v-icon :icon="item.icon" size="22" />
+                <v-icon :icon="item.icon" size="22" aria-hidden="true" />
               </v-avatar>
               <div class="sui-tool-card__content">
                 <div class="text-subtitle-2 font-weight-semibold">{{ item.title }}</div>
@@ -31,6 +25,7 @@
             <v-divider />
             <v-card-actions class="px-4 py-2">
               <v-btn
+                type="button"
                 :color="item.color"
                 variant="outlined"
                 size="small"
@@ -99,13 +94,14 @@
         <div class="sui-modal-header">
           <div class="d-flex align-center ga-2 min-width-0">
             <v-avatar color="primary" variant="tonal" size="34" rounded="md">
-              <v-icon :icon="convertDialog.icon" size="18" />
+              <v-icon :icon="convertDialog.icon" size="18" aria-hidden="true" />
             </v-avatar>
             <span class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ convertDialog.title }}
             </span>
           </div>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -128,10 +124,16 @@
         </div>
         <v-divider />
         <div class="sui-modal-actions">
-          <v-btn variant="text" :disabled="convertDialog.loading" @click="convertDialog.visible = false">
+          <v-btn
+            type="button"
+            variant="text"
+            :disabled="convertDialog.loading"
+            @click="convertDialog.visible = false"
+          >
             {{ $t('ui.cancel') }}
           </v-btn>
           <v-btn
+            type="button"
             color="primary"
             variant="flat"
             :loading="convertDialog.loading"
@@ -150,13 +152,14 @@
         <div class="sui-modal-header">
           <div class="d-flex align-center ga-2 min-width-0">
             <v-avatar color="primary" variant="tonal" size="34" rounded="md">
-              <v-icon icon="mdi-key-variant" size="18" />
+              <v-icon icon="mdi-key-variant" size="18" aria-hidden="true" />
             </v-avatar>
             <span class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('tools.generateKeyPairs') }}
             </span>
           </div>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -184,10 +187,16 @@
         </div>
         <v-divider />
         <div class="sui-modal-actions">
-          <v-btn variant="text" :disabled="keyDialog.loading" @click="keyDialog.visible = false">
+          <v-btn
+            type="button"
+            variant="text"
+            :disabled="keyDialog.loading"
+            @click="keyDialog.visible = false"
+          >
             {{ $t('ui.cancel') }}
           </v-btn>
           <v-btn
+            type="button"
             color="primary"
             variant="flat"
             :loading="keyDialog.loading"
@@ -206,6 +215,7 @@
         <div class="sui-modal-header">
           <span class="text-subtitle-1 font-weight-semibold text-truncate">{{ resultTitle }}</span>
           <v-btn
+            type="button"
             icon="mdi-close"
             variant="text"
             size="small"
@@ -220,6 +230,7 @@
         <v-divider />
         <div class="sui-modal-actions">
           <v-btn
+            type="button"
             variant="outlined"
             color="primary"
             prepend-icon="mdi-content-copy"
@@ -227,7 +238,7 @@
           >
             {{ $t('copyToClipboard') }}
           </v-btn>
-          <v-btn color="primary" variant="flat" @click="resultVisible = false">
+          <v-btn type="button" color="primary" variant="flat" @click="resultVisible = false">
             {{ $t('actions.close') }}
           </v-btn>
         </div>
@@ -236,15 +247,33 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import { computed, ref } from 'vue'
+<script setup lang="ts">
 import { push } from 'notivue'
-import HttpUtils from '@/plugins/httputil'
-import { writeClipboard } from '@/plugins/clipboard'
-import { i18n } from '@/locales'
+import { computed, ref } from 'vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { i18n } from '@/locales'
+import { getBaseUrl } from '@/plugins/api'
+import { writeClipboard } from '@/plugins/clipboard'
+import { HttpUtils } from '@/plugins/httputil'
 
-const t = (key: string, params?: any) => i18n.global.t(key, params)
+interface ToolCardItem {
+  id: string
+  title: string
+  subtitle: string
+  actionLabel: string
+  icon: string
+  btnIcon: string
+  color: string
+  action: () => void
+}
+
+interface ToolGroup {
+  title: string
+  items: ToolCardItem[]
+}
+
+const t = (key: string, params?: Record<string, unknown>): string =>
+  params ? i18n.global.t(key, params) : i18n.global.t(key)
 
 const busyTool = ref('')
 const resultVisible = ref(false)
@@ -252,24 +281,26 @@ const resultTitle = ref(t('tools.result'))
 const resultText = ref('')
 const databaseInput = ref<HTMLInputElement | null>(null)
 
-const keyPairTypes = ['reality', 'wireguard', 'wireguard-psk', 'tls', 'ech']
+const keyPairTypes: readonly string[] = ['reality', 'wireguard', 'wireguard-psk', 'tls', 'ech']
 
 const resolveApiUrl = (path: string): string => {
-  const base = String((window as any).BASE_URL || './')
+  const base = getBaseUrl()
   const normalizedBase = base.endsWith('/') ? base : `${base}/`
   const baseUrl = new URL(normalizedBase, window.location.href)
   return new URL(path.replace(/^\/+/, ''), baseUrl).toString()
 }
 
-const download = (path: string) => window.open(resolveApiUrl(path), '_blank', 'noopener,noreferrer')
+const download = (path: string): void => {
+  window.open(resolveApiUrl(path), '_blank', 'noopener,noreferrer')
+}
 
-const showResult = (title: string, value: any) => {
+const showResult = (title: string, value: unknown): void => {
   resultTitle.value = title
   resultText.value = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   resultVisible.value = true
 }
 
-const copyResult = async () => {
+const copyResult = async (): Promise<void> => {
   const ok = await writeClipboard(resultText.value)
   if (ok) {
     push.success({
@@ -299,7 +330,7 @@ const restartDialog = ref<{
   loading: false,
 })
 
-const openRestart = (target: 'restartSb' | 'restartApp') => {
+const openRestart = (target: 'restartSb' | 'restartApp'): void => {
   restartDialog.value = {
     visible: true,
     target,
@@ -308,8 +339,10 @@ const openRestart = (target: 'restartSb' | 'restartApp') => {
   }
 }
 
-const confirmRestart = async () => {
-  if (restartDialog.value.loading) return
+const confirmRestart = async (): Promise<void> => {
+  if (restartDialog.value.loading) {
+    return
+  }
   restartDialog.value.loading = true
   busyTool.value = restartDialog.value.target
   try {
@@ -339,25 +372,31 @@ const restoreDialog = ref<{
   loading: false,
 })
 
-const onDatabaseFilePicked = (event: Event) => {
+const onDatabaseFilePicked = (event: Event): void => {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
+  if (!file) {
+    return
+  }
   restoreDialog.value = { visible: true, file, loading: false }
 }
 
-const resetDbInput = () => {
-  if (databaseInput.value) databaseInput.value.value = ''
+const resetDbInput = (): void => {
+  if (databaseInput.value) {
+    databaseInput.value.value = ''
+  }
   restoreDialog.value.file = null
 }
 
-const cancelRestore = () => {
+const cancelRestore = (): void => {
   resetDbInput()
 }
 
-const confirmRestore = async () => {
-  if (restoreDialog.value.loading) return
+const confirmRestore = async (): Promise<void> => {
+  if (restoreDialog.value.loading) {
+    return
+  }
   const file = restoreDialog.value.file
   if (!file) {
     restoreDialog.value.visible = false
@@ -403,7 +442,7 @@ const convertDialog = ref<{
   loading: false,
 })
 
-const openConvert = (endpoint: string, title: string, label: string, icon: string) => {
+const openConvert = (endpoint: string, title: string, label: string, icon: string): void => {
   convertDialog.value = {
     visible: true,
     endpoint,
@@ -415,9 +454,11 @@ const openConvert = (endpoint: string, title: string, label: string, icon: strin
   }
 }
 
-const submitConvert = async () => {
+const submitConvert = async (): Promise<void> => {
   const value = convertDialog.value.value.trim()
-  if (!value || convertDialog.value.loading) return
+  if (!value || convertDialog.value.loading) {
+    return
+  }
   convertDialog.value.loading = true
   busyTool.value = convertDialog.value.endpoint
   try {
@@ -440,7 +481,7 @@ const keyDialog = ref({
   loading: false,
 })
 
-const openKeypair = () => {
+const openKeypair = (): void => {
   keyDialog.value = {
     visible: true,
     type: 'reality',
@@ -449,8 +490,10 @@ const openKeypair = () => {
   }
 }
 
-const submitKeypair = async () => {
-  if (!keyDialog.value.type || keyDialog.value.loading) return
+const submitKeypair = async (): Promise<void> => {
+  if (!keyDialog.value.type || keyDialog.value.loading) {
+    return
+  }
   keyDialog.value.loading = true
   busyTool.value = 'keypairs'
   try {
@@ -468,7 +511,7 @@ const submitKeypair = async () => {
   }
 }
 
-const groups = computed(() => [
+const groups = computed<ToolGroup[]>(() => [
   {
     title: t('tools.backupRestore'),
     items: [
@@ -515,7 +558,13 @@ const groups = computed(() => [
         icon: 'mdi-link-variant',
         btnIcon: 'mdi-link-variant',
         color: 'primary',
-        action: () => openConvert('linkConvert', t('tools.shareLinkConverter'), t('tools.shareLink'), 'mdi-link-variant'),
+        action: () =>
+          openConvert(
+            'linkConvert',
+            t('tools.shareLinkConverter'),
+            t('tools.shareLink'),
+            'mdi-link-variant',
+          ),
       },
       {
         id: 'subConvert',
@@ -525,7 +574,13 @@ const groups = computed(() => [
         icon: 'mdi-playlist-plus',
         btnIcon: 'mdi-playlist-plus',
         color: 'primary',
-        action: () => openConvert('subConvert', t('tools.subscriptionConverter'), t('tools.subscriptionUrl'), 'mdi-playlist-plus'),
+        action: () =>
+          openConvert(
+            'subConvert',
+            t('tools.subscriptionConverter'),
+            t('tools.subscriptionUrl'),
+            'mdi-playlist-plus',
+          ),
       },
       {
         id: 'keypairs',
@@ -569,7 +624,7 @@ const groups = computed(() => [
 
 <style scoped>
 .min-width-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-tool-card__body {
@@ -580,13 +635,14 @@ const groups = computed(() => [
 }
 
 .sui-tool-card__content {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
 .sui-tool-result {
   margin: 0;
-  padding: 14px 16px;
+  padding-block: 14px;
+  padding-inline: 16px;
   border-radius: var(--sui-radius-md);
   border: 1px solid var(--sui-hairline);
   background: rgb(var(--v-theme-surface-light));

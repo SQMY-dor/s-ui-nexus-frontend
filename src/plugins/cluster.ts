@@ -3,9 +3,13 @@
 // Pure helpers for the cluster (multi-node) pages. Kept free of Vue, Vuetify
 // and '@/' imports so tests/ can load this file directly with Node.
 
+/** Live probe state reported by a remote cluster node. */
 export type NodeState = 'online' | 'offline' | 'core-stopped'
+
+/** UI card state for a cluster node including disabled and pending states. */
 export type NodeCardState = NodeState | 'disabled' | 'pending'
 
+/** Memory usage snapshot (bytes) reported by a remote node. */
 export interface NodeMem {
   current: number
   total: number
@@ -53,6 +57,7 @@ export interface RemoteInbound {
   takesUsers?: boolean
 }
 
+/** Creates a blank default {@link Node} record for add-node forms. */
 export const defaultNode = (): Node => ({
   id: 0,
   enable: true,
@@ -68,39 +73,61 @@ export const defaultNode = (): Node => ({
 })
 
 /** Card state: disabled nodes are never probed; no snapshot yet = pending. */
-export const nodeCardState = (node: Pick<Node, 'enable'>, status?: NodeStatus | null): NodeCardState => {
-  if (!node.enable) return 'disabled'
-  if (!status || !status.state) return 'pending'
-  if (status.state === 'online' || status.state === 'core-stopped' || status.state === 'offline') return status.state
+export const nodeCardState = (
+  node: Pick<Node, 'enable'>,
+  status?: NodeStatus | null,
+): NodeCardState => {
+  if (!node.enable) {
+    return 'disabled'
+  }
+  if (!status || !status.state) {
+    return 'pending'
+  }
+  if (status.state === 'online' || status.state === 'core-stopped' || status.state === 'offline') {
+    return status.state
+  }
   return 'offline'
 }
 
 /** Vuetify color name for a card state. */
 export const nodeStateColor = (state: NodeCardState): string => {
   switch (state) {
-    case 'online': return 'success'
-    case 'core-stopped': return 'warning'
-    case 'offline': return 'error'
-    default: return 'grey'
+    case 'online':
+      return 'success'
+    case 'core-stopped':
+      return 'warning'
+    case 'offline':
+      return 'error'
+    default:
+      return 'grey'
   }
 }
 
 /** i18n key (under node.status.*) for a card state. */
 export const nodeStateKey = (state: NodeCardState): string => {
   switch (state) {
-    case 'core-stopped': return 'node.status.coreStopped'
-    case 'disabled': return 'node.status.disabled'
-    default: return 'node.status.' + state
+    case 'core-stopped':
+      return 'node.status.coreStopped'
+    case 'disabled':
+      return 'node.status.disabled'
+    default:
+      return 'node.status.' + state
   }
 }
 
+/** Computes clamped memory utilization percentage (0..100). */
 export const memPercent = (mem?: NodeMem | null): number => {
-  if (!mem || !(mem.total > 0) || !(mem.current >= 0)) return 0
+  if (!mem || !(mem.total > 0) || !(mem.current >= 0)) {
+    return 0
+  }
   return Math.min(100, Math.round((mem.current / mem.total) * 100))
 }
 
+/** Computes clamped CPU utilization percentage (0..100). */
 export const cpuPercent = (cpu?: number | null): number => {
-  if (typeof cpu !== 'number' || !Number.isFinite(cpu) || cpu < 0) return 0
+  if (typeof cpu !== 'number' || !Number.isFinite(cpu) || cpu < 0) {
+    return 0
+  }
   return Math.min(100, Math.round(cpu))
 }
 
@@ -108,18 +135,30 @@ export const cpuPercent = (cpu?: number | null): number => {
  * Relative time split into a value and a unit for Intl.RelativeTimeFormat.
  * Returns null for 0 / missing timestamps ("never").
  */
-export const relativeParts = (unixSec: number, nowSec: number): { value: number; unit: 'second' | 'minute' | 'hour' | 'day' } | null => {
-  if (!unixSec || unixSec <= 0) return null
+export const relativeParts = (
+  unixSec: number,
+  nowSec: number,
+): { value: number; unit: 'second' | 'minute' | 'hour' | 'day' } | null => {
+  if (!unixSec || unixSec <= 0) {
+    return null
+  }
   const diff = unixSec - nowSec
   const abs = Math.abs(diff)
-  if (abs < 60) return { value: Math.trunc(diff), unit: 'second' }
-  if (abs < 3600) return { value: Math.trunc(diff / 60), unit: 'minute' }
-  if (abs < 86400) return { value: Math.trunc(diff / 3600), unit: 'hour' }
+  if (abs < 60) {
+    return { value: Math.trunc(diff), unit: 'second' }
+  }
+  if (abs < 3600) {
+    return { value: Math.trunc(diff / 60), unit: 'minute' }
+  }
+  if (abs < 86400) {
+    return { value: Math.trunc(diff / 3600), unit: 'hour' }
+  }
   return { value: Math.trunc(diff / 86400), unit: 'day' }
 }
 
 /** Host[:port] for display: drops the scheme. */
-export const displayBaseUrl = (baseUrl: string): string => (baseUrl ?? '').replace(/^https?:\/\//i, '')
+export const displayBaseUrl = (baseUrl: string): string =>
+  (baseUrl ?? '').replace(/^https?:\/\//i, '')
 
 /**
  * Client-side form validation mirroring service/node.go Save. Returns i18n
@@ -129,8 +168,11 @@ export const displayBaseUrl = (baseUrl: string): string => (baseUrl ?? '').repla
 export const validateNode = (node: Partial<Node>, isNew: boolean, originalName = ''): string[] => {
   const errors: string[] = []
   const name = (node.name ?? '').trim()
-  if (name === '') errors.push('node.err.nameRequired')
-  else if (/[[\]]/.test(name) && (isNew || name !== originalName)) errors.push('node.err.nameBrackets')
+  if (name === '') {
+    errors.push('node.err.nameRequired')
+  } else if (/[[\]]/.test(name) && (isNew || name !== originalName)) {
+    errors.push('node.err.nameBrackets')
+  }
   const baseUrl = (node.baseUrl ?? '').trim()
   if (!/^https?:\/\/[^/\s]+/i.test(baseUrl)) {
     errors.push('node.err.baseUrl')
@@ -141,16 +183,30 @@ export const validateNode = (node: Partial<Node>, isNew: boolean, originalName =
     } catch {
       parsed = null
     }
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    if (
+      !parsed ||
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
       errors.push('node.err.baseUrl')
-    } else if ((parsed.pathname && parsed.pathname !== '/') || /^https?:\/\/[^/]+\/.+/i.test(baseUrl)) {
+    } else if (
+      (parsed.pathname && parsed.pathname !== '/') ||
+      /^https?:\/\/[^/]+\/.+/i.test(baseUrl)
+    ) {
       errors.push('node.err.baseUrlPath')
     }
   }
   const token = (node.token ?? '').trim()
-  if (token === '' && (isNew || !node.tokenSet)) errors.push('node.err.tokenRequired')
+  if (token === '' && (isNew || !node.tokenSet)) {
+    errors.push('node.err.tokenRequired')
+  }
   const pin = (node.certPin ?? '').replace(/[:\s]/g, '')
-  if (pin !== '' && !/^[0-9a-fA-F]{64}$/.test(pin)) errors.push('node.err.certPin')
+  if (pin !== '' && !/^[0-9a-fA-F]{64}$/.test(pin)) {
+    errors.push('node.err.certPin')
+  }
   return errors
 }
 
@@ -175,13 +231,20 @@ export const nodePayload = (node: Node): Node => {
  * Mirrors isNodeOwnedRemark in service/client.go.
  */
 export const isNodeLinkRemark = (remark: string | undefined, nodeNames: string[]): boolean => {
-  if (!remark || !remark.startsWith('[')) return false
-  return nodeNames.some(n => n !== '' && remark.startsWith('[' + n + '] '))
+  if (!remark || !remark.startsWith('[')) {
+    return false
+  }
+  return nodeNames.some((n) => n !== '' && remark.startsWith('[' + n + '] '))
 }
 
 /** Node name of a replica inbound (node_id set), '' for local inbounds. */
-export const replicaNodeName = (inbound: { node_id?: number | null }, nodes: Pick<Node, 'id' | 'name'>[]): string => {
+export const replicaNodeName = (
+  inbound: { node_id?: number | null },
+  nodes: Pick<Node, 'id' | 'name'>[],
+): string => {
   const id = inbound?.node_id
-  if (!id) return ''
-  return nodes.find(n => n.id == id)?.name ?? ('#' + id)
+  if (!id) {
+    return ''
+  }
+  return nodes.find((n) => n.id === id)?.name ?? '#' + id
 }

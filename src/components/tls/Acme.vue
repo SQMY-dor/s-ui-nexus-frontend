@@ -1,70 +1,76 @@
 <template>
-  <v-card subtitle="ACME" style="background-color: inherit;">
+  <v-card subtitle="ACME" class="sui-tls-subcard">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" :label="$t('enable')" v-model="enabled" hide-details></v-switch>
+        <v-switch v-model="enabled" color="primary" :label="$t('enable')" hide-details />
       </v-col>
-      <v-col cols="12" md="8" v-if="enabled">
+      <v-col v-if="enabled" cols="12" md="8">
         <v-text-field
+          v-model="domains"
           :label="$t('rule.domain') + ' ' + $t('commaSeparated')"
           hide-details
-          v-model="domains">
-        </v-text-field>
+        />
       </v-col>
     </v-row>
-    <template v-if="enabled">
+    <template v-if="enabled && acme">
       <v-row>
-        <v-col cols="12" sm="6" md="4" v-if="optionDir">
+        <v-col v-if="optionDir" cols="12" sm="6" md="4">
           <v-text-field
+            v-model="acme.data_directory"
             :label="$t('tls.acme.dataDir')"
             hide-details
-            v-model="acme.data_directory">
-          </v-text-field>
+          />
         </v-col>
-        <v-col cols="12" sm="6" md="4" v-if="optionDefault">
+        <v-col v-if="optionDefault" cols="12" sm="6" md="4">
           <v-combobox
             v-model="acme.default_server_name"
             :items="acme.domain"
             :label="$t('tls.acme.defaultDomain')"
             hide-details
-          ></v-combobox>
+          />
         </v-col>
-        <v-col cols="12" sm="6" md="4" v-if="optionEmail">
-          <v-text-field
-            :label="$t('email')"
-            hide-details
-            v-model="acme.email">
-          </v-text-field>
+        <v-col v-if="optionEmail" cols="12" sm="6" md="4">
+          <v-text-field v-model="acme.email" :label="$t('email')" hide-details />
         </v-col>
       </v-row>
       <v-row v-if="optionChallenge">
         <v-col cols="12" sm="6" md="4">
-          <v-switch color="primary" :label="$t('tls.acme.httpChallenge')" v-model="acme.disable_http_challenge" hide-details></v-switch>
+          <v-switch
+            v-model="acme.disable_http_challenge"
+            color="primary"
+            :label="$t('tls.acme.httpChallenge')"
+            hide-details
+          />
         </v-col>
         <v-col cols="12" sm="6" md="4">
-          <v-switch color="primary" :label="$t('tls.acme.tlsChallenge')" v-model="acme.disable_tls_alpn_challenge" hide-details></v-switch>
+          <v-switch
+            v-model="acme.disable_tls_alpn_challenge"
+            color="primary"
+            :label="$t('tls.acme.tlsChallenge')"
+            hide-details
+          />
         </v-col>
       </v-row>
       <v-row v-if="optionPorts">
         <v-col cols="12" sm="6" md="4">
           <v-text-field
-          :label="$t('tls.acme.altHport')"
-          hide-details
-          type="number"
-          min="1"
-          max="65535"
-          v-model.number="acme.alternative_http_port">
-          </v-text-field>
+            v-model.number="acme.alternative_http_port"
+            :label="$t('tls.acme.altHport')"
+            type="number"
+            min="1"
+            max="65535"
+            hide-details
+          />
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
-          :label="$t('tls.acme.altTport')"
-          hide-details
-          type="number"
-          min="1"
-          max="65535"
-          v-model.number="acme.alternative_tls_port">
-          </v-text-field>
+            v-model.number="acme.alternative_tls_port"
+            :label="$t('tls.acme.altTport')"
+            type="number"
+            min="1"
+            max="65535"
+            hide-details
+          />
         </v-col>
       </v-row>
       <v-row v-if="optionProvider">
@@ -74,30 +80,23 @@
             :items="providerList"
             :label="$t('tls.acme.caProvider')"
             hide-details
-          ></v-select>
+          />
         </v-col>
-        <v-col cols="12" md="8" v-if="caProvider == ''">
-          <v-text-field
-            :label="$t('tls.acme.customCa')"
-            hide-details
-            v-model="acme.provider">
-          </v-text-field>
+        <v-col v-if="caProvider === ''" cols="12" md="8">
+          <v-text-field v-model="acme.provider" :label="$t('tls.acme.customCa')" hide-details />
         </v-col>
       </v-row>
-      <v-row v-if="acme.external_account != undefined">
+      <v-row v-if="acme.external_account !== undefined">
         <v-col cols="12" sm="6" md="4">
-          <v-text-field
-          label="Key ID"
-          hide-details
-          v-model="acme.external_account.key_id">
-          </v-text-field>
+          <v-text-field v-model="acme.external_account.key_id" label="Key ID" hide-details />
         </v-col>
         <v-col cols="12" sm="6" md="4">
           <v-text-field
-          label="MAC Key"
-          hide-details
-          :type="showSecrets.mac_key ? 'text' : 'password'"
-          v-model="acme.external_account.mac_key">
+            v-model="acme.external_account.mac_key"
+            label="MAC Key"
+            :type="showSecrets.mac_key ? 'text' : 'password'"
+            hide-details
+          >
             <template #append-inner>
               <v-btn
                 type="button"
@@ -112,24 +111,23 @@
           </v-text-field>
         </v-col>
       </v-row>
-      <v-row v-if="acme.dns01_challenge != undefined">
+      <v-row v-if="acme.dns01_challenge !== undefined">
         <v-col cols="12" sm="6" md="4">
           <v-select
-          :label="$t('tls.acme.dns01Provider')"
-          hide-details
-          :items="dnsProviders.map(d => d.provider)"
-          @update:model-value="acme.dns01_challenge = { provider: $event }"
-          v-model="acme.dns01_challenge.provider">
-          </v-select>
+            v-model="acme.dns01_challenge.provider"
+            :label="$t('tls.acme.dns01Provider')"
+            :items="dnsProviderNames"
+            hide-details
+            @update:model-value="onDnsProviderChange"
+          />
         </v-col>
-        <v-col cols="12" sm="6" md="4"
-        v-for="item in dnsProviders.filter(d => d.provider == acme.dns01_challenge?.provider)[0]?.params"
-        :key="item">
+        <v-col v-for="item in activeDnsParams" :key="item" cols="12" sm="6" md="4">
           <v-text-field
-          :label="$t('tls.acme.dns01Params.' + item)"
-          hide-details
-          :type="isSecretParam(item) && !showSecrets[item] ? 'password' : 'text'"
-          v-model="acme.dns01_challenge[item]">
+            v-model="acme.dns01_challenge[item]"
+            :label="$t('tls.acme.dns01Params.' + item)"
+            :type="isSecretParam(item) && !showSecrets[item] ? 'password' : 'text'"
+            hide-details
+          >
             <template v-if="isSecretParam(item)" #append-inner>
               <v-btn
                 type="button"
@@ -145,36 +143,73 @@
         </v-col>
       </v-row>
       <v-card-actions>
-        <v-spacer></v-spacer>
+        <v-spacer />
         <v-menu v-model="menu" :close-on-content-click="false" location="start">
-          <template v-slot:activator="{ props }">
-            <v-btn v-bind="props" hide-details variant="tonal">{{ $t('tls.acme.options') }}</v-btn>
+          <template #activator="{ props: activatorProps }">
+            <v-btn v-bind="activatorProps" type="button" variant="tonal">
+              {{ $t('tls.acme.options') }}
+            </v-btn>
           </template>
           <v-card>
             <v-list>
               <v-list-item>
-                <v-switch v-model="optionDir" color="primary" :label="$t('tls.acme.dataDir')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionDir"
+                  color="primary"
+                  :label="$t('tls.acme.dataDir')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionDefault" color="primary" :label="$t('tls.acme.defaultDomain')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionDefault"
+                  color="primary"
+                  :label="$t('tls.acme.defaultDomain')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionEmail" color="primary" :label="$t('email')" hide-details></v-switch>
+                <v-switch v-model="optionEmail" color="primary" :label="$t('email')" hide-details />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionChallenge" color="primary" :label="$t('tls.acme.disableChallenges')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionChallenge"
+                  color="primary"
+                  :label="$t('tls.acme.disableChallenges')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionPorts" color="primary" :label="$t('tls.acme.altPorts')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionPorts"
+                  color="primary"
+                  :label="$t('tls.acme.altPorts')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionProvider" color="primary" :label="$t('tls.acme.caProvider')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionProvider"
+                  color="primary"
+                  :label="$t('tls.acme.caProvider')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionExt" color="primary" :label="$t('tls.acme.extAcc')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionExt"
+                  color="primary"
+                  :label="$t('tls.acme.extAcc')"
+                  hide-details
+                />
               </v-list-item>
               <v-list-item>
-                <v-switch v-model="optionDns01" color="primary" :label="$t('tls.acme.dns01')" hide-details></v-switch>
+                <v-switch
+                  v-model="optionDns01"
+                  color="primary"
+                  :label="$t('tls.acme.dns01')"
+                  hide-details
+                />
               </v-list-item>
             </v-list>
           </v-card>
@@ -184,8 +219,9 @@
   </v-card>
 </template>
 
-<script lang="ts">
-import { acme } from '@/types/tls'
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { type acme as AcmeConfig, type iTls } from '@/types/tls'
 
 const SECRET_DNS01_PARAMS = new Set([
   'api_token',
@@ -195,109 +231,188 @@ const SECRET_DNS01_PARAMS = new Set([
   'password',
 ])
 
-export default {
-  props: ['tls'],
-  data() {
-    return {
-      menu: false,
-      showSecrets: {} as Record<string, boolean>,
-      providerList: [
-        { title: "Let's Encrypt", value: "letsencrypt" },
-        { title: "ZeroSSL", value: "zerossl" },
-        { title: "Custom", value: "" }
-      ],
-      dnsProviders: [
-        { provider: "cloudflare", params: [ "api_token", "zone_token" ] },
-        { provider: "alidns", params: [ "access_key_id", "access_key_secret", "region_id", "security_token" ] },
-        { provider: "acmedns", params: [ "username", "password", "subdomain", "server_url" ] }
-      ]
+const providerList = [
+  { title: "Let's Encrypt", value: 'letsencrypt' },
+  { title: 'ZeroSSL', value: 'zerossl' },
+  { title: 'Custom', value: '' },
+] as const
+
+const dnsProviders = [
+  { provider: 'cloudflare', params: ['api_token', 'zone_token'] },
+  {
+    provider: 'alidns',
+    params: ['access_key_id', 'access_key_secret', 'region_id', 'security_token'],
+  },
+  { provider: 'acmedns', params: ['username', 'password', 'subdomain', 'server_url'] },
+] as const
+
+const dnsProviderNames: string[] = dnsProviders.map((d) => d.provider)
+
+const props = defineProps<{
+  tls?: iTls
+}>()
+
+const menu = ref(false)
+const showSecrets = reactive<Record<string, boolean>>({})
+
+const isSecretParam = (param: string): boolean => SECRET_DNS01_PARAMS.has(param)
+
+const toggleSecret = (key: string): void => {
+  showSecrets[key] = !showSecrets[key]
+}
+
+const acme = computed<AcmeConfig | undefined>(() => props.tls?.acme)
+
+const activeDnsParams = computed<readonly string[]>(() => {
+  const provider = acme.value?.dns01_challenge?.provider
+  return dnsProviders.find((d) => d.provider === provider)?.params ?? []
+})
+
+const onDnsProviderChange = (provider: string | null): void => {
+  if (!acme.value || !provider) {
+    return
+  }
+  acme.value.dns01_challenge = { provider }
+}
+
+const enabled = computed<boolean>({
+  get: () => acme.value !== undefined,
+  set: (v: boolean) => {
+    if (!props.tls) {
+      return
+    }
+    props.tls.acme = v ? { domain: [] } : undefined
+  },
+})
+
+const domains = computed<string>({
+  get: () => (acme.value?.domain ? acme.value.domain.join(',') : ''),
+  set: (v: string) => {
+    if (!acme.value) {
+      return
+    }
+    if (!v.endsWith(',')) {
+      acme.value.domain = v.length > 0 ? v.split(',') : []
     }
   },
-  methods: {
-    isSecretParam(param: string): boolean {
-      return SECRET_DNS01_PARAMS.has(param)
-    },
-    toggleSecret(key: string) {
-      this.showSecrets[key] = !this.showSecrets[key]
-    },
+})
+
+const caProvider = computed<string>({
+  get: () =>
+    acme.value?.provider && ['letsencrypt', 'zerossl'].includes(acme.value.provider)
+      ? acme.value.provider
+      : '',
+  set: (v: string) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.provider = ['letsencrypt', 'zerossl'].includes(v) ? v : 'https://'
   },
-  computed: {
-    acme() {
-      return <acme>this.$props.tls?.acme
-    },
-    enabled: {
-      get() { return this.acme != undefined },
-      set(v: boolean) {
-        if (!this.$props.tls) return
-        this.$props.tls.acme = v ? { domain: [] } : undefined
-      }
-    },
-    domains: {
-      get() { return this.acme?.domain ? this.acme.domain.join(',') : "" },
-      set(v: string) {
-        if(!v.endsWith(',')) {
-          this.acme.domain = v.length > 0 ? v.split(',') : []
-        }
-      }
-    },
-    caProvider: {
-      get() { return this.acme?.provider && ['letsencrypt','zerossl'].includes(this.acme.provider) ? this.acme?.provider : '' },
-      set(v: string) { this.acme.provider = ['letsencrypt','zerossl'].includes(v) ? v : 'https://' }
-    },
-    optionDir: {
-      get(): boolean { return this.acme?.data_directory != undefined },
-      set(v:boolean) { this.acme.data_directory = v ? '' : undefined }
-    },
-    optionDefault: {
-      get(): boolean { return this.acme?.default_server_name != undefined },
-      set(v:boolean) { this.acme.default_server_name = v ? (this.acme?.domain?.[0] ?? '') : undefined }
-    },
-    optionEmail: {
-      get(): boolean { return this.acme?.email != undefined },
-      set(v:boolean) { this.acme.email = v ? '' : undefined }
-    },
-    optionChallenge: {
-      get(): boolean { return this.acme?.disable_http_challenge != undefined || this.acme?.disable_tls_alpn_challenge != undefined },
-      set(v:boolean) { 
-        if (v) {
-          this.acme.disable_http_challenge = false
-          this.acme.disable_tls_alpn_challenge = false
-        } else {
-          delete this.acme.disable_http_challenge
-          delete this.acme.disable_tls_alpn_challenge
-        }
-      }
-    },
-    optionPorts: {
-      get(): boolean { return this.acme?.alternative_http_port != undefined || this.acme?.alternative_tls_port != undefined },
-      set(v:boolean) { 
-        if (v) {
-          this.acme.alternative_http_port = 80
-          this.acme.alternative_tls_port = 443
-        } else {
-          delete this.acme.alternative_http_port
-          delete this.acme.alternative_tls_port
-        }
-      }
-    },
-    optionProvider: {
-      get(): boolean { return this.acme?.provider != undefined },
-      set(v:boolean) { this.acme.provider = v ? 'letsencrypt' : undefined }
-    },
-    optionExt: {
-      get(): boolean { return this.acme?.external_account != undefined },
-      set(v:boolean) { this.acme.external_account = v ? { key_id: '', mac_key: '' } : undefined }
-    },
-    optionDns01: {
-      get(): boolean { return this.acme?.dns01_challenge != undefined },
-      set(v:boolean) {
-        if (v) {
-          this.acme.dns01_challenge = { provider: 'cloudflare' }
-        } else {
-          delete this.acme.dns01_challenge
-        }
-      }
-    },
-  }
-}
+})
+
+const optionDir = computed<boolean>({
+  get: () => acme.value?.data_directory !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.data_directory = v ? '' : undefined
+  },
+})
+
+const optionDefault = computed<boolean>({
+  get: () => acme.value?.default_server_name !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.default_server_name = v ? (acme.value.domain?.[0] ?? '') : undefined
+  },
+})
+
+const optionEmail = computed<boolean>({
+  get: () => acme.value?.email !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.email = v ? '' : undefined
+  },
+})
+
+const optionChallenge = computed<boolean>({
+  get: () =>
+    acme.value?.disable_http_challenge !== undefined ||
+    acme.value?.disable_tls_alpn_challenge !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    if (v) {
+      acme.value.disable_http_challenge = false
+      acme.value.disable_tls_alpn_challenge = false
+    } else {
+      delete acme.value.disable_http_challenge
+      delete acme.value.disable_tls_alpn_challenge
+    }
+  },
+})
+
+const optionPorts = computed<boolean>({
+  get: () =>
+    acme.value?.alternative_http_port !== undefined ||
+    acme.value?.alternative_tls_port !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    if (v) {
+      acme.value.alternative_http_port = 80
+      acme.value.alternative_tls_port = 443
+    } else {
+      delete acme.value.alternative_http_port
+      delete acme.value.alternative_tls_port
+    }
+  },
+})
+
+const optionProvider = computed<boolean>({
+  get: () => acme.value?.provider !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.provider = v ? 'letsencrypt' : undefined
+  },
+})
+
+const optionExt = computed<boolean>({
+  get: () => acme.value?.external_account !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    acme.value.external_account = v ? { key_id: '', mac_key: '' } : undefined
+  },
+})
+
+const optionDns01 = computed<boolean>({
+  get: () => acme.value?.dns01_challenge !== undefined,
+  set: (v: boolean) => {
+    if (!acme.value) {
+      return
+    }
+    if (v) {
+      acme.value.dns01_challenge = { provider: 'cloudflare' }
+    } else {
+      delete acme.value.dns01_challenge
+    }
+  },
+})
 </script>
+
+<style scoped>
+.sui-tls-subcard {
+  background-color: inherit;
+}
+</style>

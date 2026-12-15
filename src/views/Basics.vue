@@ -6,6 +6,7 @@
       </div>
       <div class="sui-subview-bar__actions">
         <v-btn
+          type="button"
           :color="stateChange ? 'secondary' : 'primary'"
           :variant="stateChange ? 'outlined' : 'flat'"
           prepend-icon="mdi-content-save-outline"
@@ -105,7 +106,7 @@
                 clearable
                 class="sui-num"
                 :label="$t('out.port')"
-                @click:clear="delete appConfig.ntp?.server_port"
+                @click:clear="clearNtpServerPort"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
@@ -213,11 +214,13 @@
                 >
                   <template #append-inner>
                     <v-btn
+                      type="button"
                       :icon="showClashSecret ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
                       variant="text"
                       width="28"
                       height="28"
                       :aria-label="showClashSecret ? $t('ui.hidePassword') : $t('ui.showPassword')"
+                      :aria-pressed="showClashSecret"
                       @click="showClashSecret = !showClashSecret"
                     />
                   </template>
@@ -255,7 +258,7 @@
                   :items="outboundTags"
                   clearable
                   :label="$t('basic.exp.extUiDownloadDetour')"
-                  @click:clear="delete appConfig.experimental.clash_api.external_ui_download_detour"
+                  @click:clear="clearClashDownloadDetour"
                 />
               </v-col>
               <v-col cols="12" sm="8" md="8">
@@ -355,39 +358,63 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import Data from '@/store/modules/data'
-import Dial from '@/components/Dial.vue'
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Config, Ntp } from '@/types/config'
+import Dial from '@/components/Dial.vue'
 import { FindDiff } from '@/plugins/utils'
+import { useDataStore } from '@/store/modules/data'
+import { type Config, type Ntp, type V2rayApiStats } from '@/types/config'
 
-const cloneBasics = (cfg: any): Partial<Config> => {
-  const src = cfg && typeof cfg === 'object' ? JSON.parse(JSON.stringify(cfg)) : {}
-  const out: Record<string, any> = {}
-  if (src.log !== undefined) out.log = src.log
-  if (src.ntp !== undefined) out.ntp = src.ntp
-  if (src.experimental !== undefined) out.experimental = src.experimental
+interface TaggedItem {
+  tag?: string
+  listen_port?: number
+}
+
+interface NamedClient {
+  name?: string
+}
+
+type BasicsSnapshot = Partial<Pick<Config, 'log' | 'ntp' | 'experimental'>>
+
+const dataStore = useDataStore()
+
+const cloneBasics = (cfg: unknown): BasicsSnapshot => {
+  const src =
+    cfg && typeof cfg === 'object'
+      ? (JSON.parse(JSON.stringify(cfg)) as Record<string, unknown>)
+      : {}
+  const out: BasicsSnapshot = {}
+  if (src.log !== undefined) {
+    out.log = src.log as Config['log']
+  }
+  if (src.ntp !== undefined) {
+    out.ntp = src.ntp as Ntp
+  }
+  if (src.experimental !== undefined) {
+    out.experimental = src.experimental as Config['experimental']
+  }
   return out
 }
 
-const appConfig = ref<Config>({} as Config)
-const oldConfig = ref<Record<string, any>>({})
+const appConfig = ref<BasicsSnapshot>({})
+const oldConfig = ref<BasicsSnapshot>({})
 const initialized = ref(false)
 const loading = ref(false)
 const showClashSecret = ref(false)
 
-const syncFromStore = (cfg: any) => {
+const syncFromStore = (cfg: unknown): void => {
   const snapshot = cloneBasics(cfg)
-  appConfig.value = JSON.parse(JSON.stringify(snapshot))
-  oldConfig.value = JSON.parse(JSON.stringify(snapshot))
+  appConfig.value = JSON.parse(JSON.stringify(snapshot)) as BasicsSnapshot
+  oldConfig.value = JSON.parse(JSON.stringify(snapshot)) as BasicsSnapshot
 }
 
 watch(
-  () => [Data().lastLoad, Data().config] as const,
+  () => [dataStore.lastLoad, dataStore.config] as const,
   ([lastLoad, cfg]) => {
     if (lastLoad === 0) {
-      if (!initialized.value) loading.value = true
+      if (!initialized.value) {
+        loading.value = true
+      }
       return
     }
     if (!initialized.value || FindDiff.deepCompare(appConfig.value, oldConfig.value)) {
@@ -399,85 +426,122 @@ watch(
   { immediate: true },
 )
 
-const stateChange = computed(() => {
-  return FindDiff.deepCompare(appConfig.value, oldConfig.value)
-})
+const stateChange = computed<boolean>(() => FindDiff.deepCompare(appConfig.value, oldConfig.value))
 
-const saveConfig = async () => {
-  if (loading.value) return
+const saveConfig = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   try {
-    const nextConfig: Record<string, any> = JSON.parse(JSON.stringify(Data().config ?? {}))
-    if (appConfig.value.log !== undefined) nextConfig.log = JSON.parse(JSON.stringify(appConfig.value.log))
-    else delete nextConfig.log
-    if (appConfig.value.ntp !== undefined) nextConfig.ntp = JSON.parse(JSON.stringify(appConfig.value.ntp))
-    else delete nextConfig.ntp
+    const nextConfig = JSON.parse(JSON.stringify(dataStore.config ?? {})) as Record<string, unknown>
+    if (appConfig.value.log !== undefined) {
+      nextConfig.log = JSON.parse(JSON.stringify(appConfig.value.log))
+    } else {
+      delete nextConfig.log
+    }
+    if (appConfig.value.ntp !== undefined) {
+      nextConfig.ntp = JSON.parse(JSON.stringify(appConfig.value.ntp))
+    } else {
+      delete nextConfig.ntp
+    }
     if (appConfig.value.experimental !== undefined) {
       nextConfig.experimental = JSON.parse(JSON.stringify(appConfig.value.experimental))
     } else {
       delete nextConfig.experimental
     }
-    const success = await Data().save('config', 'set', nextConfig)
-    if (success) syncFromStore(Data().config)
+    const success = await dataStore.save('config', 'set', nextConfig)
+    if (success) {
+      syncFromStore(dataStore.config)
+    }
   } finally {
     loading.value = false
   }
 }
 
-const inboundTags = computed((): string[] => {
+const inboundTags = computed<string[]>(() => {
+  const inbounds = (dataStore.inbounds as TaggedItem[] | undefined) ?? []
+  const endpoints = (dataStore.endpoints as TaggedItem[] | undefined) ?? []
   return [
-    ...(Data().inbounds ?? []).map((i: any) => i.tag),
-    ...(Data().endpoints ?? []).filter((e: any) => e.listen_port > 0).map((e: any) => e.tag),
+    ...inbounds.map((i) => i.tag).filter((tag): tag is string => Boolean(tag)),
+    ...endpoints
+      .filter((e) => (e.listen_port ?? 0) > 0)
+      .map((e) => e.tag)
+      .filter((tag): tag is string => Boolean(tag)),
   ]
 })
 
-const clientNames = computed((): string[] => {
-  const clients = <any[]>Data().clients ?? []
-  return clients.map((c) => c.name)
+const clientNames = computed<string[]>(() => {
+  const clients = (dataStore.clients as NamedClient[] | undefined) ?? []
+  return clients.map((c) => c.name).filter((name): name is string => Boolean(name))
 })
 
-const outboundTags = computed((): string[] => {
+const outboundTags = computed<string[]>(() => {
+  const outbounds = (dataStore.outbounds as TaggedItem[] | undefined) ?? []
+  const endpoints = (dataStore.endpoints as TaggedItem[] | undefined) ?? []
   return [
-    ...(Data().outbounds ?? []).map((o: any) => o.tag),
-    ...(Data().endpoints ?? []).map((e: any) => e.tag),
+    ...outbounds.map((o) => o.tag).filter((tag): tag is string => Boolean(tag)),
+    ...endpoints.map((e) => e.tag).filter((tag): tag is string => Boolean(tag)),
   ]
 })
 
 const levels = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'panic']
 
-const enableNtp = computed({
-  get() {
-    return appConfig.value.ntp?.enabled ?? false
-  },
-  set(v: boolean) {
+const clearNtpServerPort = (): void => {
+  if (appConfig.value.ntp) {
+    delete appConfig.value.ntp.server_port
+  }
+}
+
+const clearClashDownloadDetour = (): void => {
+  if (appConfig.value.experimental?.clash_api) {
+    delete appConfig.value.experimental.clash_api.external_ui_download_detour
+  }
+}
+
+const enableNtp = computed<boolean>({
+  get: () => appConfig.value.ntp?.enabled ?? false,
+  set: (v: boolean) => {
     if (v) {
-      appConfig.value.ntp = <Ntp>{ enabled: true, server: 'time.apple.com', server_port: 123, interval: '30m' }
+      appConfig.value.ntp = {
+        enabled: true,
+        server: 'time.apple.com',
+        server_port: 123,
+        interval: '30m',
+      }
     } else {
-      appConfig.value.ntp = <Ntp>{}
+      appConfig.value.ntp = {} as Ntp
     }
   },
 })
 
-const ntpInterval = computed({
-  get(): any {
+const ntpInterval = computed<number | null>({
+  get: () => {
     const raw = appConfig.value.ntp?.interval
-    if (!raw) return null
+    if (!raw) {
+      return null
+    }
     const parsed = parseInt(String(raw).replace(/m$/i, ''), 10)
     return Number.isFinite(parsed) ? parsed : null
   },
-  set(v: number) {
-    if (!appConfig.value.ntp) return
-    if (Number.isFinite(v) && v > 0) appConfig.value.ntp.interval = Math.floor(v) + 'm'
-    else delete appConfig.value.ntp.interval
+  set: (v: number | null) => {
+    if (!appConfig.value.ntp) {
+      return
+    }
+    if (v !== null && Number.isFinite(v) && v > 0) {
+      appConfig.value.ntp.interval = `${Math.floor(v)}m`
+    } else {
+      delete appConfig.value.ntp.interval
+    }
   },
 })
 
-const enableCacheFile = computed({
-  get() {
-    return appConfig.value.experimental?.cache_file?.enabled ?? false
-  },
-  set(v: boolean) {
-    if (!appConfig.value.experimental) return
+const enableCacheFile = computed<boolean>({
+  get: () => appConfig.value.experimental?.cache_file?.enabled ?? false,
+  set: (v: boolean) => {
+    if (!appConfig.value.experimental) {
+      return
+    }
     if (v) {
       appConfig.value.experimental.cache_file = { enabled: true }
     } else {
@@ -486,77 +550,93 @@ const enableCacheFile = computed({
   },
 })
 
-const enableClashApi = computed({
-  get() {
-    return appConfig.value.experimental?.clash_api != undefined
-  },
-  set(v: boolean) {
-    if (!appConfig.value.experimental) return
-    appConfig.value.experimental.clash_api = v ? { external_controller: '127.0.0.1:9090' } : undefined
-  },
-})
-
-const enableV2rayApi = computed({
-  get() {
-    return appConfig.value.experimental?.v2ray_api != undefined
-  },
-  set(v: boolean) {
-    if (!appConfig.value.experimental) return
-    appConfig.value.experimental.v2ray_api = v
-      ? { listen: '127.0.0.1:8080', stats: { enabled: false, inbounds: [], outbounds: [], users: [] } }
+const enableClashApi = computed<boolean>({
+  get: () => appConfig.value.experimental?.clash_api !== undefined,
+  set: (v: boolean) => {
+    if (!appConfig.value.experimental) {
+      return
+    }
+    appConfig.value.experimental.clash_api = v
+      ? { external_controller: '127.0.0.1:9090' }
       : undefined
   },
 })
 
-const ensureV2rayStats = () => {
+const enableV2rayApi = computed<boolean>({
+  get: () => appConfig.value.experimental?.v2ray_api !== undefined,
+  set: (v: boolean) => {
+    if (!appConfig.value.experimental) {
+      return
+    }
+    appConfig.value.experimental.v2ray_api = v
+      ? {
+          listen: '127.0.0.1:8080',
+          stats: { enabled: false, inbounds: [], outbounds: [], users: [] },
+        }
+      : undefined
+  },
+})
+
+const ensureV2rayStats = (): V2rayApiStats | null => {
   const api = appConfig.value.experimental?.v2ray_api
-  if (!api) return null
+  if (!api) {
+    return null
+  }
   if (!api.stats) {
     api.stats = { enabled: false, inbounds: [], outbounds: [], users: [] }
   }
   return api.stats
 }
 
-const v2rayStatsEnabled = computed({
+const v2rayStatsEnabled = computed<boolean>({
   get: () => Boolean(appConfig.value.experimental?.v2ray_api?.stats?.enabled),
   set: (v: boolean) => {
     const stats = ensureV2rayStats()
-    if (stats) stats.enabled = v
+    if (stats) {
+      stats.enabled = v
+    }
   },
 })
 
-const v2rayStatsInbounds = computed({
+const v2rayStatsInbounds = computed<string[]>({
   get: () => appConfig.value.experimental?.v2ray_api?.stats?.inbounds ?? [],
   set: (v: string[]) => {
     const stats = ensureV2rayStats()
-    if (stats) stats.inbounds = v
+    if (stats) {
+      stats.inbounds = v
+    }
   },
 })
 
-const v2rayStatsOutbounds = computed({
+const v2rayStatsOutbounds = computed<string[]>({
   get: () => appConfig.value.experimental?.v2ray_api?.stats?.outbounds ?? [],
   set: (v: string[]) => {
     const stats = ensureV2rayStats()
-    if (stats) stats.outbounds = v
+    if (stats) {
+      stats.outbounds = v
+    }
   },
 })
 
-const v2rayStatsUsers = computed({
+const v2rayStatsUsers = computed<string[]>({
   get: () => appConfig.value.experimental?.v2ray_api?.stats?.users ?? [],
   set: (v: string[]) => {
     const stats = ensureV2rayStats()
-    if (stats) stats.users = v
+    if (stats) {
+      stats.users = v
+    }
   },
 })
 
-const origin = computed({
-  get() {
+const origin = computed<string>({
+  get: () => {
     const origins = appConfig.value.experimental?.clash_api?.access_control_allow_origin
     return origins && origins.length > 0 ? origins.join(',') : ''
   },
-  set(v: string) {
+  set: (v: string) => {
     if (appConfig.value.experimental?.clash_api) {
-      appConfig.value.experimental.clash_api.access_control_allow_origin = v.length > 0 ? v.split(',') : undefined
+      appConfig.value.experimental.clash_api.access_control_allow_origin =
+        v.length > 0 ? v.split(',') : undefined
     }
   },
 })
@@ -564,7 +644,7 @@ const origin = computed({
 
 <style scoped>
 .sui-config-view {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-subview-bar {
@@ -572,7 +652,7 @@ const origin = computed({
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sui-space-3, 12px);
 }
 
 .sui-subview-bar__title {
@@ -585,7 +665,7 @@ const origin = computed({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-header-switch {
@@ -599,8 +679,8 @@ const origin = computed({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: var(--sui-space-3, 12px);
+  margin-block-end: var(--sui-space-2, 8px);
 }
 
 .sui-subsection__title {

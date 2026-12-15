@@ -1,31 +1,31 @@
 <template>
   <div class="sui-access-page">
     <ClientModal
+      :id="modal.id"
       v-model="modal.visible"
       :visible="modal.visible"
-      :id="modal.id"
       :groups="groups"
-      :inboundTags="inboundTags"
+      :inbound-tags="inboundTags"
       @close="closeModal"
     />
     <ClientAddBulk
       v-model="addBulkModal"
       :visible="addBulkModal"
       :groups="groups"
-      :inboundTags="inboundTags"
+      :inbound-tags="inboundTags"
       @close="closeAddBulk"
     />
     <ClientEditBulk
       v-model="editBulkModal"
       :visible="editBulkModal"
-      :inboundTags="inboundTags"
+      :inbound-tags="inboundTags"
       :clients="clients"
       @close="closeEditBulk"
     />
     <QrCode
+      :id="qrcode.id"
       v-model="qrcode.visible"
       :visible="qrcode.visible"
-      :id="qrcode.id"
       @close="closeQrCode"
     />
     <Stats
@@ -51,10 +51,10 @@
     </ConfirmDialog>
 
     <PageHeader
+      v-model:search="searchQuery"
       :title="$t('pages.clients')"
       :count="displayedClients.length"
       searchable
-      v-model:search="searchQuery"
     >
       <template #prepend>
         <v-btn-toggle
@@ -68,26 +68,29 @@
           @update:model-value="persistViewMode"
         >
           <v-btn
+            type="button"
             value="table"
             size="small"
             class="sui-view-toggle__btn"
             :aria-label="$t('pages.clients')"
           >
-            <v-icon icon="mdi-table" size="18" />
+            <v-icon icon="mdi-table" size="18" aria-hidden="true" />
           </v-btn>
           <v-btn
+            type="button"
             value="cards"
             size="small"
             class="sui-view-toggle__btn"
             :aria-label="$t('pages.clients')"
           >
-            <v-icon icon="mdi-view-grid-outline" size="18" />
+            <v-icon icon="mdi-view-grid-outline" size="18" aria-hidden="true" />
           </v-btn>
         </v-btn-toggle>
       </template>
 
       <template #actions>
         <v-btn
+          type="button"
           variant="tonal"
           color="secondary"
           prepend-icon="mdi-account-multiple-plus-outline"
@@ -97,6 +100,7 @@
         </v-btn>
         <v-btn
           v-if="clients.length > 0"
+          type="button"
           variant="outlined"
           color="secondary"
           prepend-icon="mdi-account-multiple-check-outline"
@@ -105,6 +109,7 @@
           {{ $t('actions.editbulk') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -120,6 +125,7 @@
         <v-btn
           v-for="opt in stateFilterOptions"
           :key="opt.value"
+          type="button"
           size="small"
           density="comfortable"
           :variant="stateFilter === opt.value ? 'flat' : 'outlined'"
@@ -152,6 +158,7 @@
         />
         <v-btn
           v-if="hasActiveFilters"
+          type="button"
           size="small"
           variant="text"
           color="secondary"
@@ -189,7 +196,6 @@
           :items="displayedClients"
           :hide-default-footer="displayedClients.length <= 10"
           :items-per-page="itemPerPage"
-          @update:items-per-page="setItemPerPage($event)"
           hide-no-data
           fixed-header
           item-value="id"
@@ -198,15 +204,12 @@
           density="comfortable"
           width="100%"
           class="sui-clients-table"
+          @update:items-per-page="setItemPerPage($event)"
         >
-          <template v-slot:item.name="{ item }">
+          <template #item.name="{ item }">
             <div class="sui-client-identity">
               <div class="sui-client-identity__row">
-                <span
-                  class="sui-status-dot"
-                  :class="statusDotClass(item)"
-                  aria-hidden="true"
-                />
+                <span class="sui-status-dot" :class="statusDotClass(item)" aria-hidden="true" />
                 <span class="sui-client-name font-weight-semibold">{{ item.name }}</span>
                 <v-chip
                   v-if="item.enable === false"
@@ -228,7 +231,7 @@
             </div>
           </template>
 
-          <template v-slot:item.group="{ item }">
+          <template #item.group="{ item }">
             <v-chip
               v-if="item.group"
               size="small"
@@ -241,7 +244,7 @@
             <span v-else class="text-medium-emphasis">—</span>
           </template>
 
-          <template v-slot:item.inbounds="{ item }">
+          <template #item.inbounds="{ item }">
             <div v-if="item.inbounds && item.inbounds.length > 0" class="sui-inbounds-cell">
               <v-tooltip location="top">
                 <template #activator="{ props: tipProps }">
@@ -278,7 +281,7 @@
             <span v-else class="text-medium-emphasis">—</span>
           </template>
 
-          <template v-slot:item.volume="{ item }">
+          <template #item.volume="{ item }">
             <div class="sui-traffic-cell">
               <v-tooltip location="top">
                 <template #activator="{ props: tipProps }">
@@ -288,10 +291,7 @@
                         {{ formatTotalUsage(item) }}
                       </span>
                       <span class="text-medium-emphasis mx-1">/</span>
-                      <span
-                        v-if="item.volume === 0"
-                        class="text-medium-emphasis text-caption"
-                      >
+                      <span v-if="item.volume === 0" class="text-medium-emphasis text-caption">
                         {{ $t('unlimited') }}
                       </span>
                       <span v-else class="sui-num text-medium-emphasis" dir="ltr">
@@ -313,13 +313,14 @@
                   </div>
                 </template>
                 <span dir="ltr" class="sui-num">
-                  {{ $t('stats.upload') }}: {{ formatBytes(item.up) }} · {{ $t('stats.download') }}: {{ formatBytes(item.down) }}
+                  {{ $t('stats.upload') }}: {{ formatBytes(item.up) }} · {{ $t('stats.download') }}:
+                  {{ formatBytes(item.down) }}
                 </span>
               </v-tooltip>
             </div>
           </template>
 
-          <template v-slot:item.expiry="{ item }">
+          <template #item.expiry="{ item }">
             <div class="text-start">
               <v-tooltip
                 v-if="item.expiry > 0"
@@ -338,18 +339,13 @@
                   </v-chip>
                 </template>
               </v-tooltip>
-              <v-chip
-                v-else
-                size="small"
-                variant="outlined"
-                color="success"
-              >
+              <v-chip v-else size="small" variant="outlined" color="success">
                 {{ HumanReadable.remainedDays(item.expiry) }}
               </v-chip>
             </div>
           </template>
 
-          <template v-slot:item.online="{ item }">
+          <template #item.online="{ item }">
             <div class="text-start">
               <v-chip
                 v-if="isClientOnline(item.name)"
@@ -365,9 +361,10 @@
             </div>
           </template>
 
-          <template v-slot:item.actions="{ item }">
+          <template #item.actions="{ item }">
             <div class="sui-action-row">
               <v-btn
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -375,10 +372,11 @@
                 :aria-label="$t('actions.edit')"
                 @click="showModal(item.id)"
               >
-                <v-icon icon="mdi-pencil-outline" size="18" />
+                <v-icon icon="mdi-pencil-outline" size="18" aria-hidden="true" />
                 <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
               </v-btn>
               <v-btn
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -386,11 +384,12 @@
                 :aria-label="$t('ui.qrTitle')"
                 @click="showQrCode(item.id)"
               >
-                <v-icon icon="mdi-qrcode" size="18" />
+                <v-icon icon="mdi-qrcode" size="18" aria-hidden="true" />
                 <v-tooltip activator="parent" location="top" :text="$t('ui.qrTitle')" />
               </v-btn>
               <v-btn
-                v-if="Data().enableTraffic"
+                v-if="dataStore.enableTraffic"
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -398,10 +397,11 @@
                 :aria-label="$t('stats.graphTitle')"
                 @click="showStats(item.name)"
               >
-                <v-icon icon="mdi-chart-line" size="18" />
+                <v-icon icon="mdi-chart-line" size="18" aria-hidden="true" />
                 <v-tooltip activator="parent" location="top" :text="$t('stats.graphTitle')" />
               </v-btn>
               <v-btn
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -411,10 +411,11 @@
                 :aria-label="$t('actions.clone')"
                 @click="cloneClient(item.id)"
               >
-                <v-icon icon="mdi-content-duplicate" size="18" />
+                <v-icon icon="mdi-content-duplicate" size="18" aria-hidden="true" />
                 <v-tooltip activator="parent" location="top" :text="$t('actions.clone')" />
               </v-btn>
               <v-btn
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -423,7 +424,7 @@
                 :aria-label="$t('actions.del')"
                 @click="openDeleteDialog(item)"
               >
-                <v-icon icon="mdi-delete-outline" size="18" />
+                <v-icon icon="mdi-delete-outline" size="18" aria-hidden="true" />
                 <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
               </v-btn>
             </div>
@@ -434,14 +435,7 @@
 
     <!-- High-Density Cards View -->
     <v-row v-else>
-      <v-col
-        v-for="item in displayedClients"
-        :key="item.id"
-        cols="12"
-        sm="6"
-        lg="4"
-        xl="3"
-      >
+      <v-col v-for="item in displayedClients" :key="item.id" cols="12" sm="6" lg="4" xl="3">
         <v-card
           class="sui-resource-card sui-client-card d-flex flex-column h-100"
           :class="{ 'sui-client-card--disabled': item.enable === false }"
@@ -449,12 +443,11 @@
           <div class="sui-client-card__header">
             <div class="sui-client-card__title-block">
               <div class="sui-client-identity__row">
+                <span class="sui-status-dot" :class="statusDotClass(item)" aria-hidden="true" />
                 <span
-                  class="sui-status-dot"
-                  :class="statusDotClass(item)"
-                  aria-hidden="true"
-                />
-                <span class="sui-client-card__name font-weight-semibold text-truncate" :title="item.name">
+                  class="sui-client-card__name font-weight-semibold text-truncate"
+                  :title="item.name"
+                >
                   {{ item.name }}
                 </span>
               </div>
@@ -483,12 +476,7 @@
               >
                 {{ $t('security.disabled') }}
               </v-chip>
-              <v-chip
-                v-if="item.group"
-                size="small"
-                variant="tonal"
-                color="secondary"
-              >
+              <v-chip v-if="item.group" size="small" variant="tonal" color="secondary">
                 {{ item.group }}
               </v-chip>
             </div>
@@ -499,7 +487,10 @@
               <div class="sui-kv-row">
                 <dt class="sui-kv-label">{{ $t('pages.inbounds') }}</dt>
                 <dd class="sui-kv-value">
-                  <div v-if="item.inbounds && item.inbounds.length > 0" class="sui-inbound-chips justify-end">
+                  <div
+                    v-if="item.inbounds && item.inbounds.length > 0"
+                    class="sui-inbound-chips justify-end"
+                  >
                     <v-tooltip location="top">
                       <template #activator="{ props: tipProps }">
                         <div v-bind="tipProps" class="sui-inbound-chips justify-end">
@@ -556,12 +547,7 @@
                       </v-chip>
                     </template>
                   </v-tooltip>
-                  <v-chip
-                    v-else
-                    size="small"
-                    variant="outlined"
-                    color="success"
-                  >
+                  <v-chip v-else size="small" variant="outlined" color="success">
                     {{ HumanReadable.remainedDays(item.expiry) }}
                   </v-chip>
                 </dd>
@@ -572,7 +558,8 @@
               <div class="sui-card-traffic__head">
                 <span class="text-caption text-medium-emphasis">{{ $t('stats.volume') }}</span>
                 <span class="text-caption sui-num font-weight-medium" dir="ltr">
-                  {{ formatTotalUsage(item) }} / {{ item.volume === 0 ? $t('unlimited') : HumanReadable.sizeFormat(item.volume) }}
+                  {{ formatTotalUsage(item) }} /
+                  {{ item.volume === 0 ? $t('unlimited') : HumanReadable.sizeFormat(item.volume) }}
                 </span>
               </div>
               <v-progress-linear
@@ -594,6 +581,7 @@
 
           <v-card-actions class="sui-card-actions">
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -601,10 +589,11 @@
               :aria-label="$t('actions.edit')"
               @click="showModal(item.id)"
             >
-              <v-icon icon="mdi-pencil-outline" size="18" />
+              <v-icon icon="mdi-pencil-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
             </v-btn>
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -612,11 +601,12 @@
               :aria-label="$t('ui.qrTitle')"
               @click="showQrCode(item.id)"
             >
-              <v-icon icon="mdi-qrcode" size="18" />
+              <v-icon icon="mdi-qrcode" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('ui.qrTitle')" />
             </v-btn>
             <v-btn
-              v-if="Data().enableTraffic"
+              v-if="dataStore.enableTraffic"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -624,10 +614,11 @@
               :aria-label="$t('stats.graphTitle')"
               @click="showStats(item.name)"
             >
-              <v-icon icon="mdi-chart-line" size="18" />
+              <v-icon icon="mdi-chart-line" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('stats.graphTitle')" />
             </v-btn>
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -637,11 +628,12 @@
               :aria-label="$t('actions.clone')"
               @click="cloneClient(item.id)"
             >
-              <v-icon icon="mdi-content-duplicate" size="18" />
+              <v-icon icon="mdi-content-duplicate" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.clone')" />
             </v-btn>
             <v-spacer />
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -650,7 +642,7 @@
               :aria-label="$t('actions.del')"
               @click="openDeleteDialog(item)"
             >
-              <v-icon icon="mdi-delete-outline" size="18" />
+              <v-icon icon="mdi-delete-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
             </v-btn>
           </v-card-actions>
@@ -660,95 +652,107 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
-import Data from '@/store/modules/data'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import { getStorageItem, setStorageItem } from '@/composables'
 import ClientModal from '@/layouts/modals/Client.vue'
 import ClientAddBulk from '@/layouts/modals/ClientAddBulk.vue'
 import ClientEditBulk from '@/layouts/modals/ClientEditBulk.vue'
 import QrCode from '@/layouts/modals/QrCode.vue'
 import Stats from '@/layouts/modals/Stats.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { Client, createClient, randomConfigs, shuffleConfigs, updateConfigs } from '@/types/clients'
-import { HumanReadable } from '@/plugins/utils'
-import { isNodeLinkRemark, replicaNodeName } from '@/plugins/cluster'
-import { inboundPickerTitle } from '@/plugins/inbounds'
 import { i18n } from '@/locales'
+import { isNodeLinkRemark, replicaNodeName, type Node } from '@/plugins/cluster'
+import { inboundPickerTitle, type InboundRow } from '@/plugins/inbounds'
+import { HumanReadable } from '@/plugins/utils'
+import { useDataStore } from '@/store/modules/data'
+import {
+  createClient,
+  randomConfigs,
+  shuffleConfigs,
+  updateConfigs,
+  type Client,
+  type Config as ClientProtocolConfigMap,
+} from '@/types/clients'
+
+interface ClientRow extends Client {
+  id: number
+}
+
+interface InboundTagOption {
+  title: string
+  value: number
+}
+
+type ViewMode = 'table' | 'cards'
 
 const { t } = useI18n()
 const { smAndDown } = useDisplay()
+const dataStore = useDataStore()
 
 const VIEW_MODE_KEY = 'sui-clients-view'
-const readStoredViewMode = (): 'table' | 'cards' => {
-  try {
-    return localStorage.getItem(VIEW_MODE_KEY) === 'cards' ? 'cards' : 'table'
-  } catch {
-    return 'table'
+const ITEMS_PER_PAGE_KEY = 'items-per-page'
+
+const readStoredViewMode = (): ViewMode =>
+  getStorageItem(VIEW_MODE_KEY) === 'cards' ? 'cards' : 'table'
+
+const viewMode = ref<ViewMode>(readStoredViewMode())
+const persistViewMode = (mode: ViewMode): void => {
+  setStorageItem(VIEW_MODE_KEY, mode)
+}
+
+const clients = computed<ClientRow[]>(() => (dataStore.clients as ClientRow[] | undefined) ?? [])
+
+const inbounds = computed<InboundRow[]>(
+  () => (dataStore.inbounds as InboundRow[] | undefined) ?? [],
+)
+
+const onlineUsers = computed<Set<string>>(() => new Set(dataStore.onlines?.user ?? []))
+
+const isClientOnline = (cname: string): boolean => onlineUsers.value.has(cname)
+
+const inboundTags = computed<InboundTagOption[]>(() => {
+  if (!inbounds.value) {
+    return []
   }
-}
-
-const viewMode = ref<'table' | 'cards'>(readStoredViewMode())
-const persistViewMode = (mode: 'table' | 'cards') => {
-  try {
-    localStorage.setItem(VIEW_MODE_KEY, mode)
-  } catch {
-    // Ignore restricted storage environments
-  }
-}
-
-const clients = computed((): any[] => {
-  return Data().clients ?? []
-})
-
-const inbounds = computed((): any[] => {
-  return Data().inbounds ?? []
-})
-
-const onlineUsers = computed((): Set<string> => {
-  return new Set(Data().onlines?.user ?? [])
-})
-
-const isClientOnline = (cname: string): boolean => {
-  return onlineUsers.value.has(cname)
-}
-
-const inboundTags = computed((): any[] => {
-  if (!inbounds.value) return []
   // Cluster replicas (node_id set) are labelled with their node so the same
   // protocol on several machines stays distinguishable.
   // A switched-off inbound is marked: binding to it is allowed, but its links
   // are not served until it is switched back on.
   const offMark = t('inbound.offMark')
+  const nodes = (dataStore.nodes as Node[] | undefined) ?? []
   return inbounds.value
-    .filter((i: any) => i.tag != '' && i.users)
-    .map((i: any) => {
-      const node = replicaNodeName(i, Data().nodes ?? [])
-      return { title: inboundPickerTitle(<any>i, node, offMark), value: i.id }
+    .filter((i) => i.tag !== '' && Boolean(i.users))
+    .map((i) => {
+      const node = replicaNodeName(i, nodes)
+      return { title: inboundPickerTitle(i, node, offMark), value: i.id }
     })
 })
 
-const inboundLabelMap = computed((): Map<number, string> => {
+const inboundLabelMap = computed<Map<number, string>>(() => {
   const map = new Map<number, string>()
   for (const tag of inboundTags.value) {
     map.set(tag.value, tag.title)
   }
   for (const inb of inbounds.value) {
-    if (!map.has(inb.id)) map.set(inb.id, inb.tag)
+    if (!map.has(inb.id)) {
+      map.set(inb.id, inb.tag)
+    }
   }
   return map
 })
 
-const inboundLabel = (id: number): string => {
-  return inboundLabelMap.value.get(id) ?? `#${id}`
-}
+const inboundLabel = (id: number): string => inboundLabelMap.value.get(id) ?? `#${id}`
 
-const groups = computed((): string[] => {
-  if (!clients.value) return []
-  return Array.from(new Set(clients.value.map((c: any) => c.group ?? '')))
+const groups = computed<string[]>(() => {
+  if (!clients.value) {
+    return []
+  }
+  return Array.from(new Set(clients.value.map((c) => c.group ?? '')))
 })
 
 const groupFilterItems = computed(() => [
@@ -763,9 +767,8 @@ const searchQuery = ref('')
 const stateFilter = ref<'' | 'online' | 'disable' | 'expired'>('')
 const groupFilter = ref('-')
 
-const isExpired = (c: any): boolean => {
-  return Number(c.expiry ?? 0) > 0 && Number(c.expiry) < Date.now() / 1000
-}
+const isExpired = (c: ClientRow): boolean =>
+  Number(c.expiry ?? 0) > 0 && Number(c.expiry) < Date.now() / 1000
 
 const stateFilterOptions = computed(() => [
   {
@@ -777,59 +780,63 @@ const stateFilterOptions = computed(() => [
   {
     value: 'online' as const,
     title: t('online'),
-    count: clients.value.filter((c: any) => isClientOnline(c.name)).length,
+    count: clients.value.filter((c) => isClientOnline(c.name)).length,
     dot: 'online',
   },
   {
     value: 'disable' as const,
     title: t('disable'),
-    count: clients.value.filter((c: any) => c.enable === false).length,
+    count: clients.value.filter((c) => c.enable === false).length,
     dot: 'disabled',
   },
   {
     value: 'expired' as const,
     title: t('date.expired'),
-    count: clients.value.filter((c: any) => isExpired(c)).length,
+    count: clients.value.filter((c) => isExpired(c)).length,
     dot: 'expired',
   },
 ])
 
-const displayedClients = computed((): any[] => {
+const displayedClients = computed<ClientRow[]>(() => {
   let list = clients.value
   if (groupFilter.value !== '-') {
-    list = list.filter((c: any) => (c.group ?? '') === groupFilter.value)
+    list = list.filter((c) => (c.group ?? '') === groupFilter.value)
   }
   const q = searchQuery.value.trim().toLowerCase()
   if (q.length > 0) {
     list = list.filter(
-      (c: any) =>
-        String(c.name ?? '').toLowerCase().includes(q) ||
-        String(c.desc ?? '').toLowerCase().includes(q) ||
-        String(c.group ?? '').toLowerCase().includes(q),
+      (c) =>
+        String(c.name ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(c.desc ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(c.group ?? '')
+          .toLowerCase()
+          .includes(q),
     )
   }
   switch (stateFilter.value) {
     case 'disable':
-      list = list.filter((c: any) => c.enable === false)
+      list = list.filter((c) => c.enable === false)
       break
     case 'expired':
-      list = list.filter((c: any) => isExpired(c))
+      list = list.filter((c) => isExpired(c))
       break
     case 'online':
-      list = list.filter((c: any) => isClientOnline(c.name))
+      list = list.filter((c) => isClientOnline(c.name))
       break
   }
   return list
 })
 
-const hasActiveFilters = computed(
+const hasActiveFilters = computed<boolean>(
   () =>
-    searchQuery.value.trim().length > 0 ||
-    stateFilter.value !== '' ||
-    groupFilter.value !== '-',
+    searchQuery.value.trim().length > 0 || stateFilter.value !== '' || groupFilter.value !== '-',
 )
 
-const clearFilter = () => {
+const clearFilter = (): void => {
   searchQuery.value = ''
   stateFilter.value = ''
   groupFilter.value = '-'
@@ -846,23 +853,15 @@ const headers = computed(() => [
 ])
 
 const readStoredItemsPerPage = (): number => {
-  try {
-    const raw = Number(localStorage.getItem('items-per-page'))
-    return Number.isFinite(raw) && raw !== 0 ? raw : 10
-  } catch {
-    return 10
-  }
+  const raw = Number(getStorageItem(ITEMS_PER_PAGE_KEY))
+  return Number.isFinite(raw) && raw !== 0 ? raw : 10
 }
 
 const itemPerPage = ref<number>(readStoredItemsPerPage())
 
-const setItemPerPage = (items: number) => {
+const setItemPerPage = (items: number): void => {
   itemPerPage.value = items
-  try {
-    localStorage.setItem('items-per-page', items.toString())
-  } catch {
-    // Ignore storage errors
-  }
+  setStorageItem(ITEMS_PER_PAGE_KEY, String(items))
 }
 
 const modal = ref({
@@ -870,12 +869,12 @@ const modal = ref({
   id: 0,
 })
 
-const showModal = (id: number) => {
+const showModal = (id: number): void => {
   modal.value.id = id
   modal.value.visible = true
 }
 
-const closeModal = () => {
+const closeModal = (): void => {
   modal.value.visible = false
 }
 
@@ -886,7 +885,7 @@ const deleteDialog = ref({
   loading: false,
 })
 
-const openDeleteDialog = (item: any) => {
+const openDeleteDialog = (item: ClientRow): void => {
   deleteDialog.value = {
     visible: true,
     id: item.id,
@@ -895,12 +894,16 @@ const openDeleteDialog = (item: any) => {
   }
 }
 
-const confirmDeleteClient = async () => {
-  if (deleteDialog.value.loading || !deleteDialog.value.id) return
+const confirmDeleteClient = async (): Promise<void> => {
+  if (deleteDialog.value.loading || !deleteDialog.value.id) {
+    return
+  }
   deleteDialog.value.loading = true
   try {
-    const success = await Data().save('clients', 'del', deleteDialog.value.id)
-    if (success) deleteDialog.value.visible = false
+    const success = await dataStore.save('clients', 'del', deleteDialog.value.id)
+    if (success) {
+      deleteDialog.value.visible = false
+    }
   } finally {
     deleteDialog.value.loading = false
   }
@@ -908,27 +911,29 @@ const confirmDeleteClient = async () => {
 
 const cloningId = ref<number | null>(null)
 
-const cloneClient = async (id: number) => {
-  if (cloningId.value !== null) return
+const cloneClient = async (id: number): Promise<void> => {
+  if (cloningId.value !== null) {
+    return
+  }
   cloningId.value = id
   try {
-    const source = await Data().loadClients(id)
-    if (!source || !source.name) return
+    const source = (await dataStore.loadClients(id)) as Client | null
+    if (!source || !source.name) {
+      return
+    }
     let newName = `${source.name}-copy`
     let suffix = 2
-    while (clients.value.some((c: any) => c.name === newName)) {
+    while (clients.value.some((c) => c.name === newName)) {
       newName = `${source.name}-copy-${suffix++}`
     }
     const baseConfig = source.config
-      ? JSON.parse(JSON.stringify(source.config))
+      ? (JSON.parse(JSON.stringify(source.config)) as ClientProtocolConfigMap)
       : randomConfigs(newName)
     const clonedConfig = updateConfigs(baseConfig, newName)
     shuffleConfigs(clonedConfig)
-    const nodeNames = (Data().nodes ?? []).map((n: any) => n.name)
+    const nodeNames = ((dataStore.nodes as Node[] | undefined) ?? []).map((n) => n.name)
     const keepLinks = (source.links ?? []).filter(
-      (l: any) =>
-        (l.type === 'external' && !isNodeLinkRemark(l.remark, nodeNames)) ||
-        l.type === 'sub',
+      (l) => (l.type === 'external' && !isNodeLinkRemark(l.remark, nodeNames)) || l.type === 'sub',
     )
     const cloned = createClient({
       ...source,
@@ -943,7 +948,7 @@ const cloneClient = async (id: number) => {
       links: keepLinks,
       inbounds: Array.isArray(source.inbounds) ? [...source.inbounds] : [],
     })
-    await Data().save('clients', 'new', cloned)
+    await dataStore.save('clients', 'new', cloned)
   } finally {
     cloningId.value = null
   }
@@ -954,12 +959,12 @@ const qrcode = ref({
   id: 0,
 })
 
-const showQrCode = (id: number) => {
+const showQrCode = (id: number): void => {
   qrcode.value.id = id
   qrcode.value.visible = true
 }
 
-const closeQrCode = () => {
+const closeQrCode = (): void => {
   qrcode.value.visible = false
 }
 
@@ -969,56 +974,66 @@ const stats = ref({
   tag: '',
 })
 
-const showStats = (tag: string) => {
+const showStats = (tag: string): void => {
   stats.value.tag = tag
   stats.value.visible = true
 }
 
-const closeStats = () => {
+const closeStats = (): void => {
   stats.value.visible = false
 }
 
 const addBulkModal = ref(false)
-const addBulk = () => {
+const addBulk = (): void => {
   addBulkModal.value = true
 }
-const closeAddBulk = () => {
+const closeAddBulk = (): void => {
   addBulkModal.value = false
 }
 
 const editBulkModal = ref(false)
-const editBulk = () => {
+const editBulk = (): void => {
   editBulkModal.value = true
 }
-const closeEditBulk = () => {
+const closeEditBulk = (): void => {
   editBulkModal.value = false
 }
 
 const percent = (c: Client): number => {
-  if (!(c.volume > 0)) return 0
+  if (!(c.volume > 0)) {
+    return 0
+  }
   return Math.min(100, Math.round(((c.up + c.down) * 100) / c.volume))
 }
 
 const percentColor = (c: Client): string => {
-  if (!(c.volume > 0)) return 'primary'
-  if (c.up + c.down >= c.volume) return 'error'
-  if (percent(c) > 85) return 'warning'
+  if (!(c.volume > 0)) {
+    return 'primary'
+  }
+  if (c.up + c.down >= c.volume) {
+    return 'error'
+  }
+  if (percent(c) > 85) {
+    return 'warning'
+  }
   return 'primary'
 }
 
 const formatBytes = (value: number | undefined): string => {
   const n = Number(value ?? 0)
-  return n > 0 ? HumanReadable.sizeFormat(n) : '0 ' + t('stats.B')
+  return n > 0 ? HumanReadable.sizeFormat(n) : `0 ${t('stats.B')}`
 }
 
 const formatTotalUsage = (c: Client): string => {
   const total = Number(c.up ?? 0) + Number(c.down ?? 0)
-  return total > 0 ? HumanReadable.sizeFormat(total) : '0 ' + t('stats.B')
+  return total > 0 ? HumanReadable.sizeFormat(total) : `0 ${t('stats.B')}`
 }
 
 const formatExpiryDate = (expiry: number): string => {
-  if (!Number.isFinite(expiry) || expiry <= 0) return '—'
-  const rawLocale = i18n.global.locale.value
+  if (!Number.isFinite(expiry) || expiry <= 0) {
+    return '—'
+  }
+  const rawLocale = String(i18n.global.locale.value)
   const bcp47 = rawLocale === 'zhHans' ? 'zh-CN' : rawLocale === 'zhHant' ? 'zh-TW' : rawLocale
   try {
     return new Date(expiry * 1000).toLocaleString(bcp47)
@@ -1028,10 +1043,16 @@ const formatExpiryDate = (expiry: number): string => {
 }
 
 const expiryColor = (expiry: number): string => {
-  if (expiry === 0) return 'success'
+  if (expiry === 0) {
+    return 'success'
+  }
   const now = Date.now() / 1000
-  if (expiry <= now) return 'error'
-  if (expiry - now <= 7 * 86400) return 'warning'
+  if (expiry <= now) {
+    return 'error'
+  }
+  if (expiry - now <= 7 * 86400) {
+    return 'warning'
+  }
   return 'secondary'
 }
 
@@ -1040,8 +1061,10 @@ const expiryChipVariant = (expiry: number): 'outlined' | 'tonal' => {
   return col === 'secondary' ? 'tonal' : 'outlined'
 }
 
-const statusDotClass = (c: any): string => {
-  if (isClientOnline(c.name)) return 'sui-status-dot--online'
+const statusDotClass = (c: ClientRow): string => {
+  if (isClientOnline(c.name)) {
+    return 'sui-status-dot--online'
+  }
   if (c.enable === false || isExpired(c) || (c.volume > 0 && c.up + c.down >= c.volume)) {
     return 'sui-status-dot--error'
   }
@@ -1051,16 +1074,16 @@ const statusDotClass = (c: any): string => {
 
 <style scoped>
 .sui-access-page {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-view-toggle {
-  height: 36px;
+  block-size: 36px;
 }
 
 .sui-view-toggle__btn {
-  min-width: 36px;
-  padding-inline: 8px;
+  min-inline-size: 36px;
+  padding-inline: var(--sui-space-2, 8px);
 }
 
 .sui-filter-bar {
@@ -1068,7 +1091,7 @@ const statusDotClass = (c: any): string => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 12px;
+  gap: 10px var(--sui-space-3, 12px);
 }
 
 .sui-filter-pills {
@@ -1079,7 +1102,7 @@ const statusDotClass = (c: any): string => {
 }
 
 .sui-filter-pill {
-  min-height: 32px;
+  min-block-size: 32px;
 }
 
 .sui-pill-count {
@@ -1091,18 +1114,18 @@ const statusDotClass = (c: any): string => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-group-select {
-  width: 200px;
-  max-width: 100%;
+  inline-size: 200px;
+  max-inline-size: 100%;
 }
 
 .sui-status-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -1133,35 +1156,34 @@ const statusDotClass = (c: any): string => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   white-space: nowrap;
 }
 
 .sui-clients-table :deep(td) {
-  padding-top: 10px !important;
-  padding-bottom: 10px !important;
+  padding-block: 10px;
   vertical-align: middle;
 }
 
 .sui-clients-table :deep(.v-data-table__tr--mobile td) {
-  height: fit-content;
-  min-height: 36px !important;
+  block-size: fit-content;
+  min-block-size: 36px;
 }
 
 .sui-clients-table :deep(.v-data-table__tr--mobile td > div) {
-  max-width: 100%;
+  max-inline-size: 100%;
 }
 
 .sui-client-identity {
-  min-width: 140px;
-  max-width: 260px;
+  min-inline-size: 140px;
+  max-inline-size: 260px;
 }
 
 .sui-client-identity__row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: var(--sui-space-2, 8px);
+  min-inline-size: 0;
 }
 
 .sui-client-name {
@@ -1171,19 +1193,19 @@ const statusDotClass = (c: any): string => {
 }
 
 .sui-client-desc {
-  padding-inline-start: 16px;
-  max-width: 240px;
+  padding-inline-start: var(--sui-space-4, 16px);
+  max-inline-size: 240px;
 }
 
 .sui-inbound-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--sui-space-1, 4px);
 }
 
 .sui-inbound-chip {
-  max-width: 150px;
+  max-inline-size: 150px;
 }
 
 .sui-inbound-chip :deep(.v-chip__content) {
@@ -1193,8 +1215,8 @@ const statusDotClass = (c: any): string => {
 }
 
 .sui-traffic-cell {
-  min-width: 170px;
-  max-width: 230px;
+  min-inline-size: 170px;
+  max-inline-size: 230px;
 }
 
 .sui-traffic-top {
@@ -1209,7 +1231,7 @@ const statusDotClass = (c: any): string => {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 2px;
+  margin-block-start: 2px;
 }
 
 .sui-action-row {
@@ -1229,11 +1251,12 @@ const statusDotClass = (c: any): string => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px 10px;
+  padding-block: 14px 10px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-client-card__title-block {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
@@ -1246,47 +1269,50 @@ const statusDotClass = (c: any): string => {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--sui-space-1, 4px);
   flex-shrink: 0;
 }
 
 .sui-client-card__body {
-  padding: 6px 16px 14px;
+  padding-block: 6px 14px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-card-traffic {
-  padding-top: 10px;
-  border-top: 1px solid var(--sui-hairline);
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--sui-hairline);
 }
 
 .sui-card-traffic__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-card-actions {
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   gap: 2px;
 }
 
 .sui-confirm-target {
   display: inline-flex;
   align-items: center;
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
-  background: rgb(var(--v-theme-surface-light));
+  background-color: rgb(var(--v-theme-surface-light));
 }
 
-@media (max-width: 599.98px) {
+@media (width < 600px) {
   .sui-group-select {
-    width: 100%;
+    inline-size: 100%;
   }
 
   .sui-filter-bar__end {
-    width: 100%;
+    inline-size: 100%;
   }
 }
 </style>

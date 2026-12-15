@@ -5,8 +5,8 @@
       :visible="dnsModal.visible"
       :index="dnsModal.index"
       :data="dnsModal.data"
-      :tsTags="tsTags"
-      :rslvdTags="rslvdTags"
+      :ts-tags="tsTags"
+      :rslvd-tags="rslvdTags"
       @close="closeDnsModal"
       @save="saveDnsModal"
     />
@@ -16,9 +16,9 @@
       :index="dnsRuleModal.index"
       :data="dnsRuleModal.data"
       :clients="clients"
-      :inTags="inboundTags"
-      :serverTags="dnsServerTags"
-      :ruleSets="ruleSets"
+      :in-tags="inboundTags"
+      :server-tags="dnsServerTags"
+      :rule-sets="ruleSets"
       @close="closeDnsRuleModal"
       @save="saveDnsRuleModal"
     />
@@ -42,6 +42,7 @@
     <div class="sui-subview-bar mb-4">
       <div class="sui-subview-bar__actions">
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -50,6 +51,7 @@
           {{ $t('dns.add') }}
         </v-btn>
         <v-btn
+          type="button"
           color="secondary"
           variant="outlined"
           prepend-icon="mdi-filter-plus-outline"
@@ -61,6 +63,7 @@
 
       <div class="sui-subview-bar__actions">
         <v-btn
+          type="button"
           :color="stateChange ? 'secondary' : 'primary'"
           :variant="stateChange ? 'outlined' : 'flat'"
           prepend-icon="mdi-content-save-outline"
@@ -195,10 +198,12 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(item, index) in dnsServers" :key="item.tag || item.id || index">
+              <tr v-for="(item, index) in dnsServers" :key="dnsServerRowKey(item, index)">
                 <td>
                   <div class="d-flex flex-wrap align-center ga-2">
-                    <span class="sui-mono font-weight-medium" dir="ltr">{{ item.tag || '-' }}</span>
+                    <span class="sui-mono font-weight-medium" dir="ltr">
+                      {{ item.tag || '-' }}
+                    </span>
                     <v-chip
                       v-if="item.tag && item.tag === dns.final"
                       size="x-small"
@@ -227,7 +232,7 @@
                 </td>
                 <td>
                   <v-chip
-                    v-if="Object.hasOwn(item, 'tls')"
+                    v-if="hasOwnTls(item)"
                     size="x-small"
                     :variant="item.tls?.enabled ? 'outlined' : 'tonal'"
                     :color="item.tls?.enabled ? 'primary' : 'secondary'"
@@ -242,6 +247,7 @@
                       <template #activator="{ props: tipProps }">
                         <v-btn
                           v-bind="tipProps"
+                          type="button"
                           icon="mdi-pencil-outline"
                           variant="text"
                           size="small"
@@ -255,6 +261,7 @@
                       <template #activator="{ props: tipProps }">
                         <v-btn
                           v-bind="tipProps"
+                          type="button"
                           icon="mdi-delete-outline"
                           variant="text"
                           size="small"
@@ -285,7 +292,7 @@
             </v-chip>
           </div>
           <span v-if="dnsRules.length > 1" class="sui-drag-hint text-caption text-medium-emphasis">
-            <v-icon icon="mdi-drag-vertical" size="14" class="me-1" />
+            <v-icon icon="mdi-drag-vertical" size="14" class="me-1" aria-hidden="true" />
             {{ $t('ui.dragToReorder') }}
           </span>
         </div>
@@ -343,17 +350,16 @@
                   <div class="d-flex flex-wrap align-center ga-1">
                     <v-chip
                       size="x-small"
-                      :variant="item.type != undefined ? 'outlined' : 'tonal'"
-                      :color="item.type != undefined ? 'info' : 'secondary'"
+                      :variant="item.type !== undefined ? 'outlined' : 'tonal'"
+                      :color="item.type !== undefined ? 'info' : 'secondary'"
                     >
-                      {{ item.type != undefined ? $t('rule.logical') + ' (' + item.mode + ')' : $t('rule.simple') }}
+                      {{
+                        item.type !== undefined
+                          ? `${$t('rule.logical')} (${item.mode ?? ''})`
+                          : $t('rule.simple')
+                      }}
                     </v-chip>
-                    <v-chip
-                      v-if="item.invert"
-                      size="x-small"
-                      variant="outlined"
-                      color="warning"
-                    >
+                    <v-chip v-if="item.invert" size="x-small" variant="outlined" color="warning">
                       {{ $t('rule.invert') }}
                     </v-chip>
                   </div>
@@ -425,6 +431,7 @@
                 <td class="sui-col-actions text-end">
                   <div class="sui-row-actions">
                     <v-btn
+                      type="button"
                       icon="mdi-arrow-up"
                       variant="text"
                       size="small"
@@ -434,6 +441,7 @@
                       @click="moveDnsRule(index, index - 1)"
                     />
                     <v-btn
+                      type="button"
                       icon="mdi-arrow-down"
                       variant="text"
                       size="small"
@@ -446,6 +454,7 @@
                       <template #activator="{ props: tipProps }">
                         <v-btn
                           v-bind="tipProps"
+                          type="button"
                           icon="mdi-pencil-outline"
                           variant="text"
                           size="small"
@@ -459,6 +468,7 @@
                       <template #activator="{ props: tipProps }">
                         <v-btn
                           v-bind="tipProps"
+                          type="button"
                           icon="mdi-delete-outline"
                           variant="text"
                           size="small"
@@ -480,45 +490,96 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import Data from '@/store/modules/data'
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import DnsVue from '@/layouts/modals/Dns.vue'
 import DnsRuleVue from '@/layouts/modals/DnsRule.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { actionDnsRuleKeys, dnsRule } from '@/types/dns'
 import { FindDiff } from '@/plugins/utils'
+import { useDataStore } from '@/store/modules/data'
+import { actionDnsRuleKeys, type DnsServer, type dnsRule } from '@/types/dns'
 
-const cloneDns = (rawDns: any): Record<string, any> => {
-  const copy = rawDns && typeof rawDns === 'object' ? JSON.parse(JSON.stringify(rawDns)) : {}
-  if (!Array.isArray(copy.servers)) copy.servers = []
-  if (!Array.isArray(copy.rules)) copy.rules = []
-  return copy
+interface DnsRuleEntry {
+  id?: string | number
+  type?: string
+  mode?: string
+  invert?: boolean
+  action?: string
+  server?: string
+  rules?: Record<string, unknown>[]
+  [key: string]: unknown
 }
 
-const dns = ref<Record<string, any>>({ servers: [], rules: [] })
-const oldDns = ref<Record<string, any>>({ servers: [], rules: [] })
+interface DnsState {
+  servers: DnsServer[]
+  rules: DnsRuleEntry[]
+  final?: string
+  strategy?: string
+  client_subnet?: string
+  cache_capacity?: number
+  disable_cache?: boolean
+  disable_expire?: boolean
+  independent_cache?: boolean
+  reverse_mapping?: boolean
+  [key: string]: unknown
+}
+
+interface TaggedResource {
+  tag?: string
+  type?: string
+  listen_port?: number
+}
+
+interface NamedClient {
+  name?: string
+}
+
+const dataStore = useDataStore()
+
+const cloneDns = (rawDns: unknown): DnsState => {
+  const copy =
+    rawDns && typeof rawDns === 'object'
+      ? (JSON.parse(JSON.stringify(rawDns)) as Partial<DnsState>)
+      : {}
+  return {
+    ...copy,
+    servers: Array.isArray(copy.servers) ? copy.servers : [],
+    rules: Array.isArray(copy.rules) ? copy.rules : [],
+  }
+}
+
+const dns = ref<DnsState>({ servers: [], rules: [] })
+const oldDns = ref<DnsState>({ servers: [], rules: [] })
 const initialized = ref(false)
 const loading = ref(false)
 
-const syncFromStore = (cfg: any) => {
-  const snapshot = cloneDns(cfg?.dns)
-  dns.value = JSON.parse(JSON.stringify(snapshot))
-  oldDns.value = JSON.parse(JSON.stringify(snapshot))
+const syncFromStore = (cfg: unknown): void => {
+  const rawDns = cfg && typeof cfg === 'object' ? (cfg as Record<string, unknown>).dns : undefined
+  const snapshot = cloneDns(rawDns)
+  dns.value = JSON.parse(JSON.stringify(snapshot)) as DnsState
+  oldDns.value = JSON.parse(JSON.stringify(snapshot)) as DnsState
 }
 
-const ensureDnsStructure = () => {
-  if (!dns.value || typeof dns.value !== 'object') dns.value = { servers: [], rules: [] }
-  if (!Array.isArray(dns.value.servers)) dns.value.servers = []
-  if (!Array.isArray(dns.value.rules)) dns.value.rules = []
+const ensureDnsStructure = (): void => {
+  if (!dns.value || typeof dns.value !== 'object') {
+    dns.value = { servers: [], rules: [] }
+  }
+  if (!Array.isArray(dns.value.servers)) {
+    dns.value.servers = []
+  }
+  if (!Array.isArray(dns.value.rules)) {
+    dns.value.rules = []
+  }
 }
 
 watch(
-  () => [Data().lastLoad, Data().config] as const,
+  () => [dataStore.lastLoad, dataStore.config] as const,
   ([lastLoad, cfg]) => {
     if (lastLoad === 0) {
-      if (!initialized.value) loading.value = true
+      if (!initialized.value) {
+        loading.value = true
+      }
       return
     }
     if (!initialized.value || FindDiff.deepCompare(dns.value, oldDns.value)) {
@@ -530,95 +591,150 @@ watch(
   { immediate: true },
 )
 
-const tsTags = computed((): string[] => {
-  return (Data().endpoints ?? []).filter((e: any) => e.type === 'tailscale').map((e: any) => e.tag)
+const tsTags = computed<string[]>(() => {
+  const endpoints = (dataStore.endpoints as TaggedResource[] | undefined) ?? []
+  return endpoints
+    .filter((e) => e.type === 'tailscale')
+    .map((e) => e.tag)
+    .filter((tag): tag is string => Boolean(tag))
 })
 
-const rslvdTags = computed((): string[] => {
-  return (Data().services ?? []).filter((e: any) => e.type === 'resolved').map((e: any) => e.tag)
+const rslvdTags = computed<string[]>(() => {
+  const services = (dataStore.services as TaggedResource[] | undefined) ?? []
+  return services
+    .filter((e) => e.type === 'resolved')
+    .map((e) => e.tag)
+    .filter((tag): tag is string => Boolean(tag))
 })
 
-const clients = computed((): string[] => {
-  return (Data().clients ?? []).map((c: any) => c.name)
+const clients = computed<string[]>(() => {
+  const list = (dataStore.clients as NamedClient[] | undefined) ?? []
+  return list.map((c) => c.name).filter((name): name is string => Boolean(name))
 })
 
-const stateChange = computed(() => {
-  return FindDiff.deepCompare(dns.value, oldDns.value)
-})
+const stateChange = computed<boolean>(() => FindDiff.deepCompare(dns.value, oldDns.value))
 
-const saveConfig = async () => {
-  if (loading.value) return
+const saveConfig = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   try {
     ensureDnsStructure()
-    const nextConfig: Record<string, any> = JSON.parse(JSON.stringify(Data().config ?? {}))
+    const nextConfig = JSON.parse(JSON.stringify(dataStore.config ?? {})) as Record<string, unknown>
     nextConfig.dns = JSON.parse(JSON.stringify(dns.value))
-    const success = await Data().save('config', 'set', nextConfig)
-    if (success) syncFromStore(Data().config)
+    const success = await dataStore.save('config', 'set', nextConfig)
+    if (success) {
+      syncFromStore(dataStore.config)
+    }
   } finally {
     loading.value = false
   }
 }
 
-const inboundTags = computed((): string[] => {
+const inboundTags = computed<string[]>(() => {
+  const inbounds = (dataStore.inbounds as TaggedResource[] | undefined) ?? []
+  const endpoints = (dataStore.endpoints as TaggedResource[] | undefined) ?? []
   return [
-    ...(Data().inbounds ?? []).map((o: any) => o.tag),
-    ...(Data().endpoints ?? []).filter((e: any) => e.listen_port > 0).map((e: any) => e.tag),
+    ...inbounds.map((o) => o.tag).filter((tag): tag is string => Boolean(tag)),
+    ...endpoints
+      .filter((e) => (e.listen_port ?? 0) > 0)
+      .map((e) => e.tag)
+      .filter((tag): tag is string => Boolean(tag)),
   ]
 })
 
-const dnsServers = computed((): any[] => {
-  return Array.isArray(dns.value?.servers) ? dns.value.servers : []
-})
+const dnsServers = computed<DnsServer[]>(() =>
+  Array.isArray(dns.value?.servers) ? dns.value.servers : [],
+)
 
-const dnsServerTags = computed((): string[] => {
-  return dnsServers.value.filter((s: any) => s.tag && s.tag !== '').map((s: any) => s.tag)
-})
+const dnsServerTags = computed<string[]>(() =>
+  dnsServers.value
+    .map((s) => s.tag)
+    .filter((tag): tag is string => typeof tag === 'string' && tag.length > 0),
+)
 
-const finalDns = computed({
-  get() {
-    return dns.value?.final ?? ''
-  },
-  set(v: string) {
+const finalDns = computed<string>({
+  get: () => dns.value?.final ?? '',
+  set: (v: string) => {
     ensureDnsStructure()
     dns.value.final = v.length > 0 ? v : undefined
   },
 })
 
-const dnsRules = computed((): any[] => {
-  return Array.isArray(dns.value?.rules) ? dns.value.rules : []
+const dnsRules = computed<DnsRuleEntry[]>(() =>
+  Array.isArray(dns.value?.rules) ? dns.value.rules : [],
+)
+
+const ruleSets = computed<string[]>(() => {
+  const routeCfg = (dataStore.config as { route?: { rule_set?: TaggedResource[] } } | undefined)
+    ?.route
+  return (routeCfg?.rule_set ?? []).map((r) => r.tag).filter((tag): tag is string => Boolean(tag))
 })
 
-const ruleSets = computed((): string[] => {
-  return Data().config?.route?.rule_set?.map((r: any) => r.tag) ?? []
-})
+const hasOwnTls = (item: DnsServer): boolean => Object.hasOwn(item, 'tls')
 
-const formatDnsServerAddress = (item: any): string => {
-  if (item.server) return item.server
+const dnsServerRowKey = (item: DnsServer, index: number): string => {
+  if (item.tag) {
+    return item.tag
+  }
+  const rawId = item.id
+  if (typeof rawId === 'string' || typeof rawId === 'number') {
+    return String(rawId)
+  }
+  return `dns-server-${index}`
+}
+
+const formatDnsServerAddress = (item: DnsServer): string => {
+  if (item.server) {
+    return item.server
+  }
   if (item.inet4_range || item.inet6_range) {
     return [item.inet4_range, item.inet6_range].filter(Boolean).join(', ')
   }
-  if (Array.isArray(item.path) && item.path.length > 0) return item.path.join(', ')
-  if (item.endpoint) return item.endpoint
-  if (item.service) return item.service
+  if (Array.isArray(item.path) && item.path.length > 0) {
+    return item.path.join(', ')
+  }
+  if (typeof item.path === 'string' && item.path.length > 0) {
+    return item.path
+  }
+  if (item.endpoint) {
+    return item.endpoint
+  }
+  if (item.service) {
+    return item.service
+  }
   return '-'
 }
 
 const dnsTypeColor = (type?: string): string => {
-  if (type === 'https' || type === 'h3' || type === 'tls' || type === 'quic') return 'primary'
-  if (type === 'udp' || type === 'tcp') return 'info'
+  if (type === 'https' || type === 'h3' || type === 'tls' || type === 'quic') {
+    return 'primary'
+  }
+  if (type === 'udp' || type === 'tcp') {
+    return 'info'
+  }
   return 'secondary'
 }
 
 const dnsActionColor = (action?: string): string => {
-  if (action === 'reject') return 'error'
-  if (action === 'predefined') return 'info'
-  if (action === 'route-options') return 'warning'
+  if (action === 'reject') {
+    return 'error'
+  }
+  if (action === 'predefined') {
+    return 'info'
+  }
+  if (action === 'route-options') {
+    return 'warning'
+  }
   return 'primary'
 }
 
-const dnsRuleRowKey = (item: any, index: number): string => {
-  return item?.id != null ? String(item.id) : `dns-rule-${index}`
+const dnsRuleRowKey = (item: DnsRuleEntry, index: number): string => {
+  if (item.id !== undefined && item.id !== null) {
+    return String(item.id)
+  }
+  return `dns-rule-${index}`
 }
 
 const formatMatcherValue = (key: string, val: unknown): string => {
@@ -626,19 +742,35 @@ const formatMatcherValue = (key: string, val: unknown): string => {
     const preview = val.slice(0, 2).join(', ')
     return val.length > 2 ? `${key}: ${preview} (+${val.length - 2})` : `${key}: ${preview}`
   }
-  if (typeof val === 'boolean') return val ? key : `!${key}`
+  if (typeof val === 'boolean') {
+    return val ? key : `!${key}`
+  }
   return `${key}: ${String(val)}`
 }
 
-const summarizeDnsRuleMatchers = (item: any): string[] => {
-  if (!item || typeof item !== 'object') return []
+const summarizeDnsRuleMatchers = (item: DnsRuleEntry): string[] => {
+  if (!item || typeof item !== 'object') {
+    return []
+  }
   if (Array.isArray(item.rules)) {
     const tokens: string[] = []
     for (const sub of item.rules) {
-      if (!sub || typeof sub !== 'object') continue
+      if (!sub || typeof sub !== 'object') {
+        continue
+      }
       for (const [k, v] of Object.entries(sub)) {
-        if (actionDnsRuleKeys.includes(k) || k === 'id' || v === undefined || v === null || v === false) continue
-        if (Array.isArray(v) && v.length === 0) continue
+        if (
+          actionDnsRuleKeys.includes(k) ||
+          k === 'id' ||
+          v === undefined ||
+          v === null ||
+          v === false
+        ) {
+          continue
+        }
+        if (Array.isArray(v) && v.length === 0) {
+          continue
+        }
         tokens.push(formatMatcherValue(k, v))
       }
     }
@@ -646,15 +778,29 @@ const summarizeDnsRuleMatchers = (item: any): string[] => {
   }
   const tokens: string[] = []
   for (const [k, v] of Object.entries(item)) {
-    if (actionDnsRuleKeys.includes(k) || k === 'id' || k === 'type' || k === 'mode' || v === undefined || v === null || v === false) continue
-    if (Array.isArray(v) && v.length === 0) continue
+    if (
+      actionDnsRuleKeys.includes(k) ||
+      k === 'id' ||
+      k === 'type' ||
+      k === 'mode' ||
+      v === undefined ||
+      v === null ||
+      v === false
+    ) {
+      continue
+    }
+    if (Array.isArray(v) && v.length === 0) {
+      continue
+    }
     tokens.push(formatMatcherValue(k, v))
   }
   return tokens
 }
 
-const dnsRuleMatcherCount = (item: any): number => {
-  if (Array.isArray(item?.rules)) return item.rules.length
+const dnsRuleMatcherCount = (item: DnsRuleEntry): number => {
+  if (Array.isArray(item?.rules)) {
+    return item.rules.length
+  }
   return Object.keys(item ?? {}).filter((r) => !actionDnsRuleKeys.includes(r) && r !== 'id').length
 }
 
@@ -664,18 +810,20 @@ const dnsModal = ref({
   data: '',
 })
 
-const showDnsModal = (index: number) => {
-  if (index !== -1 && (index < 0 || index >= dnsServers.value.length)) return
+const showDnsModal = (index: number): void => {
+  if (index !== -1 && (index < 0 || index >= dnsServers.value.length)) {
+    return
+  }
   dnsModal.value.index = index
   dnsModal.value.data = index === -1 ? '' : JSON.stringify(dnsServers.value[index])
   dnsModal.value.visible = true
 }
 
-const closeDnsModal = () => {
+const closeDnsModal = (): void => {
   dnsModal.value.visible = false
 }
 
-const saveDnsModal = (data: any) => {
+const saveDnsModal = (data: DnsServer): void => {
   ensureDnsStructure()
   if (dnsModal.value.index === -1) {
     dns.value.servers.push(data)
@@ -691,23 +839,26 @@ const dnsRuleModal = ref({
   data: '',
 })
 
-const showDnsRuleModal = (index: number) => {
-  if (index !== -1 && (index < 0 || index >= dnsRules.value.length)) return
+const showDnsRuleModal = (index: number): void => {
+  if (index !== -1 && (index < 0 || index >= dnsRules.value.length)) {
+    return
+  }
   dnsRuleModal.value.index = index
   dnsRuleModal.value.data = index === -1 ? '' : JSON.stringify(dnsRules.value[index])
   dnsRuleModal.value.visible = true
 }
 
-const closeDnsRuleModal = () => {
+const closeDnsRuleModal = (): void => {
   dnsRuleModal.value.visible = false
 }
 
-const saveDnsRuleModal = (data: dnsRule) => {
+const saveDnsRuleModal = (data: dnsRule | DnsRuleEntry): void => {
   ensureDnsStructure()
+  const entry = data as DnsRuleEntry
   if (dnsRuleModal.value.index === -1) {
-    dns.value.rules.push(data)
+    dns.value.rules.push(entry)
   } else if (dnsRuleModal.value.index >= 0 && dnsRuleModal.value.index < dns.value.rules.length) {
-    dns.value.rules[dnsRuleModal.value.index] = data
+    dns.value.rules[dnsRuleModal.value.index] = entry
   }
   dnsRuleModal.value.visible = false
 }
@@ -724,8 +875,10 @@ const deleteDialog = ref<{
   label: '',
 })
 
-const promptDeleteServer = (index: number, tag?: string) => {
-  if (index < 0 || index >= dnsServers.value.length) return
+const promptDeleteServer = (index: number, tag?: string): void => {
+  if (index < 0 || index >= dnsServers.value.length) {
+    return
+  }
   deleteDialog.value = {
     visible: true,
     kind: 'server',
@@ -734,8 +887,10 @@ const promptDeleteServer = (index: number, tag?: string) => {
   }
 }
 
-const promptDeleteRule = (index: number) => {
-  if (index < 0 || index >= dnsRules.value.length) return
+const promptDeleteRule = (index: number): void => {
+  if (index < 0 || index >= dnsRules.value.length) {
+    return
+  }
   const item = dnsRules.value[index]
   deleteDialog.value = {
     visible: true,
@@ -745,7 +900,7 @@ const promptDeleteRule = (index: number) => {
   }
 }
 
-const confirmDelete = () => {
+const confirmDelete = (): void => {
   ensureDnsStructure()
   const { kind, index } = deleteDialog.value
   const list = kind === 'server' ? dns.value.servers : dns.value.rules
@@ -755,34 +910,50 @@ const confirmDelete = () => {
   deleteDialog.value.visible = false
 }
 
-const moveDnsRule = (fromIndex: number, toIndex: number) => {
+const moveDnsRule = (fromIndex: number, toIndex: number): void => {
   ensureDnsStructure()
   const list = dns.value.rules
-  if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length || fromIndex === toIndex) return
+  if (
+    fromIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex < 0 ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return
+  }
   const [moved] = list.splice(fromIndex, 1)
-  list.splice(toIndex, 0, moved)
+  if (moved !== undefined) {
+    list.splice(toIndex, 0, moved)
+  }
 }
 
 const draggedItemIndex = ref<number | null>(null)
 const dragOverIndex = ref<number | null>(null)
 
-const onDragStart = (index: number) => {
+const onDragStart = (index: number): void => {
   draggedItemIndex.value = index
 }
-const onDragOver = (index: number) => {
+
+const onDragOver = (index: number): void => {
   dragOverIndex.value = index
 }
-const onDragLeave = (index: number) => {
-  if (dragOverIndex.value === index) dragOverIndex.value = null
+
+const onDragLeave = (index: number): void => {
+  if (dragOverIndex.value === index) {
+    dragOverIndex.value = null
+  }
 }
-const onDrop = (index: number) => {
+
+const onDrop = (index: number): void => {
   if (draggedItemIndex.value !== null && draggedItemIndex.value !== index) {
     moveDnsRule(draggedItemIndex.value, index)
   }
   draggedItemIndex.value = null
   dragOverIndex.value = null
 }
-const onDragEnd = () => {
+
+const onDragEnd = (): void => {
   draggedItemIndex.value = null
   dragOverIndex.value = null
 }
@@ -790,7 +961,7 @@ const onDragEnd = () => {
 
 <style scoped>
 .sui-config-view {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-subview-bar {
@@ -798,14 +969,14 @@ const onDragEnd = () => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 12px;
+  gap: 10px var(--sui-space-3, 12px);
 }
 
 .sui-subview-bar__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-drag-hint {
@@ -822,11 +993,11 @@ const onDragEnd = () => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .sui-col-order {
-  width: 72px;
+  inline-size: 72px;
   white-space: nowrap;
 }
 
@@ -835,7 +1006,7 @@ const onDragEnd = () => {
 }
 
 .sui-col-matchers {
-  min-width: 220px;
+  min-inline-size: 220px;
 }
 
 .sui-col-action-chip,
@@ -855,7 +1026,7 @@ const onDragEnd = () => {
 }
 
 .sui-draggable-row {
-  transition: background-color 140ms ease;
+  transition: background-color var(--sui-duration-fast, 140ms) var(--sui-easing-standard, ease);
 }
 
 .sui-row-dragging {
@@ -863,18 +1034,18 @@ const onDragEnd = () => {
 }
 
 .sui-row-drop-target {
-  background-color: rgba(var(--v-theme-primary), 0.08);
+  background-color: rgb(var(--v-theme-primary), 0.08);
 }
 
 .sui-matcher-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--sui-space-1, 4px);
 }
 
 .sui-matcher-chip {
-  max-width: 260px;
+  max-inline-size: 260px;
 }
 
 .sui-row-actions {

@@ -1,18 +1,19 @@
 <template>
-  <v-main class="sui-login-main">
+  <v-main id="main-content" class="sui-login-main" tabindex="-1">
     <div class="sui-login-shell">
       <header class="sui-login-topbar d-flex align-center justify-end ga-1 pa-3 pa-sm-4">
         <v-menu location="bottom end">
           <template #activator="{ props: activatorProps }">
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
               v-bind="activatorProps"
-              :aria-label="currentLangTitle"
-              :title="currentLangTitle"
+              :aria-label="localeAriaLabel"
+              :title="currentLanguageTitle"
             >
-              <v-icon icon="mdi-translate" size="20" />
+              <v-icon icon="mdi-translate" size="20" aria-hidden="true" />
             </v-btn>
           </template>
           <v-list density="compact" nav min-width="160">
@@ -22,11 +23,11 @@
               :active="isActiveLocale(lang.value)"
               color="primary"
               rounded="md"
-              @click="changeLocale(lang.value)"
+              @click="onSelectLocale(lang.value)"
             >
               <v-list-item-title>{{ lang.title }}</v-list-item-title>
               <template v-if="isActiveLocale(lang.value)" #append>
-                <v-icon icon="mdi-check" size="16" />
+                <v-icon icon="mdi-check" size="16" aria-hidden="true" />
               </template>
             </v-list-item>
           </v-list>
@@ -35,29 +36,30 @@
         <v-menu location="bottom end">
           <template #activator="{ props: activatorProps }">
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
               v-bind="activatorProps"
               :aria-label="themeAriaLabel"
-              :title="$t(`theme.${selectedTheme}`)"
+              :title="$t(`theme.${mode}`)"
             >
-              <v-icon :icon="currentThemeIcon" size="20" />
+              <v-icon :icon="themeIcon" size="20" aria-hidden="true" />
             </v-btn>
           </template>
           <v-list density="compact" nav min-width="160">
             <v-list-item
-              v-for="th in themes"
+              v-for="th in themeOptions"
               :key="th.value"
               :prepend-icon="th.icon"
-              :active="selectedTheme === th.value"
+              :active="mode === th.value"
               color="primary"
               rounded="md"
-              @click="changeTheme(th.value)"
+              @click="onSelectTheme(th.value)"
             >
               <v-list-item-title>{{ $t(`theme.${th.value}`) }}</v-list-item-title>
-              <template v-if="selectedTheme === th.value" #append>
-                <v-icon icon="mdi-check" size="16" />
+              <template v-if="mode === th.value" #append>
+                <v-icon icon="mdi-check" size="16" aria-hidden="true" />
               </template>
             </v-list-item>
           </v-list>
@@ -134,7 +136,7 @@
               variant="flat"
               size="large"
               block
-              class="mt-2"
+              class="sui-login-submit mt-2"
             >
               {{ $t('login.title') }}
             </v-btn>
@@ -145,6 +147,7 @@
             <div class="d-flex flex-column ga-2">
               <v-btn
                 v-if="authMethods.passkey"
+                type="button"
                 :disabled="!username.trim()"
                 :loading="loading"
                 block
@@ -158,6 +161,7 @@
               </v-btn>
               <v-btn
                 v-if="authMethods.oidc"
+                type="button"
                 :loading="loading"
                 block
                 variant="outlined"
@@ -175,73 +179,80 @@
   </v-main>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useLocale, useTheme } from 'vuetify'
 import { push } from 'notivue'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
-import { i18n, languages } from '@/locales'
-import HttpUtil from '@/plugins/httputil'
+import { useLocale, useTheme, type ThemeMode } from '@/composables'
+import { i18n } from '@/locales'
+import { HttpUtils } from '@/plugins/httputil'
 import { loginWithPasskey } from '@/plugins/webauthn'
 
-const theme = useTheme()
-const vuetifyLocale = useLocale()
-const { locale: i18nLocale, t } = useI18n()
-const router = useRouter()
+interface AuthMethods {
+  oidc: boolean
+  passkey: boolean
+  totp: boolean
+}
 
-const themes = [
+interface LoginResponse {
+  requires2FA?: boolean
+}
+
+interface OidcStartResponse {
+  url?: string
+}
+
+interface FormHandle {
+  validate: () => Promise<{ valid: boolean }>
+}
+
+const { t } = useI18n()
+const router = useRouter()
+const { mode, themeIcon, setTheme } = useTheme()
+const { languages, currentLanguageTitle, changeLocale, isActiveLocale } = useLocale()
+
+const themeOptions: ReadonlyArray<{ readonly value: ThemeMode; readonly icon: string }> = [
   { value: 'light', icon: 'mdi-white-balance-sunny' },
   { value: 'dark', icon: 'mdi-weather-night' },
   { value: 'system', icon: 'mdi-laptop' },
-] as const
+]
 
-const form = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
+const form = ref<FormHandle | null>(null)
 const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const loading = ref(false)
 const otp = ref('')
 const requires2FA = ref(false)
-const authMethods = ref({ oidc: false, passkey: false, totp: true })
+const authMethods = ref<AuthMethods>({ oidc: false, passkey: false, totp: true })
 
 const usernameRules = [
-  (value: string) => {
-    if (value?.length > 0) return true
+  (value: string): boolean | string => {
+    if (value.length > 0) {
+      return true
+    }
     return i18n.global.t('login.unRules')
   },
 ]
 
 const passwordRules = [
-  (value: string) => {
-    if (value?.length > 0) return true
+  (value: string): boolean | string => {
+    if (value.length > 0) {
+      return true
+    }
     return i18n.global.t('login.pwRules')
   },
 ]
 
-const currentLangTitle = computed(() => {
-  const match = languages.find((lang) => lang.value === i18nLocale.value)
-  return match?.title ?? 'Language'
-})
-
-const isActiveLocale = (l: string) => i18nLocale.value === l
-
-const selectedTheme = computed<'light' | 'dark' | 'system'>(() => {
-  if (theme.isSystem.value) return 'system'
-  return theme.name.value === 'dark' ? 'dark' : 'light'
-})
-
-const themeAriaLabel = computed(() => `Theme: ${t(`theme.${selectedTheme.value}`)}`)
-
-const currentThemeIcon = computed(() => {
-  if (selectedTheme.value === 'light') return 'mdi-white-balance-sunny'
-  if (selectedTheme.value === 'dark') return 'mdi-weather-night'
-  return 'mdi-theme-light-dark'
-})
+const localeAriaLabel = computed<string>(() => `Language: ${currentLanguageTitle.value}`)
+const themeAriaLabel = computed<string>(() => `Theme: ${t(`theme.${mode.value}`)}`)
 
 const parseSafeHttpUrl = (rawUrl: unknown): string | null => {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return null
+  }
   try {
     const parsed = new URL(rawUrl.trim())
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
@@ -254,26 +265,34 @@ const parseSafeHttpUrl = (rawUrl: unknown): string | null => {
 }
 
 onMounted(async () => {
-  const response = await HttpUtil.get('api/auth-meta')
+  const response = await HttpUtils.get<Partial<AuthMethods>>('api/auth-meta')
   if (response.success && response.obj) {
     authMethods.value = { ...authMethods.value, ...response.obj }
   }
 })
 
-const login = async () => {
-  if (loading.value) return
+const login = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   const result = await form.value?.validate()
-  if (result && !result.valid) return
-  if (username.value === '' || password.value === '') return
+  if (result && !result.valid) {
+    return
+  }
+  if (username.value === '' || password.value === '') {
+    return
+  }
 
   loading.value = true
   try {
-    const response = await HttpUtil.post('api/login', {
+    const response = await HttpUtils.post<LoginResponse>('api/login', {
       user: username.value,
       pass: password.value,
       otp: otp.value,
     })
-    if (!response.success) return
+    if (!response.success) {
+      return
+    }
     if (response.obj?.requires2FA) {
       requires2FA.value = true
       return
@@ -286,11 +305,13 @@ const login = async () => {
   }
 }
 
-const oidcLogin = async () => {
-  if (loading.value) return
+const oidcLogin = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   loading.value = true
   try {
-    const response = await HttpUtil.get('api/oidc-start')
+    const response = await HttpUtils.get<OidcStartResponse>('api/oidc-start')
     if (response.success && response.obj?.url) {
       const safeUrl = parseSafeHttpUrl(response.obj.url)
       if (!safeUrl) {
@@ -307,10 +328,14 @@ const oidcLogin = async () => {
   }
 }
 
-const passkeyLogin = async () => {
-  if (loading.value) return
+const passkeyLogin = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   const trimmedUser = username.value.trim()
-  if (!trimmedUser) return
+  if (!trimmedUser) {
+    return
+  }
 
   if (!window.PublicKeyCredential || !navigator.credentials?.get) {
     push.error({
@@ -339,31 +364,19 @@ const passkeyLogin = async () => {
   }
 }
 
-const changeLocale = (l: string) => {
-  const next = l || 'en'
-  i18nLocale.value = next
-  vuetifyLocale.current.value = next
-  try {
-    localStorage.setItem('locale', next)
-  } catch {
-    // Ignore storage write failures in restricted contexts
-  }
+const onSelectLocale = async (code: string): Promise<void> => {
+  await changeLocale(code)
 }
 
-const changeTheme = (th: 'light' | 'dark' | 'system') => {
-  theme.change(th)
-  try {
-    localStorage.setItem('theme', th)
-  } catch {
-    // Ignore storage write failures in restricted contexts
-  }
+const onSelectTheme = (next: ThemeMode): void => {
+  setTheme(next)
 }
 </script>
 
 <style scoped>
 .sui-login-shell {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -377,13 +390,15 @@ const changeTheme = (th: 'light' | 'dark' | 'system') => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 16px 56px;
+  padding-block: var(--sui-space-4, 16px) 56px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-login-card {
-  width: 100%;
-  max-width: 420px;
-  padding: 32px 28px;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  padding-block: 32px;
+  padding-inline: 28px;
   box-shadow: var(--sui-shadow-card);
 }
 
@@ -401,9 +416,14 @@ const changeTheme = (th: 'light' | 'dark' | 'system') => {
   line-height: 1.4;
 }
 
-@media (max-width: 599.98px) {
+.sui-login-submit {
+  text-transform: none;
+}
+
+@media (width < 600px) {
   .sui-login-card {
-    padding: 24px 20px;
+    padding-block: var(--sui-space-6, 24px);
+    padding-inline: var(--sui-space-5, 20px);
   }
 }
 </style>

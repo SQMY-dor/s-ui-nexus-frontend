@@ -20,12 +20,17 @@
     </div>
 
     <div class="sui-history__canvas">
-      <LineChart v-if="loaded" :data="chartData" :options="chartOptions" />
+      <LineChart
+        v-if="loaded"
+        :key="palette.isDark ? 'dark' : 'light'"
+        :data="chartData"
+        :options="chartOptions"
+      />
     </div>
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from 'vuetify'
@@ -39,25 +44,43 @@ import {
   Title,
   Tooltip,
   Filler,
+  type ChartData,
+  type ChartOptions,
 } from 'chart.js'
-import type { ChartData, ChartOptions } from 'chart.js'
 import { getChartPalette } from '@/plugins/chartTheme'
 import { HumanReadable } from '@/plugins/utils'
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Filler,
-)
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler)
+
+interface MemBucket {
+  total?: number | string
+  current?: number | string
+}
+
+interface NetBucket {
+  sent?: number | string
+  recv?: number | string
+  psent?: number | string
+  precv?: number | string
+}
+
+interface DioBucket {
+  read?: number | string
+  write?: number | string
+}
+
+interface TilesData {
+  cpu?: number | string
+  mem?: MemBucket
+  net?: NetBucket
+  dio?: DioBucket
+  [key: string]: unknown
+}
 
 const MAX_POINTS = 20
 
 const props = defineProps<{
-  tilesData?: Record<string, any>
+  tilesData?: TilesData
   type?: string
 }>()
 
@@ -67,22 +90,28 @@ const theme = useTheme()
 const loaded = ref(false)
 const series1 = ref<number[]>([])
 const series2 = ref<number[]>([])
-const oldValues = ref<{ net?: Record<string, any>; dio?: Record<string, any> }>({})
+const oldValues = ref<{ net?: NetBucket; dio?: DioBucket }>({})
 const sampledAt = ref(0)
 
-const isDualSeries = computed(() =>
-  props.type === 'h-net' || props.type === 'hp-net' || props.type === 'h-dio',
+const isPresent = (value: unknown): boolean => value !== null && value !== undefined
+
+const isDualSeries = computed(
+  () => props.type === 'h-net' || props.type === 'hp-net' || props.type === 'h-dio',
 )
 
 const isPercentSeries = computed(() => props.type === 'h-cpu' || props.type === 'h-mem')
 
 const series1Label = computed(() => {
-  if (props.type === 'h-dio') return '↑'
+  if (props.type === 'h-dio') {
+    return '↑'
+  }
   return t('stats.upload')
 })
 
 const series2Label = computed(() => {
-  if (props.type === 'h-dio') return '↓'
+  if (props.type === 'h-dio') {
+    return '↓'
+  }
   return t('stats.download')
 })
 
@@ -95,19 +124,31 @@ const latestSeries2 = computed(() =>
 )
 
 const formatTick = (raw: number): string => {
-  if (!Number.isFinite(raw) || raw <= 0) return '0'
-  if (props.type === 'hp-net') return HumanReadable.packetFormat(raw, 0)
-  if (props.type === 'h-net' || props.type === 'h-dio') return HumanReadable.sizeFormat(raw, 0)
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return '0'
+  }
+  if (props.type === 'hp-net') {
+    return HumanReadable.packetFormat(raw, 0)
+  }
+  if (props.type === 'h-net' || props.type === 'h-dio') {
+    return HumanReadable.sizeFormat(raw, 0)
+  }
   return `${Math.round(raw)}%`
 }
 
 const formatLiveValue = (raw: number | null): string => {
-  if (raw === null || !Number.isFinite(raw)) return '—'
-  if (isPercentSeries.value) return `${Math.round(Math.min(100, Math.max(0, raw)))}%`
+  if (raw === null || !Number.isFinite(raw)) {
+    return '—'
+  }
+  if (isPercentSeries.value) {
+    return `${Math.round(Math.min(100, Math.max(0, raw)))}%`
+  }
   if (raw <= 0) {
     return props.type === 'hp-net' ? `0 ${t('stats.p')}/s` : `0 ${t('stats.B')}/s`
   }
-  if (props.type === 'hp-net') return `${HumanReadable.packetFormat(raw, 1)}/s`
+  if (props.type === 'hp-net') {
+    return `${HumanReadable.packetFormat(raw, 1)}/s`
+  }
   return `${HumanReadable.sizeFormat(raw, 1)}/s`
 }
 
@@ -115,11 +156,13 @@ const palette = computed(() => getChartPalette(theme))
 
 const chartLabels = computed(() => {
   const len = Math.max(series1.value.length, MAX_POINTS)
-  return new Array(len).fill('')
+  return new Array<string>(len).fill('')
 })
 
 const padSeries = (values: number[]): (number | null)[] => {
-  if (values.length >= MAX_POINTS) return values.slice(-MAX_POINTS)
+  if (values.length >= MAX_POINTS) {
+    return values.slice(-MAX_POINTS)
+  }
   const padCount = MAX_POINTS - values.length
   return [...new Array<null>(padCount).fill(null), ...values]
 }
@@ -245,32 +288,40 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
   }
 })
 
-const pushSingle = (val: number) => {
+const pushSingle = (val: number): void => {
   const clamped = Math.min(100, Math.max(0, val))
   const next = [...series1.value, clamped]
-  if (next.length > MAX_POINTS) next.shift()
+  if (next.length > MAX_POINTS) {
+    next.shift()
+  }
   series1.value = next
   loaded.value = true
 }
 
-const pushDual = (upVal: number, downVal: number) => {
+const pushDual = (upVal: number, downVal: number): void => {
   const next1 = [...series1.value, Math.max(0, upVal)]
   const next2 = [...series2.value, Math.max(0, downVal)]
-  if (next1.length > MAX_POINTS) next1.shift()
-  if (next2.length > MAX_POINTS) next2.shift()
+  if (next1.length > MAX_POINTS) {
+    next1.shift()
+  }
+  if (next2.length > MAX_POINTS) {
+    next2.shift()
+  }
   series1.value = next1
   series2.value = next2
   loaded.value = true
 }
 
-const ingestSample = (v: Record<string, any> | undefined) => {
-  if (!v || typeof v !== 'object') return
+const ingestSample = (v: TilesData | undefined): void => {
+  if (!v || typeof v !== 'object') {
+    return
+  }
   const now = Date.now()
   const elapsed = sampledAt.value ? (now - sampledAt.value) / 1000 : 0
 
   switch (props.type) {
     case 'h-cpu':
-      if (v.cpu != null && v.cpu !== '' && Number.isFinite(Number(v.cpu))) {
+      if (isPresent(v.cpu) && v.cpu !== '' && Number.isFinite(Number(v.cpu))) {
         sampledAt.value = now
         pushSingle(Number(v.cpu))
       }
@@ -278,14 +329,20 @@ const ingestSample = (v: Record<string, any> | undefined) => {
     case 'h-mem':
       if (v.mem && Number(v.mem.total) > 0) {
         sampledAt.value = now
-        pushSingle((Number(v.mem.current || 0) * 100) / Number(v.mem.total))
+        pushSingle((Number(v.mem.current ?? 0) * 100) / Number(v.mem.total))
       }
       break
     case 'h-net':
-      if (v.net && v.net.sent != null && v.net.recv != null) {
-        if (oldValues.value.net?.sent != null && oldValues.value.net?.recv != null && elapsed > 0) {
-          const downSpeed = Math.max(0, Number(v.net.recv) - Number(oldValues.value.net.recv)) / elapsed
-          const upSpeed = Math.max(0, Number(v.net.sent) - Number(oldValues.value.net.sent)) / elapsed
+      if (v.net && isPresent(v.net.sent) && isPresent(v.net.recv)) {
+        if (
+          isPresent(oldValues.value.net?.sent) &&
+          isPresent(oldValues.value.net?.recv) &&
+          elapsed > 0
+        ) {
+          const downSpeed =
+            Math.max(0, Number(v.net.recv) - Number(oldValues.value.net?.recv)) / elapsed
+          const upSpeed =
+            Math.max(0, Number(v.net.sent) - Number(oldValues.value.net?.sent)) / elapsed
           if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
             pushDual(upSpeed, downSpeed)
           }
@@ -297,10 +354,16 @@ const ingestSample = (v: Record<string, any> | undefined) => {
       }
       break
     case 'hp-net':
-      if (v.net && v.net.psent != null && v.net.precv != null) {
-        if (oldValues.value.net?.psent != null && oldValues.value.net?.precv != null && elapsed > 0) {
-          const downSpeed = Math.max(0, Number(v.net.precv) - Number(oldValues.value.net.precv)) / elapsed
-          const upSpeed = Math.max(0, Number(v.net.psent) - Number(oldValues.value.net.psent)) / elapsed
+      if (v.net && isPresent(v.net.psent) && isPresent(v.net.precv)) {
+        if (
+          isPresent(oldValues.value.net?.psent) &&
+          isPresent(oldValues.value.net?.precv) &&
+          elapsed > 0
+        ) {
+          const downSpeed =
+            Math.max(0, Number(v.net.precv) - Number(oldValues.value.net?.precv)) / elapsed
+          const upSpeed =
+            Math.max(0, Number(v.net.psent) - Number(oldValues.value.net?.psent)) / elapsed
           if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
             pushDual(upSpeed, downSpeed)
           }
@@ -312,10 +375,16 @@ const ingestSample = (v: Record<string, any> | undefined) => {
       }
       break
     case 'h-dio':
-      if (v.dio && v.dio.read != null && v.dio.write != null) {
-        if (oldValues.value.dio?.read != null && oldValues.value.dio?.write != null && elapsed > 0) {
-          const downSpeed = Math.max(0, Number(v.dio.read) - Number(oldValues.value.dio.read)) / elapsed
-          const upSpeed = Math.max(0, Number(v.dio.write) - Number(oldValues.value.dio.write)) / elapsed
+      if (v.dio && isPresent(v.dio.read) && isPresent(v.dio.write)) {
+        if (
+          isPresent(oldValues.value.dio?.read) &&
+          isPresent(oldValues.value.dio?.write) &&
+          elapsed > 0
+        ) {
+          const downSpeed =
+            Math.max(0, Number(v.dio.read) - Number(oldValues.value.dio?.read)) / elapsed
+          const upSpeed =
+            Math.max(0, Number(v.dio.write) - Number(oldValues.value.dio?.write)) / elapsed
           if (Number.isFinite(upSpeed) && Number.isFinite(downSpeed)) {
             pushDual(upSpeed, downSpeed)
           }
@@ -352,9 +421,9 @@ watch(
 .sui-history {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
   gap: 6px;
 }
 
@@ -366,7 +435,7 @@ watch(
   gap: 12px;
   font-size: 0.75rem;
   line-height: 1.2;
-  min-height: 16px;
+  min-block-size: 16px;
 }
 
 .sui-history__legend-item {
@@ -376,8 +445,8 @@ watch(
 }
 
 .sui-history__dot {
-  width: 8px;
-  height: 8px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -396,13 +465,14 @@ watch(
 
 .sui-history__val {
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: rgb(var(--v-theme-on-surface));
 }
 
 .sui-history__canvas {
   position: relative;
   flex: 1 1 auto;
-  min-height: 118px;
-  width: 100%;
+  min-block-size: 118px;
+  inline-size: 100%;
 }
 </style>

@@ -1,4 +1,4 @@
-interface generalRule {
+interface GeneralRule {
   invert: boolean
   action: 'route' | 'route-options' | 'reject' | 'hijack-dns' | 'sniff' | 'resolve' | 'bypass'
   outbound?: string
@@ -15,7 +15,10 @@ interface generalRule {
   server: string
 }
 
-export const actionKeys = [
+/**
+ * Property keys belonging to route rule actions rather than match criteria.
+ */
+export const actionKeys: readonly string[] = [
   'invert',
   'action',
   'outbound',
@@ -29,15 +32,22 @@ export const actionKeys = [
   'sniffer',
   'timeout',
   'strategy',
-  'server'
+  'server',
 ]
-export interface logicalRule extends generalRule {
+
+/**
+ * Logical route rule combining child rules with boolean AND/OR semantics.
+ */
+export interface logicalRule extends GeneralRule {
   type: 'logical' | 'simple'
   mode: 'and' | 'or'
   rules: rule[]
 }
 
-export interface rule extends generalRule {
+/**
+ * Standard sing-box routing rule definition.
+ */
+export interface rule extends GeneralRule {
   inbound?: string[]
   ip_version?: 4 | 6
   network?: string[]
@@ -70,6 +80,9 @@ export interface rule extends generalRule {
   default_interface_address?: string[]
 }
 
+/**
+ * Local or remote sing-box rule-set definition.
+ */
 export interface ruleset {
   type: 'local' | 'remote'
   tag: string

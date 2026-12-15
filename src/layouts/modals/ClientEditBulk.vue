@@ -1,5 +1,10 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="780" :persistent="loading">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="780"
+    :persistent="loading"
+  >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
@@ -10,13 +15,21 @@
             rounded="md"
             class="flex-shrink-0"
           >
-            <v-icon :icon="actionMode === 'delete_bulk' ? 'mdi-delete-alert-outline' : 'mdi-account-edit-outline'" size="18" />
+            <v-icon
+              :icon="
+                actionMode === 'delete_bulk'
+                  ? 'mdi-delete-alert-outline'
+                  : 'mdi-account-edit-outline'
+              "
+              size="18"
+            />
           </v-avatar>
           <div class="text-subtitle-1 font-weight-semibold text-truncate">
             {{ $t('actions.editbulk') }}
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -75,7 +88,10 @@
           </v-col>
         </v-row>
 
-        <v-row v-if="actionMode === 'add_inbounds' || actionMode === 'remove_inbounds'" class="mt-2">
+        <v-row
+          v-if="actionMode === 'add_inbounds' || actionMode === 'remove_inbounds'"
+          class="mt-2"
+        >
           <v-col cols="12">
             <v-select
               v-model="editData.inboundTags"
@@ -106,10 +122,11 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" :disabled="loading" @click="closeModal">
+        <v-btn type="button" variant="text" :disabled="loading" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
+          type="button"
           :color="actionMode === 'delete_bulk' ? 'error' : 'primary'"
           variant="flat"
           :loading="loading"
@@ -123,93 +140,129 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import Users from '@/components/Users.vue'
 import { i18n } from '@/locales'
-import Data from '@/store/modules/data'
-import { Client } from '@/types/clients'
-import { applyBulkClientChanges, selectTargetClients } from './modalUtils'
+import { useDataStore } from '@/store/modules/data'
+import { type Client } from '@/types/clients'
+import { applyBulkClientChanges, selectTargetClients, type BulkClientEditData } from './modalUtils'
 
-export default {
-  props: ['visible', 'clients', 'inboundTags'],
-  emits: ['close'],
-  components: { Users },
-  data() {
-    return {
-      loading: false,
-      actionMode: 'change_limits',
-      editData: {
-        enable: null as boolean | null,
-        addDays: 0,
-        addVolume: 0,
-        inboundTags: [] as number[],
-      },
-      selectedClients: {
-        model: 'none',
-        values: [] as any[],
-      },
+interface InboundTagOption {
+  title: string
+  value: number
+}
+
+const props = withDefaults(
+  defineProps<{
+    visible?: boolean
+    clients?: Client[]
+    inboundTags?: InboundTagOption[]
+  }>(),
+  {
+    visible: false,
+    clients: () => [],
+    inboundTags: () => [],
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const dataStore = useDataStore()
+
+const loading = ref(false)
+const actionMode = ref('change_limits')
+const editData = ref<BulkClientEditData>({
+  enable: null,
+  addDays: 0,
+  addVolume: 0,
+  inboundTags: [],
+})
+const selectedClients = ref<{ model: string; values: (string | number)[] }>({
+  model: 'none',
+  values: [],
+})
+
+const actionModes = computed(() => [
+  { title: i18n.global.t('bulk.changeLimits'), value: 'change_limits' },
+  { title: i18n.global.t('bulk.addInbounds'), value: 'add_inbounds' },
+  { title: i18n.global.t('bulk.removeInbounds'), value: 'remove_inbounds' },
+  { title: i18n.global.t('actions.delbulk'), value: 'delete_bulk' },
+])
+
+const enableOptions = computed(() => [
+  { title: i18n.global.t('enable'), value: true },
+  { title: i18n.global.t('disable'), value: false },
+])
+
+const targetClients = computed<Client[]>(() =>
+  selectTargetClients<Client>(props.clients, selectedClients.value),
+)
+
+const canSubmit = computed<boolean>(() => {
+  if (targetClients.value.length === 0) {
+    return false
+  }
+  if (
+    (actionMode.value === 'add_inbounds' || actionMode.value === 'remove_inbounds') &&
+    editData.value.inboundTags.length === 0
+  ) {
+    return false
+  }
+  return true
+})
+
+function onActionChange(): void {
+  editData.value.inboundTags = []
+}
+
+function closeModal(): void {
+  if (loading.value) {
+    return
+  }
+  emit('close')
+}
+
+async function saveChanges(): Promise<void> {
+  if (!props.visible || loading.value || !canSubmit.value) {
+    return
+  }
+  loading.value = true
+  try {
+    if (actionMode.value === 'delete_bulk') {
+      const ids = targetClients.value
+        .map((c) => c.id)
+        .filter((id): id is number => typeof id === 'number')
+      const success = await dataStore.save('clients', 'delbulk', ids)
+      if (success) {
+        emit('close')
+      }
+      return
+    }
+    const updatedClients = applyBulkClientChanges(
+      targetClients.value,
+      actionMode.value,
+      editData.value,
+    )
+    const success = await dataStore.save('clients', 'editbulk', updatedClients)
+    if (success) {
+      emit('close')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(
+  () => props.visible,
+  (newVal) => {
+    if (newVal) {
+      actionMode.value = 'change_limits'
+      editData.value = { enable: null, addDays: 0, addVolume: 0, inboundTags: [] }
+      selectedClients.value = { model: 'none', values: [] }
     }
   },
-  computed: {
-    actionModes() {
-      return [
-        { title: i18n.global.t('bulk.changeLimits'), value: 'change_limits' },
-        { title: i18n.global.t('bulk.addInbounds'), value: 'add_inbounds' },
-        { title: i18n.global.t('bulk.removeInbounds'), value: 'remove_inbounds' },
-        { title: i18n.global.t('actions.delbulk'), value: 'delete_bulk' },
-      ]
-    },
-    enableOptions() {
-      return [
-        { title: i18n.global.t('enable'), value: true },
-        { title: i18n.global.t('disable'), value: false },
-      ]
-    },
-    targetClients(): Client[] {
-      return selectTargetClients<Client>(this.clients, this.selectedClients)
-    },
-    canSubmit(): boolean {
-      if (this.targetClients.length === 0) return false
-      if ((this.actionMode === 'add_inbounds' || this.actionMode === 'remove_inbounds') && this.editData.inboundTags.length === 0) {
-        return false
-      }
-      return true
-    },
-  },
-  methods: {
-    onActionChange() {
-      this.editData.inboundTags = []
-    },
-    closeModal() {
-      if (this.loading) return
-      this.$emit('close')
-    },
-    async saveChanges() {
-      if (!this.$props.visible || this.loading || !this.canSubmit) return
-      this.loading = true
-      try {
-        if (this.actionMode === 'delete_bulk') {
-          const ids = this.targetClients.map((c: Client) => c.id)
-          const success = await Data().save('clients', 'delbulk', ids)
-          if (success) this.$emit('close')
-          return
-        }
-        const updatedClients = applyBulkClientChanges(this.targetClients, this.actionMode, this.editData)
-        const success = await Data().save('clients', 'editbulk', updatedClients)
-        if (success) this.$emit('close')
-      } finally {
-        this.loading = false
-      }
-    },
-  },
-  watch: {
-    visible(newVal) {
-      if (newVal) {
-        this.actionMode = 'change_limits'
-        this.editData = { enable: null, addDays: 0, addVolume: 0, inboundTags: [] }
-        this.selectedClients = { model: 'none', values: [] }
-      }
-    },
-  },
-}
+)
 </script>

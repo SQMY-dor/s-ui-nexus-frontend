@@ -1,17 +1,13 @@
 <template>
   <v-app>
+    <a href="#main-content" class="sui-skip-link">Skip to main content</a>
     <v-overlay
       :model-value="loading"
       persistent
       content-class="text-center"
       class="align-center justify-center"
     >
-      <v-progress-circular
-        color="primary"
-        indeterminate
-        size="52"
-        width="4"
-      />
+      <v-progress-circular color="primary" indeterminate size="52" width="4" />
       <div class="mt-3 text-body-2">{{ $t('loading') }}</div>
     </v-overlay>
     <Message />
@@ -19,26 +15,18 @@
   </v-app>
 </template>
 
-<script lang="ts" setup>
-import Message from '@/components/message.vue'
+<script setup lang="ts">
 import { inject, ref, watchEffect, type Ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useRtl } from 'vuetify'
+import Message from '@/components/message.vue'
+import { applyDocumentLocale, useLocale } from '@/composables'
 
 const loading = inject<Ref<boolean>>('loading') ?? ref(false)
-const { locale: i18nLocale } = useI18n()
-const { isRtl } = useRtl()
-
-const toHtmlLang = (code: string): string => {
-  if (code === 'zhHans') return 'zh-Hans'
-  if (code === 'zhHant') return 'zh-Hant'
-  return code
-}
+const { locale } = useLocale()
 
 watchEffect(() => {
-  document.documentElement.dir = isRtl.value ? 'rtl' : 'ltr'
-  document.documentElement.lang = toHtmlLang(String(i18nLocale.value))
+  applyDocumentLocale(locale.value)
 })
 
-document.title = 'S-UI Nexus ' + document.location.hostname
+const hostname = document.location.hostname
+document.title = hostname ? `S-UI Nexus ${hostname}` : 'S-UI Nexus'
 </script>

@@ -10,24 +10,30 @@
  * (split on newlines) rather than something that breaks the drawer.
  */
 export const asLines = (v: unknown): string[] => {
-  if (typeof v === 'string') return v === '' ? [] : v.split('\n')
-  if (Array.isArray(v)) return v.filter((l): l is string => typeof l === 'string')
+  if (typeof v === 'string') {
+    return v === '' ? [] : v.split('\n')
+  }
+  if (Array.isArray(v)) {
+    return v.filter((l): l is string => typeof l === 'string')
+  }
   return []
 }
 
 /** Whether a client ECH config holds anything (a client with one never looks it up). */
 export const echHasConfig = (config: unknown): boolean =>
-  asLines(config).some(l => l.trim() != '')
+  asLines(config).some((l) => l.trim() !== '')
 
 /**
  * The query server name is locked only while it is empty next to a config:
  * then it has no effect. One already set stays editable so it can be cleared.
  */
-export const echQueryLocked = (ech: { config?: unknown, query_server_name?: string } | undefined): boolean =>
-  !!ech && echHasConfig(ech.config) && (ech.query_server_name ?? '').trim() == ''
+export const echQueryLocked = (
+  ech: { config?: unknown; query_server_name?: string } | undefined,
+): boolean =>
+  Boolean(ech) && echHasConfig(ech?.config) && (ech?.query_server_name ?? '').trim() === ''
 
 /** Splits the api/keypairs?k=ech answer into its ECH CONFIGS and ECH KEYS blocks. */
-export const splitEchPems = (lines: string[]): { config: string[], key: string[] } => {
+export const splitEchPems = (lines: string[]): { config: string[]; key: string[] } => {
   const config: string[] = []
   const key: string[] = []
   let into: string[] | null = null

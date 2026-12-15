@@ -1,8 +1,11 @@
-import { oTls } from "./tls"
-import { oMultiplex } from "./multiplex"
-import { Transport } from "./transport"
-import { Dial } from "./dial"
+import { type Dial } from './dial.ts'
+import { type oMultiplex } from './multiplex.ts'
+import { type oTls } from './tls.ts'
+import { type Transport } from './transport.ts'
 
+/**
+ * Supported sing-box outbound protocol identifiers.
+ */
 export const OutTypes = {
   Direct: 'direct',
   SOCKS: 'socks',
@@ -23,7 +26,10 @@ export const OutTypes = {
   URLTest: 'urltest',
 }
 
-type OutType = typeof OutTypes[keyof typeof OutTypes]
+/**
+ * Outbound protocol type string derived from {@link OutTypes}.
+ */
+export type OutType = (typeof OutTypes)[keyof typeof OutTypes]
 
 interface OutboundBasics {
   id: number
@@ -31,6 +37,9 @@ interface OutboundBasics {
   tag: string
 }
 
+/**
+ * Legacy WireGuard peer entry for outbound definitions.
+ */
 export interface WgPeer {
   server: string
   server_port: number
@@ -40,46 +49,63 @@ export interface WgPeer {
   reserved?: number[]
 }
 
-export interface Direct extends OutboundBasics, Dial {}
+/**
+ * Direct outbound configuration.
+ */
+export type Direct = OutboundBasics & Dial
 
+/**
+ * SOCKS outbound configuration.
+ */
 export interface SOCKS extends OutboundBasics, Dial {
   server: string
   server_port: number
-  version?: "4" | "4a" | "5"
+  version?: '4' | '4a' | '5'
   username?: string
   password?: string
-  network?: "udp" | "tcp"
-  udp_over_tcp?: false | {
-    enabled: true
-    version?: number
-  }
+  network?: 'udp' | 'tcp'
+  udp_over_tcp?:
+    | false
+    | {
+        enabled: true
+        version?: number
+      }
 }
 
+/**
+ * HTTP outbound configuration.
+ */
 export interface HTTP extends OutboundBasics, Dial {
   server: string
   server_port: number
   username?: string
   password?: string
   path?: string
-  headers?: {
-    [key: string]: string
-  }
+  headers?: Record<string, string>
   tls?: oTls
 }
 
+/**
+ * Shadowsocks outbound configuration.
+ */
 export interface Shadowsocks extends OutboundBasics, Dial {
   server: string
   server_port: number
   method: string
   password: string
-  network?: "udp" | "tcp"
-  udp_over_tcp?: false | {
-    enabled: true
-    version?: number
-  }
-  multiplex?: oMultiplex
+  network?: 'udp' | 'tcp'
+  udp_over_tcp?:
+    | false
+    | {
+        enabled: true
+        version?: number
+      }
+  multiplex?: Partial<oMultiplex>
 }
 
+/**
+ * VMess outbound configuration.
+ */
 export interface VMESS extends OutboundBasics, Dial {
   server: string
   server_port: number
@@ -88,36 +114,45 @@ export interface VMESS extends OutboundBasics, Dial {
   alter_id: 0
   global_padding?: boolean
   authenticated_length?: boolean
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   packet_encoding?: string
   tls?: oTls
-  multiplex?: oMultiplex
-  transport?: Transport
+  multiplex?: Partial<oMultiplex>
+  transport?: Partial<Transport>
 }
 
+/**
+ * Trojan outbound configuration.
+ */
 export interface Trojan extends OutboundBasics, Dial {
   server: string
   server_port: number
   password: string
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   tls?: oTls
-  multiplex?: oMultiplex
-  transport?: Transport
+  multiplex?: Partial<oMultiplex>
+  transport?: Partial<Transport>
 }
 
+/**
+ * Naive outbound configuration.
+ */
 export interface Naive extends OutboundBasics, Dial {
   server: string
   server_port: number
   username?: string
   password?: string
   insecure_concurrency?: number
-  extra_headers?: { [key: string]: string }
+  extra_headers?: Record<string, string>
   udp_over_tcp?: false | { enabled?: boolean; version?: number }
   quic?: boolean
-  quic_congestion_control?: "" | "bbr" | "bbr2" | "cubic" | "reno"
+  quic_congestion_control?: '' | 'bbr' | 'bbr2' | 'cubic' | 'reno'
   tls: oTls
 }
 
+/**
+ * Hysteria v1 outbound configuration.
+ */
 export interface Hysteria extends OutboundBasics, Dial {
   server: string
   server_port: number
@@ -128,44 +163,56 @@ export interface Hysteria extends OutboundBasics, Dial {
   recv_window_conn?: number
   recv_window?: number
   disable_mtu_discovery?: boolean
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   tls: oTls
 }
 
+/**
+ * ShadowTLS outbound configuration.
+ */
 export interface ShadowTLS extends OutboundBasics, Dial {
   server: string
   server_port: number
-  version: 1|2|3
+  version: 1 | 2 | 3
   password?: string
   tls: oTls
 }
 
+/**
+ * VLESS outbound configuration.
+ */
 export interface VLESS extends OutboundBasics, Dial {
   server: string
   server_port: number
   uuid: string
   flow?: string
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   packet_encoding?: string
   tls?: oTls
-  multiplex?: oMultiplex
-  transport?: Transport
+  multiplex?: Partial<oMultiplex>
+  transport?: Partial<Transport>
 }
 
+/**
+ * TUIC outbound configuration.
+ */
 export interface TUIC extends OutboundBasics, Dial {
   server: string
   server_port: number
   uuid: string
   password?: string
-  congestion_control?: "cubic"|"new_reno"|"bbr"
-  udp_relay_mode?: "native" | "quic"
+  congestion_control?: 'cubic' | 'new_reno' | 'bbr'
+  udp_relay_mode?: 'native' | 'quic'
   udp_over_stream?: boolean
   zero_rtt_handshake?: boolean
   heartbeat?: string
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   tls: oTls
 }
 
+/**
+ * Hysteria2 outbound configuration.
+ */
 export interface Hysteria2 extends OutboundBasics, Dial {
   server: string
   server_port: number
@@ -174,15 +221,18 @@ export interface Hysteria2 extends OutboundBasics, Dial {
   up_mbps?: number
   down_mbps?: number
   obfs?: {
-    type?: "salamander"
+    type?: 'salamander'
     password: string
   }
   password?: string
-  network?: "udp" | "tcp"
+  network?: 'udp' | 'tcp'
   tls: oTls
   brutal_debug?: boolean
 }
 
+/**
+ * AnyTLS outbound configuration.
+ */
 export interface AnyTls extends OutboundBasics, Dial {
   server: string
   server_port: number
@@ -193,16 +243,20 @@ export interface AnyTls extends OutboundBasics, Dial {
   tls: oTls
 }
 
+/**
+ * Tor outbound configuration.
+ */
 export interface Tor extends OutboundBasics, Dial {
   executable_path?: string
   extra_args?: string[]
   data_directory: string
-  torrc?: {
-    [options: string]: string
-  }
+  torrc?: Record<string, string>
 }
 
-export interface SSH extends OutboundBasics, Dial  {
+/**
+ * SSH outbound configuration.
+ */
+export interface SSH extends OutboundBasics, Dial {
   server: string
   server_port?: number
   user?: string
@@ -215,12 +269,18 @@ export interface SSH extends OutboundBasics, Dial  {
   client_version?: string
 }
 
+/**
+ * Selector outbound group configuration.
+ */
 export interface Selector extends OutboundBasics {
   outbounds: string[]
   default?: string
   interrupt_exist_connections?: boolean
 }
 
+/**
+ * URLTest outbound group configuration.
+ */
 export interface URLTest extends OutboundBasics {
   outbounds: string[]
   url?: string
@@ -230,24 +290,36 @@ export interface URLTest extends OutboundBasics {
   interrupt_exist_connections?: boolean
 }
 
-// Create interfaces dynamically based on OutTypes keys
-type InterfaceMap = {
-  [Key in keyof typeof OutTypes]: {
-    type: string
-    [otherProperties: string]: any // You can add other properties as needed
-  }
+/**
+ * Generic outbound configuration record supporting all sing-box outbound protocols.
+ */
+export interface Outbound extends Dial {
+  id?: number
+  type: OutType
+  tag?: string
+  server?: string
+  server_port?: number
+  tls?: oTls
+  multiplex?: Partial<oMultiplex>
+  transport?: Partial<Transport>
+  outbounds?: string[]
+  [otherProperties: string]: unknown
 }
-
-// Create union type from InterfaceMap
-export type Outbound = InterfaceMap[keyof InterfaceMap]
 
 // Create defaultValues object dynamically
 const defaultValues: Record<OutType, Outbound> = {
   direct: { type: OutTypes.Direct },
-  socks: { type: OutTypes.SOCKS, version: "5" },
+  socks: { type: OutTypes.SOCKS, version: '5' },
   http: { type: OutTypes.HTTP, tls: {} },
   shadowsocks: { type: OutTypes.Shadowsocks, method: 'none', multiplex: {} },
-  vmess: { type: OutTypes.VMess, tls: {}, multiplex: {}, transport: {}, security: 'auto', global_padding: false },
+  vmess: {
+    type: OutTypes.VMess,
+    tls: {},
+    multiplex: {},
+    transport: {},
+    security: 'auto',
+    global_padding: false,
+  },
   trojan: { type: OutTypes.Trojan, tls: {}, multiplex: {}, transport: {} },
   naive: { type: OutTypes.Naive, tls: { enabled: true } },
   hysteria: { type: OutTypes.Hysteria, up_mbps: 100, down_mbps: 100, tls: { enabled: true } },
@@ -256,14 +328,22 @@ const defaultValues: Record<OutType, Outbound> = {
   tuic: { type: OutTypes.TUIC, congestion_control: 'cubic', tls: { enabled: true } },
   hysteria2: { type: OutTypes.Hysteria2, tls: { enabled: true } },
   anytls: { type: OutTypes.AnyTls, tls: { enabled: true } },
-  tor: { type: OutTypes.Tor, executable_path: './tor', data_directory: '$HOME/.cache/tor', torrc: { ClientOnly: '1' } },
+  tor: {
+    type: OutTypes.Tor,
+    executable_path: './tor',
+    data_directory: '$HOME/.cache/tor',
+    torrc: { ClientOnly: '1' },
+  },
   ssh: { type: OutTypes.SSH },
   selector: { type: OutTypes.Selector },
   urltest: { type: OutTypes.URLTest },
 }
 
+/**
+ * Creates a cloned outbound object with type-specific defaults merged with optional overrides.
+ */
 export function createOutbound<T extends Outbound>(type: string, json?: Partial<T>): Outbound {
   const defaults = structuredClone(defaultValues[type] ?? { type })
-  const defaultObject: Outbound = { ...defaults, ...(json || {}) }
+  const defaultObject: Outbound = { ...defaults, ...(json ?? {}) }
   return defaultObject
 }

@@ -1,0 +1,9 @@
+{
+  "extends": ["stylelint-config-standard-scss", "stylelint-config-recommended-vue/scss"],
+  "rules": {
+    "declaration-no-important": true,
+    "selector-class-pattern": null,
+    "value-keyword-case": ["lower", { "ignoreProperties": ["/^--.*font/"] }],
+    "property-no-vendor-prefix": [true, { "ignoreProperties": ["backdrop-filter"] }]
+  }
+}

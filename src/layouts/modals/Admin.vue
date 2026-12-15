@@ -10,12 +10,16 @@
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('admin.changeCred') }}
             </div>
-            <div v-if="user?.username" class="text-caption text-medium-emphasis sui-mono text-truncate">
+            <div
+              v-if="user?.username"
+              class="text-caption text-medium-emphasis sui-mono text-truncate"
+            >
               {{ user.username }}
             </div>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -39,6 +43,7 @@
             >
               <template #append-inner>
                 <v-btn
+                  type="button"
                   :icon="showOldPass ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
                   variant="text"
                   width="28"
@@ -69,6 +74,7 @@
             >
               <template #append-inner>
                 <v-btn
+                  type="button"
                   :icon="showNewPass ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
                   variant="text"
                   width="28"
@@ -85,10 +91,11 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn variant="text" @click="closeModal">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           :disabled="!newData.oldPass || !newData.newUsername.trim() || !newData.newPass"
@@ -101,61 +108,95 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 import { i18n } from '@/locales'
 
-export default {
-  props: ['visible', 'user'],
-  emits: ['close', 'save'],
-  data() {
-    return {
-      showOldPass: false,
-      showNewPass: false,
-      newData: {
-        id: 0,
-        oldPass: '',
-        newUsername: '',
-        newPass: '',
-      },
-      usernameRules: [
-        (value: string) => {
-          if (value?.length > 0) return true
-          return i18n.global.t('login.unRules')
-        },
-      ],
-      passwordRules: [
-        (value: string) => {
-          if (value?.length > 0) return true
-          return i18n.global.t('login.pwRules')
-        },
-      ],
+interface AdminUser {
+  id?: number
+  username?: string
+}
+
+interface AdminCredentialPayload {
+  id: number
+  oldPass: string
+  newUsername: string
+  newPass: string
+}
+
+const props = withDefaults(
+  defineProps<{
+    visible?: boolean
+    user?: AdminUser | null
+  }>(),
+  {
+    visible: false,
+    user: null,
+  },
+)
+
+const emit = defineEmits<{
+  close: []
+  save: [payload: AdminCredentialPayload]
+}>()
+
+const showOldPass = ref(false)
+const showNewPass = ref(false)
+const newData = ref<AdminCredentialPayload>({
+  id: 0,
+  oldPass: '',
+  newUsername: '',
+  newPass: '',
+})
+
+const usernameRules = [
+  (value: string): boolean | string => {
+    if (value?.length > 0) {
+      return true
+    }
+    return i18n.global.t('login.unRules')
+  },
+]
+
+const passwordRules = [
+  (value: string): boolean | string => {
+    if (value?.length > 0) {
+      return true
+    }
+    return i18n.global.t('login.pwRules')
+  },
+]
+
+function resetData(): void {
+  showOldPass.value = false
+  showNewPass.value = false
+  newData.value = {
+    id: props.user?.id ?? 0,
+    oldPass: '',
+    newUsername: '',
+    newPass: '',
+  }
+}
+
+function closeModal(): void {
+  resetData()
+  emit('close')
+}
+
+function saveChanges(): void {
+  if (!newData.value.oldPass || !newData.value.newUsername.trim() || !newData.value.newPass) {
+    return
+  }
+  emit('save', { ...newData.value, newUsername: newData.value.newUsername.trim() })
+}
+
+watch(
+  () => props.visible,
+  (newValue) => {
+    resetData()
+    if (!newValue) {
+      newData.value.id = 0
     }
   },
-  methods: {
-    resetData() {
-      this.showOldPass = false
-      this.showNewPass = false
-      this.newData.id = this.$props.user?.id ?? 0
-      this.newData.oldPass = ''
-      this.newData.newUsername = ''
-      this.newData.newPass = ''
-    },
-    closeModal() {
-      this.resetData()
-      this.$emit('close')
-    },
-    saveChanges() {
-      if (!this.newData.oldPass || !this.newData.newUsername.trim() || !this.newData.newPass) return
-      this.$emit('save', { ...this.newData, newUsername: this.newData.newUsername.trim() })
-    },
-  },
-  watch: {
-    visible(newValue) {
-      this.resetData()
-      if (!newValue) {
-        this.newData.id = 0
-      }
-    },
-  },
-}
+)
 </script>

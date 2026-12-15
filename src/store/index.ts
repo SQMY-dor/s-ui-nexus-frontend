@@ -1,5 +1,6 @@
-import { createPinia } from 'pinia'
+import { createPinia, type Pinia } from 'pinia'
 
-const pinia = createPinia()
-
-export default pinia
+/**
+ * Shared Pinia store registry installed on the root Vue application.
+ */
+export const pinia: Pinia = createPinia()

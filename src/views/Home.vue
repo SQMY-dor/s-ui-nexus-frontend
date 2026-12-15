@@ -2,6 +2,6 @@
   <Main />
 </template>
 
-<script lang="ts" setup>
-  import Main from '@/components/Main.vue'
+<script setup lang="ts">
+import Main from '@/components/Main.vue'
 </script>

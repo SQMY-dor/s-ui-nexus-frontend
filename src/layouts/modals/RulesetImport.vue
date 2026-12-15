@@ -1,21 +1,34 @@
 <template>
-  <v-dialog transition="dialog-top-transition" width="100%" max-width="840">
+  <v-dialog
+    transition="dialog-top-transition"
+    width="100%"
+    max-width="840"
+    :model-value="isOpen"
+    @update:model-value="onDialogUpdate"
+  >
     <v-card class="sui-modal-card">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
-            <v-icon icon="mdi-playlist-plus" size="18" />
+            <v-icon icon="mdi-playlist-plus" size="18" aria-hidden="true" />
           </v-avatar>
           <div class="d-flex align-center ga-2 flex-wrap min-w-0">
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('rule.import.title') }}
             </div>
-            <v-chip v-if="importPreview.length > 0" size="small" color="primary" variant="tonal" class="sui-num">
+            <v-chip
+              v-if="importPreview.length > 0"
+              size="small"
+              color="primary"
+              variant="tonal"
+              class="sui-num"
+            >
               {{ $t('count') }}: {{ importPreview.length }}
             </v-chip>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -80,7 +93,7 @@
               v-model="importDetour"
               hide-details
               :label="$t('objects.outbound')"
-              :items="outTags"
+              :items="props.outTags"
               clearable
               @click:clear="importDetour = ''"
             />
@@ -129,7 +142,11 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(item, i) in importPreview" :key="i" :class="{ 'sui-row-skipped': item.exists }">
+                <tr
+                  v-for="(item, i) in importPreview"
+                  :key="i"
+                  :class="{ 'sui-row-skipped': item.exists }"
+                >
                   <td class="sui-mono text-caption">{{ item.tag }}</td>
                   <td>{{ item.format }}</td>
                   <td v-tooltip:top="item.url" dir="ltr" class="sui-mono text-caption">
@@ -137,6 +154,7 @@
                   </td>
                   <td class="text-end">
                     <v-btn
+                      type="button"
                       icon="mdi-delete-outline"
                       variant="text"
                       color="error"
@@ -156,6 +174,7 @@
 
       <div class="sui-modal-actions">
         <v-btn
+          type="button"
           variant="tonal"
           color="primary"
           prepend-icon="mdi-magnify"
@@ -165,10 +184,16 @@
           {{ $t('rule.import.parse') }}
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="close">
+        <v-btn type="button" variant="text" @click="close">
           {{ $t('actions.close') }}
         </v-btn>
-        <v-btn color="primary" variant="flat" :disabled="newCount === 0" @click="save">
+        <v-btn
+          type="button"
+          color="primary"
+          variant="flat"
+          :disabled="newCount === 0"
+          @click="save"
+        >
           {{ $t('actions.save') }}
         </v-btn>
       </div>
@@ -176,87 +201,127 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { type ruleset } from '@/types/rules'
 import {
   parseRulesetImportLines,
   recomputeRulesetPreviewExists,
   type RulesetImportItem,
 } from './modalUtils'
 
-export default {
-  props: ['visible', 'outTags', 'rsTags'],
-  emits: ['save', 'close'],
-  data() {
-    return {
-      tab: 'text',
-      importRawText: '',
-      importFormat: 'binary',
-      importDetour: '',
-      importInterval: 1,
-      importPreview: [] as RulesetImportItem[],
-    }
-  },
-  computed: {
-    importSkipped(): number {
-      return this.importPreview.filter(i => i.exists).length
-    },
-    newCount(): number {
-      return this.importPreview.filter(i => !i.exists).length
-    },
-  },
-  methods: {
-    tabChanged() {
-      this.importPreview = []
-      this.importRawText = ''
-    },
-    close() {
-      this.$emit('close')
-    },
-    parseImport() {
-      this.importPreview = parseRulesetImportLines(this.importRawText, this.rsTags ?? [], this.importFormat)
-    },
-    removePreviewItem(index: number) {
-      const remaining = this.importPreview.filter((_, i) => i !== index)
-      this.importPreview = recomputeRulesetPreviewExists(remaining, this.rsTags ?? [])
-    },
-    save() {
-      const interval = Number.isFinite(Number(this.importInterval)) && Number(this.importInterval) > 0
-        ? Math.floor(Number(this.importInterval))
-        : 0
-      const toAdd = this.importPreview.filter(i => !i.exists).map(item => {
-        const rs: any = { type: 'remote', tag: item.tag, format: item.format, url: item.url }
-        if (this.importDetour) rs.download_detour = this.importDetour
-        if (interval > 0) rs.update_interval = interval + 'd'
-        return rs
-      })
-      if (toAdd.length === 0) return
-      this.$emit('save', toAdd)
-    },
-    async onFileUpload(event: Event) {
-      const file = (event.target as HTMLInputElement).files?.[0]
-      if (!file) {
-        this.tabChanged()
-        return
-      }
-      this.importRawText = await file.text()
-      this.parseImport()
-    },
-  },
-  watch: {
-    importFormat(newFormat: string) {
-      this.importPreview = this.importPreview.map(item => ({ ...item, format: newFormat }))
-    },
-    visible(v) {
-      if (v) {
-        this.tab = 'text'
-        this.importFormat = 'binary'
-        this.importDetour = ''
-        this.importInterval = 1
-        this.tabChanged()
-      }
-    },
-  },
+interface Props {
+  modelValue?: boolean
+  visible?: boolean
+  outTags?: string[]
+  rsTags?: string[]
 }
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  visible: false,
+  outTags: () => [],
+  rsTags: () => [],
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  save: [rulesets: ruleset[]]
+  close: []
+}>()
+
+const tab = ref('text')
+const importRawText = ref('')
+const importFormat = ref<'source' | 'binary'>('binary')
+const importDetour = ref('')
+const importInterval = ref(1)
+const importPreview = ref<RulesetImportItem[]>([])
+
+const isOpen = computed<boolean>(() => props.modelValue ?? props.visible)
+const importSkipped = computed<number>(() => importPreview.value.filter((i) => i.exists).length)
+const newCount = computed<number>(() => importPreview.value.filter((i) => !i.exists).length)
+
+const tabChanged = (): void => {
+  importPreview.value = []
+  importRawText.value = ''
+}
+
+const close = (): void => {
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const onDialogUpdate = (value: boolean): void => {
+  if (!value) {
+    close()
+  } else {
+    emit('update:modelValue', true)
+  }
+}
+
+const parseImport = (): void => {
+  importPreview.value = parseRulesetImportLines(
+    importRawText.value,
+    props.rsTags,
+    importFormat.value,
+  )
+}
+
+const removePreviewItem = (index: number): void => {
+  const remaining = importPreview.value.filter((_, i) => i !== index)
+  importPreview.value = recomputeRulesetPreviewExists(remaining, props.rsTags)
+}
+
+const save = (): void => {
+  const numericInterval = Number(importInterval.value)
+  const interval =
+    Number.isFinite(numericInterval) && numericInterval > 0 ? Math.floor(numericInterval) : 0
+  const toAdd: ruleset[] = importPreview.value
+    .filter((i) => !i.exists)
+    .map((item) => {
+      const rs: ruleset = {
+        type: 'remote',
+        tag: item.tag,
+        format: item.format === 'source' ? 'source' : 'binary',
+        url: item.url,
+      }
+      if (importDetour.value) {
+        rs.download_detour = importDetour.value
+      }
+      if (interval > 0) {
+        rs.update_interval = `${interval}d`
+      }
+      return rs
+    })
+  if (toAdd.length === 0) {
+    return
+  }
+  emit('save', toAdd)
+}
+
+const onFileUpload = async (event: Event): Promise<void> => {
+  const file = (event.target as HTMLInputElement | null)?.files?.[0]
+  if (!file) {
+    tabChanged()
+    return
+  }
+  importRawText.value = await file.text()
+  parseImport()
+}
+
+watch(importFormat, (newFormat) => {
+  importPreview.value = importPreview.value.map((item) => ({ ...item, format: newFormat }))
+})
+
+watch(isOpen, (open) => {
+  if (open) {
+    tab.value = 'text'
+    importFormat.value = 'binary'
+    importDetour.value = ''
+    importInterval.value = 1
+    tabChanged()
+  }
+})
 </script>
 
 <style scoped>

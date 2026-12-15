@@ -1,22 +1,26 @@
+/** Navigation link entry in the primary application drawer. */
 export interface NavItem {
-  title: string
-  icon: string
-  path: string
+  readonly title: string
+  readonly icon: string
+  readonly path: string
 }
 
+/** Logical group of navigation links in the primary application drawer. */
 export interface NavGroup {
-  title: string
-  items: NavItem[]
+  readonly title: string
+  readonly items: readonly NavItem[]
 }
 
+/** Resolved navigation metadata matching an active route path. */
 export interface NavMatch {
-  groupTitle: string
-  itemTitle: string
-  icon: string
-  path: string
+  readonly groupTitle: string
+  readonly itemTitle: string
+  readonly icon: string
+  readonly path: string
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+/** All 13 authenticated routes grouped by functional area. */
+export const NAV_GROUPS: readonly NavGroup[] = [
   {
     title: 'navigation.overview',
     items: [
@@ -35,7 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'navigation.network',
     items: [
-      { title: 'pages.outbounds', icon: 'mdi-logout-variant', path: '/outbounds' },
+      { title: 'pages.outbounds', icon: 'mdi-export', path: '/outbounds' },
       { title: 'pages.endpoints', icon: 'mdi-vpn', path: '/endpoints' },
       { title: 'pages.config', icon: 'mdi-routes', path: '/config' },
     ],
@@ -52,6 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
+/** Finds the navigation group and item matching the given route path. */
 export function findNavMatch(path: string): NavMatch | undefined {
   for (const group of NAV_GROUPS) {
     const item = group.items.find((entry) => entry.path === path)

@@ -1,60 +1,74 @@
 <template>
-    <v-card :subtitle="$t('objects.transport')">
+  <v-card :subtitle="$t('objects.transport')">
     <v-row>
       <v-col cols="12" sm="6" md="4">
-        <v-switch color="primary" :label="$t('transport.enable')" v-model="tpEnable" hide-details></v-switch>
+        <v-switch v-model="tpEnable" color="primary" :label="$t('transport.enable')" hide-details />
       </v-col>
-      <v-col cols="12" sm="6" md="4" v-if="tpEnable">
+      <v-col v-if="tpEnable" cols="12" sm="6" md="4">
         <v-select
+          v-model="transportType"
           hide-details
           :label="$t('type')"
-          :items="Object.keys(trspTypes).map((key,index) => ({title: key, value: Object.values(trspTypes)[index]}))"
-          v-model="transportType">
-        </v-select>
+          :items="transportItems"
+        />
       </v-col>
     </v-row>
-    <Http v-if="Transport?.type == trspTypes.HTTP" :transport="Transport" />
-    <WebSocket v-if="Transport?.type == trspTypes.WebSocket" :transport="Transport" />
-    <GRPC v-if="Transport?.type == trspTypes.gRPC" :transport="Transport" />
-    <HttpUpgrade v-if="Transport?.type == trspTypes.HTTPUpgrade" :transport="Transport" />
+    <Http v-if="transport.type === TrspTypes.HTTP" :transport="transport" />
+    <WebSocket v-if="transport.type === TrspTypes.WebSocket" :transport="transport" />
+    <GRPC v-if="transport.type === TrspTypes.gRPC" :transport="transport" />
+    <HttpUpgrade v-if="transport.type === TrspTypes.HTTPUpgrade" :transport="transport" />
   </v-card>
 </template>
 
-<script lang="ts">
-import { TrspTypes, Transport } from '@/types/transport'
-import Http from './transports/Http.vue'
-import WebSocket from './transports/WebSocket.vue'
+<script setup lang="ts">
+import { computed } from 'vue'
+import { TrspTypes, type Transport as TransportConfig, type TrspType } from '@/types/transport'
 import GRPC from './transports/gRPC.vue'
+import Http from './transports/Http.vue'
 import HttpUpgrade from './transports/HttpUpgrade.vue'
-export default {
-  props: ['data'],
-  data() {
-    return {
-      trspTypes: TrspTypes
-    }
-  },
-  computed: {
-    Transport(): Partial<Transport> {
-      return (this.$props.data?.transport ?? {}) as Partial<Transport>
-    },
-    tpEnable: {
-      get() {
-        const transport = this.$props.data?.transport
-        return transport != null && typeof transport === 'object' && Object.hasOwn(transport, 'type')
-      },
-      set(newValue: boolean) {
-        if (!this.$props.data) return
-        this.$props.data.transport = newValue ? { type: 'http' } : {}
-      }
-    },
-    transportType: {
-      get() { return this.Transport?.type },
-      set(newValue: string) {
-        if (!this.$props.data) return
-        this.$props.data.transport = { type: newValue }
-      }
-    }
-  },
-  components: { Http, WebSocket, GRPC, HttpUpgrade }
+import WebSocket from './transports/WebSocket.vue'
+
+interface TransportTarget {
+  transport?: Partial<TransportConfig>
 }
+
+const props = defineProps<{
+  data?: TransportTarget
+}>()
+
+const transportItems: ReadonlyArray<{ title: string; value: TrspType }> = Object.entries(
+  TrspTypes,
+).map(([title, value]) => ({ title, value }))
+
+const transport = computed<Partial<TransportConfig>>(
+  () => (props.data?.transport ?? {}) as Partial<TransportConfig>,
+)
+
+const tpEnable = computed<boolean>({
+  get: () => {
+    const current = props.data?.transport
+    return (
+      current !== null &&
+      current !== undefined &&
+      typeof current === 'object' &&
+      Object.hasOwn(current, 'type')
+    )
+  },
+  set: (newValue: boolean) => {
+    if (!props.data) {
+      return
+    }
+    props.data.transport = newValue ? { type: 'http' } : {}
+  },
+})
+
+const transportType = computed<TrspType | undefined>({
+  get: () => transport.value.type,
+  set: (newValue: TrspType | undefined) => {
+    if (!props.data || !newValue) {
+      return
+    }
+    props.data.transport = { type: newValue }
+  },
+})
 </script>

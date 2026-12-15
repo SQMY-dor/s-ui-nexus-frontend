@@ -36,6 +36,7 @@
               <span>{{ $t('ui.rawJsonEditor') }}</span>
               <div class="sui-json-actions">
                 <v-btn
+                  type="button"
                   variant="outlined"
                   color="secondary"
                   size="small"
@@ -45,6 +46,7 @@
                   {{ $t('core.format') }}
                 </v-btn>
                 <v-btn
+                  type="button"
                   color="primary"
                   variant="flat"
                   size="small"
@@ -81,29 +83,40 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import Data from '@/store/modules/data'
-import HttpUtils from '@/plugins/httputil'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import { i18n } from '@/locales'
+import { HttpUtils } from '@/plugins/httputil'
+import { useDataStore } from '@/store/modules/data'
 import Basics from './Basics.vue'
 import Dns from './Dns.vue'
 import Rules from './Rules.vue'
-import { i18n } from '@/locales'
 
-const VALID_TABS = ['route', 'dns', 'basics', 'json'] as const
+type ConfigTab = 'route' | 'dns' | 'basics' | 'json'
+
+interface ConfigPayload {
+  config?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+const VALID_TABS: readonly ConfigTab[] = ['route', 'dns', 'basics', 'json']
 
 const route = useRoute()
 const router = useRouter()
+const dataStore = useDataStore()
 
-const tab = computed({
+const isValidTab = (value: string): value is ConfigTab =>
+  (VALID_TABS as readonly string[]).includes(value)
+
+const tab = computed<ConfigTab>({
   get: () => {
-    const q = String(route.query.tab ?? '')
-    return (VALID_TABS as readonly string[]).includes(q) ? q : 'route'
+    const queryTab = String(route.query.tab ?? '')
+    return isValidTab(queryTab) ? queryTab : 'route'
   },
-  set: (value: string) => {
-    router.replace({ query: { ...route.query, tab: value } })
+  set: (value: ConfigTab) => {
+    void router.replace({ query: { ...route.query, tab: value } })
   },
 })
 
@@ -112,50 +125,63 @@ const error = ref('')
 const loading = ref(false)
 let loadRequest = 0
 
-const load = async () => {
+const getErrorMessage = (exception: unknown): string => {
+  if (exception instanceof Error) {
+    return exception.message
+  }
+  return String(exception)
+}
+
+const load = async (): Promise<void> => {
   const requestId = ++loadRequest
   loading.value = true
   try {
-    const response = await HttpUtils.get('api/config')
-    if (requestId !== loadRequest) return
+    const response = await HttpUtils.get<ConfigPayload>('api/config')
+    if (requestId !== loadRequest) {
+      return
+    }
     if (response.success) {
       raw.value = JSON.stringify(response.obj?.config ?? response.obj ?? {}, null, 2)
       error.value = ''
     }
   } finally {
-    if (requestId === loadRequest) loading.value = false
+    if (requestId === loadRequest) {
+      loading.value = false
+    }
   }
 }
 
-const parse = () => {
-  const value = JSON.parse(raw.value)
+const parse = (): Record<string, unknown> => {
+  const value: unknown = JSON.parse(raw.value)
   if (!value || Array.isArray(value) || typeof value !== 'object') {
     throw new Error(i18n.global.t('core.rootObjectRequired'))
   }
-  return value
+  return value as Record<string, unknown>
 }
 
-const format = () => {
+const format = (): void => {
   try {
     raw.value = JSON.stringify(parse(), null, 2)
     error.value = ''
-  } catch (exception: any) {
-    error.value = exception.message
+  } catch (exception: unknown) {
+    error.value = getErrorMessage(exception)
   }
 }
 
-const save = async () => {
-  if (loading.value) return
+const save = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
   try {
     loading.value = true
     const value = parse()
-    const success = await Data().save('config', 'set', value)
+    const success = await dataStore.save('config', 'set', value)
     if (success) {
       raw.value = JSON.stringify(value, null, 2)
       error.value = ''
     }
-  } catch (exception: any) {
-    error.value = exception.message
+  } catch (exception: unknown) {
+    error.value = getErrorMessage(exception)
   } finally {
     loading.value = false
   }
@@ -164,7 +190,9 @@ const save = async () => {
 watch(
   tab,
   (value) => {
-    if (value === 'json') load()
+    if (value === 'json') {
+      void load()
+    }
   },
   { immediate: true },
 )
@@ -172,23 +200,23 @@ watch(
 
 <style scoped>
 .sui-view {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-config-tabs {
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block-end: 1px solid var(--sui-hairline);
 }
 
 .sui-json-actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-json-editor-wrap {
   direction: ltr;
-  text-align: left;
+  text-align: start;
 }
 
 :deep(.raw-json textarea) {
@@ -196,7 +224,7 @@ watch(
   font-size: 0.8125rem;
   line-height: 1.55;
   direction: ltr;
-  text-align: left;
+  text-align: start;
   unicode-bidi: embed;
 }
 </style>

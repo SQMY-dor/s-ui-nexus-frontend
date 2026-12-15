@@ -1,14 +1,14 @@
 <template>
   <div class="sui-services-page">
     <ServiceVue
+      :id="modal.id"
       v-model="modal.visible"
       :visible="modal.visible"
-      :id="modal.id"
       :data="modal.data"
-      :inTags="inTags"
-      :tsTags="tsTags"
-      :ssTags="ssTags"
-      :tlsConfigs="tlsConfigs"
+      :in-tags="inTags"
+      :ts-tags="tsTags"
+      :ss-tags="ssTags"
+      :tls-configs="tlsConfigs"
       @close="closeModal"
     />
 
@@ -25,14 +25,15 @@
     />
 
     <PageHeader
+      v-model:search="search"
       :title="$t('pages.services')"
       :subtitle="$t('organization.serviceHelp')"
       :count="filteredServices.length"
-      v-model:search="search"
       searchable
     >
       <template #actions>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -76,14 +77,7 @@
     />
 
     <v-row v-else>
-      <v-col
-        v-for="item in filteredServices"
-        :key="item.tag"
-        cols="12"
-        sm="6"
-        md="4"
-        lg="3"
-      >
+      <v-col v-for="item in filteredServices" :key="item.tag" cols="12" sm="6" md="4" lg="3">
         <v-card class="sui-resource-card sui-service-card d-flex flex-column fill-height">
           <div class="sui-service-card__head">
             <div class="d-flex align-center ga-2 min-width-0">
@@ -94,7 +88,11 @@
                 rounded="md"
                 class="flex-shrink-0"
               >
-                <v-icon :icon="isAiService(item.type) ? 'mdi-robot-outline' : 'mdi-lan'" size="18" />
+                <v-icon
+                  :icon="isAiService(item.type) ? 'mdi-robot-outline' : 'mdi-lan'"
+                  size="18"
+                  aria-hidden="true"
+                />
               </v-avatar>
               <span class="sui-mono text-subtitle-1 font-weight-semibold text-truncate" dir="ltr">
                 {{ item.tag }}
@@ -120,7 +118,9 @@
               </div>
               <div class="sui-kv-row">
                 <dt class="sui-kv-label">{{ $t('in.port') }}</dt>
-                <dd class="sui-kv-value sui-mono sui-num" dir="ltr">{{ item.listen_port ?? '-' }}</dd>
+                <dd class="sui-kv-value sui-mono sui-num" dir="ltr">
+                  {{ item.listen_port ?? '-' }}
+                </dd>
               </div>
               <div class="sui-kv-row">
                 <dt class="sui-kv-label">{{ $t('objects.tls') }}</dt>
@@ -141,6 +141,7 @@
 
           <v-card-actions class="px-3 py-2">
             <v-btn
+              type="button"
               variant="outlined"
               color="primary"
               size="small"
@@ -151,6 +152,7 @@
             </v-btn>
             <v-spacer />
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -158,7 +160,7 @@
               :aria-label="$t('actions.del')"
               @click="askDelSrv(item)"
             >
-              <v-icon icon="mdi-delete-outline" />
+              <v-icon icon="mdi-delete-outline" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.del')" />
             </v-btn>
           </v-card-actions>
@@ -168,61 +170,80 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import Data from '@/store/modules/data'
-import { Srv } from '@/types/services'
+<script setup lang="ts">
 import { computed, ref } from 'vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import ServiceVue from '@/layouts/modals/Service.vue'
+import { useDataStore } from '@/store/modules/data'
+import type { Srv } from '@/types/services'
+import type { tls } from '@/types/tls'
+
+const dataStore = useDataStore()
 
 const category = ref('all')
 const search = ref('')
 
-const services = computed((): Srv[] => {
-  return (Data().services ?? []) as Srv[]
-})
+const services = computed<Srv[]>(() => dataStore.services ?? [])
 
-const isAiService = (type: string) => ['ocm', 'ccm'].includes(type)
+const isAiService = (type: string): boolean => ['ocm', 'ccm'].includes(type)
 
-const networkCount = computed(() => services.value.filter((item: any) => !isAiService(item.type)).length)
-const aiCount = computed(() => services.value.filter((item: any) => isAiService(item.type)).length)
+const networkCount = computed<number>(
+  () => services.value.filter((item) => !isAiService(item.type)).length,
+)
+const aiCount = computed<number>(
+  () => services.value.filter((item) => isAiService(item.type)).length,
+)
 
-const filteredServices = computed((): any[] => {
+const filteredServices = computed<Srv[]>(() => {
   const q = search.value.trim().toLowerCase()
-  return services.value.filter((item: any) => {
+  return services.value.filter((item) => {
     const matchesCategory =
       category.value === 'all' || (isAiService(item.type) ? 'ai' : 'network') === category.value
-    if (!matchesCategory) return false
-    if (!q) return true
+    if (!matchesCategory) {
+      return false
+    }
+    if (!q) {
+      return true
+    }
     return (
-      String(item.tag ?? '').toLowerCase().includes(q) ||
-      String(item.type ?? '').toLowerCase().includes(q) ||
-      String(item.listen ?? '').toLowerCase().includes(q) ||
+      String(item.tag ?? '')
+        .toLowerCase()
+        .includes(q) ||
+      String(item.type ?? '')
+        .toLowerCase()
+        .includes(q) ||
+      String(item.listen ?? '')
+        .toLowerCase()
+        .includes(q) ||
       String(item.listen_port ?? '').includes(q)
     )
   })
 })
 
-const tsTags = computed((): any[] => {
-  return (Data().endpoints ?? []).filter((o: any) => o.type == 'tailscale').map((o: any) => o.tag)
-})
+const tsTags = computed<string[]>(() =>
+  (dataStore.endpoints ?? [])
+    .filter((o) => o.type === 'tailscale')
+    .map((o) => o.tag)
+    .filter((t): t is string => Boolean(t)),
+)
 
-const ssTags = computed((): any[] => {
-  return (Data().inbounds ?? []).filter((o: any) => o.type == 'shadowsocks' && !o.users).map((o: any) => o.tag)
-})
+const ssTags = computed<string[]>(() =>
+  (dataStore.inbounds ?? []).filter((o) => o.type === 'shadowsocks' && !o.users).map((o) => o.tag),
+)
 
-const inTags = computed((): any[] => {
-  return [
-    ...(Data().inbounds ?? []).map((o: any) => o.tag).filter(t => t != null),
-    ...(Data().endpoints ?? []).filter((e: any) => e.listen_port > 0).map((e: any) => e.tag),
-  ]
-})
+const inTags = computed<string[]>(() => [
+  ...(dataStore.inbounds ?? [])
+    .map((o) => o.tag)
+    .filter((t): t is string => t !== null && t !== undefined),
+  ...(dataStore.endpoints ?? [])
+    .filter((e) => (e.listen_port ?? 0) > 0)
+    .map((e) => e.tag)
+    .filter((t): t is string => Boolean(t)),
+])
 
-const tlsConfigs = computed((): any[] => {
-  return (Data().tlsConfigs ?? []) as any[]
-})
+const tlsConfigs = computed<tls[]>(() => dataStore.tlsConfigs ?? [])
 
 const modal = ref({
   visible: false,
@@ -237,18 +258,18 @@ const delDialog = ref({
   loading: false,
 })
 
-const showModal = (id: number) => {
+const showModal = (id: number): void => {
   modal.value.id = id
-  const found = id == 0 ? undefined : services.value.findLast(o => o.id == id)
+  const found = id === 0 ? undefined : services.value.findLast((o) => o.id === id)
   modal.value.data = found ? JSON.stringify(found) : ''
   modal.value.visible = true
 }
 
-const closeModal = () => {
+const closeModal = (): void => {
   modal.value.visible = false
 }
 
-const askDelSrv = (item: any) => {
+const askDelSrv = (item: Srv): void => {
   delDialog.value = {
     visible: true,
     id: item.id,
@@ -257,9 +278,11 @@ const askDelSrv = (item: any) => {
   }
 }
 
-const confirmDelSrv = async () => {
-  if (delDialog.value.loading) return
-  const index = services.value.findIndex(i => i.id == delDialog.value.id)
+const confirmDelSrv = async (): Promise<void> => {
+  if (delDialog.value.loading) {
+    return
+  }
+  const index = services.value.findIndex((i) => i.id === delDialog.value.id)
   const tag = index >= 0 ? services.value[index].tag : delDialog.value.tag
   if (!tag) {
     delDialog.value.visible = false
@@ -267,8 +290,10 @@ const confirmDelSrv = async () => {
   }
   delDialog.value.loading = true
   try {
-    const success = await Data().save('services', 'del', tag)
-    if (success) delDialog.value.visible = false
+    const success = await dataStore.save('services', 'del', tag)
+    if (success) {
+      delDialog.value.visible = false
+    }
   } finally {
     delDialog.value.loading = false
   }
@@ -277,11 +302,11 @@ const confirmDelSrv = async () => {
 
 <style scoped>
 .min-width-0 {
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .sui-services-tabs {
-  border-bottom: 1px solid var(--sui-hairline);
+  border-block-end: 1px solid var(--sui-hairline);
 }
 
 .sui-service-card__head {
@@ -289,6 +314,7 @@ const confirmDelSrv = async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
+  padding-block: 14px;
+  padding-inline: 16px;
 }
 </style>

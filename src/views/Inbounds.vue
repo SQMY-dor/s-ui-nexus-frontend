@@ -1,11 +1,11 @@
 <template>
   <div class="sui-access-page">
     <InboundVue
+      :id="modal.id"
       v-model="modal.visible"
       :visible="modal.visible"
-      :id="modal.id"
-      :inTags="inTags"
-      :tlsConfigs="tlsConfigs"
+      :in-tags="inTags"
+      :tls-configs="tlsConfigs"
       @close="closeModal"
     />
     <Stats
@@ -50,17 +50,21 @@
     >
       <div v-if="resetDialog.tag" class="sui-confirm-target mt-3">
         <span class="sui-mono font-weight-semibold" dir="ltr">{{ resetDialog.tag }}</span>
-        <span v-if="resetDialog.usageText" class="sui-num text-caption text-medium-emphasis ms-2" dir="ltr">
+        <span
+          v-if="resetDialog.usageText"
+          class="sui-num text-caption text-medium-emphasis ms-2"
+          dir="ltr"
+        >
           ({{ resetDialog.usageText }})
         </span>
       </div>
     </ConfirmDialog>
 
     <PageHeader
+      v-model:search="searchQuery"
       :title="$t('pages.inbounds')"
       :count="filteredInbounds.length"
       searchable
-      v-model:search="searchQuery"
     >
       <template #prepend>
         <v-select
@@ -78,6 +82,7 @@
 
       <template #actions>
         <v-btn
+          type="button"
           color="primary"
           variant="flat"
           prepend-icon="mdi-plus"
@@ -122,11 +127,7 @@
           <div class="sui-inbound-card__header">
             <div class="sui-inbound-card__heading">
               <div class="sui-inbound-card__title-row">
-                <span
-                  class="sui-status-dot"
-                  :class="inboundDotClass(item)"
-                  aria-hidden="true"
-                />
+                <span class="sui-status-dot" :class="inboundDotClass(item)" aria-hidden="true" />
                 <span
                   class="sui-inbound-card__tag sui-mono font-weight-semibold text-truncate"
                   dir="ltr"
@@ -189,8 +190,10 @@
                 :model-value="inboundEnabled(item)"
                 :loading="switching[item.id]"
                 :disabled="switching[item.id]"
-                :aria-label="inboundEnabled(item) ? $t('inbound.switchOff') : $t('inbound.switchOn')"
-                @update:model-value="(v: any) => setEnable(item, !!v)"
+                :aria-label="
+                  inboundEnabled(item) ? $t('inbound.switchOff') : $t('inbound.switchOn')
+                "
+                @update:model-value="(v) => setEnable(item, Boolean(v))"
               >
                 <v-tooltip
                   activator="parent"
@@ -214,13 +217,13 @@
                 <dt class="sui-kv-label">{{ $t('objects.tls') }}</dt>
                 <dd class="sui-kv-value">
                   <v-chip
-                    v-if="item.tls_id > 0"
+                    v-if="(item.tls_id ?? 0) > 0"
                     size="small"
                     variant="outlined"
                     color="success"
                     prepend-icon="mdi-lock-outline"
                   >
-                    {{ tlsConfigName(item.tls_id) || $t('enable') }}
+                    {{ tlsConfigName(item.tls_id ?? 0) || $t('enable') }}
                   </v-chip>
                   <span v-else class="text-medium-emphasis">{{ $t('disable') }}</span>
                 </dd>
@@ -230,10 +233,7 @@
                 <dt class="sui-kv-label">{{ $t('pages.clients') }}</dt>
                 <dd class="sui-kv-value">
                   <template v-if="item.users">
-                    <v-tooltip
-                      v-if="item.users.length > 0"
-                      location="top"
-                    >
+                    <v-tooltip v-if="item.users.length > 0" location="top">
                       <template #activator="{ props: tipProps }">
                         <v-chip
                           v-bind="tipProps"
@@ -286,6 +286,7 @@
           <v-card-actions class="sui-card-actions">
             <v-btn
               v-if="!item.node_id"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -293,11 +294,12 @@
               :aria-label="$t('actions.edit')"
               @click="showModal(item.id)"
             >
-              <v-icon icon="mdi-pencil-outline" size="18" />
+              <v-icon icon="mdi-pencil-outline" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.edit')" />
             </v-btn>
             <span v-else class="d-inline-flex">
               <v-btn
+                type="button"
                 icon
                 variant="text"
                 size="small"
@@ -305,13 +307,14 @@
                 disabled
                 :aria-label="$t('node.manageOnNode')"
               >
-                <v-icon icon="mdi-lock-outline" size="18" />
+                <v-icon icon="mdi-lock-outline" size="18" aria-hidden="true" />
               </v-btn>
               <v-tooltip activator="parent" location="top" :text="$t('node.manageOnNode')" />
             </span>
 
             <v-btn
-              v-if="Data().enableTraffic && !item.node_id"
+              v-if="dataStore.enableTraffic && !item.node_id"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -319,12 +322,13 @@
               :aria-label="$t('stats.graphTitle')"
               @click="showStats(item.tag)"
             >
-              <v-icon icon="mdi-chart-line" size="18" />
+              <v-icon icon="mdi-chart-line" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('stats.graphTitle')" />
             </v-btn>
 
             <v-btn
               v-if="!item.node_id && canResetTraffic(item)"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -334,12 +338,13 @@
               :aria-label="$t('inbound.resetTraffic')"
               @click="openResetDialog(item)"
             >
-              <v-icon icon="mdi-restore" size="18" />
+              <v-icon icon="mdi-restore" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('inbound.resetTraffic')" />
             </v-btn>
 
             <v-btn
               v-if="!item.node_id"
+              type="button"
               icon
               variant="text"
               size="small"
@@ -349,13 +354,14 @@
               :aria-label="$t('actions.clone')"
               @click="clone(item.id)"
             >
-              <v-icon icon="mdi-content-duplicate" size="18" />
+              <v-icon icon="mdi-content-duplicate" size="18" aria-hidden="true" />
               <v-tooltip activator="parent" location="top" :text="$t('actions.clone')" />
             </v-btn>
 
             <v-spacer />
 
             <v-btn
+              type="button"
               icon
               variant="text"
               size="small"
@@ -364,7 +370,11 @@
               :aria-label="item.node_id ? $t('node.unadopt') : $t('actions.del')"
               @click="openDeleteDialog(item)"
             >
-              <v-icon :icon="item.node_id ? 'mdi-link-variant-remove' : 'mdi-delete-outline'" size="18" />
+              <v-icon
+                :icon="item.node_id ? 'mdi-link-variant-remove' : 'mdi-delete-outline'"
+                size="18"
+                aria-hidden="true"
+              />
               <v-tooltip
                 activator="parent"
                 location="top"
@@ -378,82 +388,105 @@
   </div>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Data from '@/store/modules/data'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import InboundVue from '@/layouts/modals/Inbound.vue'
 import Stats from '@/layouts/modals/Stats.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import { createInbound } from '@/types/inbounds'
-import RandomUtil from '@/plugins/randomUtil'
-import { replicaNodeName } from '@/plugins/cluster'
-import { inboundEnabled, inboundDepleted, inboundUsagePercent } from '@/plugins/inbounds'
+import { replicaNodeName, type Node } from '@/plugins/cluster'
+import {
+  inboundDepleted,
+  inboundEnabled,
+  inboundUsagePercent,
+  type InboundRow,
+} from '@/plugins/inbounds'
+import { RandomUtil } from '@/plugins/randomUtil'
 import { HumanReadable } from '@/plugins/utils'
+import { useDataStore } from '@/store/modules/data'
+import { createInbound } from '@/types/inbounds'
+import { type tls } from '@/types/tls'
+
+interface InboundItem extends InboundRow {
+  listen?: string
+  listen_port?: number
+  tls_id?: number
+  [key: string]: unknown
+}
+
+interface EndpointSummary {
+  tag?: string
+  listen_port?: number
+}
 
 const { t } = useI18n()
+const dataStore = useDataStore()
 
-const nodeName = (inbound: any): string => replicaNodeName(inbound, Data().nodes ?? [])
+const nodeName = (inbound: InboundItem): string =>
+  replicaNodeName(inbound, (dataStore.nodes as Node[] | undefined) ?? [])
 
-const inbounds = computed((): any[] => {
-  return <any[]>(Data().inbounds ?? [])
-})
+const inbounds = computed<InboundItem[]>(
+  () => (dataStore.inbounds as InboundItem[] | undefined) ?? [],
+)
 
-const tlsConfigs = computed((): any[] => {
-  return <any[]>(Data().tlsConfigs ?? [])
-})
+const tlsConfigs = computed<tls[]>(() => (dataStore.tlsConfigs as tls[] | undefined) ?? [])
 
-const tlsNameMap = computed((): Map<number, string> => {
+const tlsNameMap = computed<Map<number, string>>(() => {
   const map = new Map<number, string>()
   for (const cfg of tlsConfigs.value) {
-    if (cfg?.id) map.set(cfg.id, cfg.name)
+    if (cfg?.id) {
+      map.set(cfg.id, cfg.name)
+    }
   }
   return map
 })
 
-const tlsConfigName = (tlsId: number): string => {
-  return tlsNameMap.value.get(tlsId) ?? ''
-}
+const tlsConfigName = (tlsId: number): string => tlsNameMap.value.get(tlsId) ?? ''
 
-const inTags = computed((): string[] => {
+const inTags = computed<string[]>(() => {
+  const endpoints = (dataStore.endpoints as EndpointSummary[] | undefined) ?? []
   return [
-    ...inbounds.value.map((i: any) => i.tag),
-    ...(Data().endpoints ?? [])
-      .filter((e: any) => e.listen_port > 0)
-      .map((e: any) => e.tag),
+    ...inbounds.value.map((i) => i.tag),
+    ...endpoints
+      .filter((e) => (e.listen_port ?? 0) > 0)
+      .map((e) => e.tag)
+      .filter((tag): tag is string => Boolean(tag)),
   ]
 })
 
-const onlines = computed((): string[] => {
-  return Data().onlines?.inbound ?? []
-})
+const onlines = computed<string[]>(() => dataStore.onlines?.inbound ?? [])
 
 const searchQuery = ref('')
 const protocolFilter = ref('all')
 
 const protocolFilterItems = computed(() => {
-  const types = Array.from(new Set(inbounds.value.map((i: any) => i.type).filter(Boolean))).sort()
-  return [
-    { title: t('all'), value: 'all' },
-    ...types.map((type) => ({ title: String(type), value: String(type) })),
-  ]
+  const types = Array.from(
+    new Set(inbounds.value.map((i) => i.type).filter((val): val is string => Boolean(val))),
+  ).sort()
+  return [{ title: t('all'), value: 'all' }, ...types.map((type) => ({ title: type, value: type }))]
 })
 
-const filteredInbounds = computed((): any[] => {
+const filteredInbounds = computed<InboundItem[]>(() => {
   let list = inbounds.value
   if (protocolFilter.value !== 'all') {
-    list = list.filter((i: any) => i.type === protocolFilter.value)
+    list = list.filter((i) => i.type === protocolFilter.value)
   }
   const q = searchQuery.value.trim().toLowerCase()
   if (q.length > 0) {
-    list = list.filter((i: any) => {
+    list = list.filter((i) => {
       const node = nodeName(i).toLowerCase()
       return (
-        String(i.tag ?? '').toLowerCase().includes(q) ||
-        String(i.type ?? '').toLowerCase().includes(q) ||
-        String(i.listen ?? '').toLowerCase().includes(q) ||
+        String(i.tag ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(i.type ?? '')
+          .toLowerCase()
+          .includes(q) ||
+        String(i.listen ?? '')
+          .toLowerCase()
+          .includes(q) ||
         String(i.listen_port ?? '').includes(q) ||
         node.includes(q)
       )
@@ -462,7 +495,7 @@ const filteredInbounds = computed((): any[] => {
   return list
 })
 
-const clearFilters = () => {
+const clearFilters = (): void => {
   searchQuery.value = ''
   protocolFilter.value = 'all'
 }
@@ -472,12 +505,12 @@ const modal = ref({
   id: 0,
 })
 
-const showModal = (id: number) => {
+const showModal = (id: number): void => {
   modal.value.id = id
   modal.value.visible = true
 }
 
-const closeModal = () => {
+const closeModal = (): void => {
   modal.value.visible = false
 }
 
@@ -489,7 +522,7 @@ const deleteDialog = ref({
   loading: false,
 })
 
-const openDeleteDialog = (item: any) => {
+const openDeleteDialog = (item: InboundItem): void => {
   deleteDialog.value = {
     visible: true,
     tag: item.tag,
@@ -499,12 +532,16 @@ const openDeleteDialog = (item: any) => {
   }
 }
 
-const confirmDeleteInbound = async () => {
-  if (deleteDialog.value.loading || !deleteDialog.value.tag) return
+const confirmDeleteInbound = async (): Promise<void> => {
+  if (deleteDialog.value.loading || !deleteDialog.value.tag) {
+    return
+  }
   deleteDialog.value.loading = true
   try {
-    const success = await Data().save('inbounds', 'del', deleteDialog.value.tag)
-    if (success) deleteDialog.value.visible = false
+    const success = await dataStore.save('inbounds', 'del', deleteDialog.value.tag)
+    if (success) {
+      deleteDialog.value.visible = false
+    }
   } finally {
     deleteDialog.value.loading = false
   }
@@ -513,21 +550,26 @@ const confirmDeleteInbound = async () => {
 // The enable switch on a local card: an edit of the full inbound with enable
 // flipped, so the backend applies it like any other save (out of the core and
 // its links out of the subscriptions when off).
-const switching = ref(<Record<number, boolean>>{})
-const setEnable = async (item: any, enable: boolean) => {
-  if (item.node_id || switching.value[item.id]) return
+const switching = ref<Record<number, boolean>>({})
+
+const setEnable = async (item: InboundItem, enable: boolean): Promise<void> => {
+  if (item.node_id || switching.value[item.id]) {
+    return
+  }
   switching.value[item.id] = true
   try {
-    const inboundArray = await Data().loadInbounds([item.id])
+    const inboundArray = await dataStore.loadInbounds([item.id])
     const inbound = inboundArray?.[0]
-    if (!inbound) return
-    await Data().save('inbounds', 'edit', { ...inbound, enable })
+    if (!inbound) {
+      return
+    }
+    await dataStore.save('inbounds', 'edit', { ...inbound, enable })
   } finally {
     switching.value[item.id] = false
   }
 }
 
-const resetting = ref(<Record<number, boolean>>{})
+const resetting = ref<Record<number, boolean>>({})
 const resetDialog = ref({
   visible: false,
   id: 0,
@@ -536,11 +578,10 @@ const resetDialog = ref({
   loading: false,
 })
 
-const canResetTraffic = (item: any): boolean => {
-  return (item.up ?? 0) + (item.down ?? 0) > 0 || inboundDepleted(item)
-}
+const canResetTraffic = (item: InboundItem): boolean =>
+  (item.up ?? 0) + (item.down ?? 0) > 0 || inboundDepleted(item)
 
-const openResetDialog = (item: any) => {
+const openResetDialog = (item: InboundItem): void => {
   const used = Number(item.up ?? 0) + Number(item.down ?? 0)
   const limit = Number(item.volume ?? 0)
   resetDialog.value = {
@@ -548,21 +589,23 @@ const openResetDialog = (item: any) => {
     id: item.id,
     tag: item.tag,
     usageText:
-      limit > 0
-        ? `${formatBytes(used)} / ${HumanReadable.sizeFormat(limit)}`
-        : formatBytes(used),
+      limit > 0 ? `${formatBytes(used)} / ${HumanReadable.sizeFormat(limit)}` : formatBytes(used),
     loading: false,
   }
 }
 
-const confirmResetTraffic = async () => {
-  if (resetDialog.value.loading || !resetDialog.value.tag) return
+const confirmResetTraffic = async (): Promise<void> => {
+  if (resetDialog.value.loading || !resetDialog.value.tag) {
+    return
+  }
   const { id, tag } = resetDialog.value
   resetDialog.value.loading = true
   resetting.value[id] = true
   try {
-    const success = await Data().save('inbounds', 'resetTraffic', tag)
-    if (success) resetDialog.value.visible = false
+    const success = await dataStore.save('inbounds', 'resetTraffic', tag)
+    if (success) {
+      resetDialog.value.visible = false
+    }
   } finally {
     resetDialog.value.loading = false
     resetting.value[id] = false
@@ -571,25 +614,30 @@ const confirmResetTraffic = async () => {
 
 const cloningId = ref<number | null>(null)
 
-const clone = async (id: number) => {
-  if (cloningId.value !== null) return
+const clone = async (id: number): Promise<void> => {
+  if (cloningId.value !== null) {
+    return
+  }
   cloningId.value = id
   try {
-    const inboundArray = await Data().loadInbounds([id])
-    const inbound = inboundArray?.[0]
-    if (!inbound) return
-    const existingTags = new Set(inTags.value)
-    let newTag = inbound.type + '-' + RandomUtil.randomSeq(3)
-    for (let attempt = 0; attempt < 20 && existingTags.has(newTag); attempt++) {
-      newTag = inbound.type + '-' + RandomUtil.randomSeq(4)
+    const inboundArray = await dataStore.loadInbounds([id])
+    const inbound = inboundArray?.[0] as InboundItem | undefined
+    if (!inbound) {
+      return
     }
-    const usedPorts = new Set(inbounds.value.map((i: any) => Number(i.listen_port ?? 0)))
+    const inboundType = String(inbound.type ?? '')
+    const existingTags = new Set(inTags.value)
+    let newTag = `${inboundType}-${RandomUtil.randomSeq(3)}`
+    for (let attempt = 0; attempt < 20 && existingTags.has(newTag); attempt++) {
+      newTag = `${inboundType}-${RandomUtil.randomSeq(4)}`
+    }
+    const usedPorts = new Set(inbounds.value.map((i) => Number(i.listen_port ?? 0)))
     let newPort = RandomUtil.randomIntRange(10000, 60000)
     for (let attempt = 0; attempt < 20 && usedPorts.has(newPort); attempt++) {
       newPort = RandomUtil.randomIntRange(10000, 60000)
     }
     // A clone starts enabled and with its own (zero) traffic counters.
-    const newInbound = createInbound(inbound.type, {
+    const newInbound = createInbound(inboundType, {
       ...inbound,
       id: 0,
       enable: true,
@@ -598,7 +646,7 @@ const clone = async (id: number) => {
       tag: newTag,
       listen_port: newPort,
     })
-    await Data().save('inbounds', 'new', newInbound)
+    await dataStore.save('inbounds', 'new', newInbound)
   } finally {
     cloningId.value = null
   }
@@ -610,54 +658,67 @@ const stats = ref({
   tag: '',
 })
 
-const showStats = (tag: string) => {
+const showStats = (tag: string): void => {
   stats.value.tag = tag
   stats.value.visible = true
 }
 
-const closeStats = () => {
+const closeStats = (): void => {
   stats.value.visible = false
 }
 
-const formatEndpoint = (item: any): string => {
+const formatEndpoint = (item: InboundItem): string => {
   const listen = item.listen ? String(item.listen) : ''
   const port = Number(item.listen_port ?? 0)
-  if (!listen && !port) return '—'
-  if (!port) return listen
-  if (!listen) return `:${port}`
+  if (!listen && !port) {
+    return '—'
+  }
+  if (!port) {
+    return listen
+  }
+  if (!listen) {
+    return `:${port}`
+  }
   const host = listen.includes(':') && !listen.startsWith('[') ? `[${listen}]` : listen
   return `${host}:${port}`
 }
 
 const formatBytes = (value: number | undefined): string => {
   const n = Number(value ?? 0)
-  return n > 0 ? HumanReadable.sizeFormat(n) : '0 ' + t('stats.B')
+  return n > 0 ? HumanReadable.sizeFormat(n) : `0 ${t('stats.B')}`
 }
 
-const formatInboundUsed = (item: any): string => {
-  return formatBytes(Number(item.up ?? 0) + Number(item.down ?? 0))
-}
+const formatInboundUsed = (item: InboundItem): string =>
+  formatBytes(Number(item.up ?? 0) + Number(item.down ?? 0))
 
-const showTrafficBlock = (item: any): boolean => {
-  if (item.node_id) return false
+const showTrafficBlock = (item: InboundItem): boolean => {
+  if (item.node_id) {
+    return false
+  }
   return Number(item.volume ?? 0) > 0 || Number(item.up ?? 0) + Number(item.down ?? 0) > 0
 }
 
-const inboundBarColor = (item: any): string => {
-  if (inboundDepleted(item)) return 'error'
-  if (inboundUsagePercent(item) > 85) return 'warning'
+const inboundBarColor = (item: InboundItem): string => {
+  if (inboundDepleted(item)) {
+    return 'error'
+  }
+  if (inboundUsagePercent(item) > 85) {
+    return 'warning'
+  }
   return 'primary'
 }
 
-const inboundDotClass = (item: any): string => {
+const inboundDotClass = (item: InboundItem): string => {
   if (!inboundEnabled(item)) {
     return inboundDepleted(item) ? 'sui-status-dot--error' : 'sui-status-dot--idle'
   }
-  if (onlines.value.includes(item.tag)) return 'sui-status-dot--online'
+  if (onlines.value.includes(item.tag)) {
+    return 'sui-status-dot--online'
+  }
   return 'sui-status-dot--active'
 }
 
-const cardStateClass = (item: any): Record<string, boolean> => ({
+const cardStateClass = (item: InboundItem): Record<string, boolean> => ({
   'inbound-off': !inboundEnabled(item),
   'inbound-depleted': !inboundEnabled(item) && inboundDepleted(item),
 })
@@ -665,12 +726,12 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
 
 <style scoped>
 .sui-access-page {
-  width: 100%;
+  inline-size: 100%;
 }
 
 .sui-protocol-select {
-  width: 168px;
-  max-width: 100%;
+  inline-size: 168px;
+  max-inline-size: 100%;
 }
 
 .inbound-off {
@@ -679,7 +740,7 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
 
 .inbound-depleted {
   border-style: dashed;
-  border-color: rgba(var(--v-theme-error), 0.65);
+  border-color: rgb(var(--v-theme-error), 0.65);
 }
 
 .sui-inbound-card__header {
@@ -687,19 +748,20 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px 10px;
+  padding-block: 14px 10px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-inbound-card__heading {
-  min-width: 0;
+  min-inline-size: 0;
   flex: 1 1 auto;
 }
 
 .sui-inbound-card__title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: var(--sui-space-2, 8px);
+  min-inline-size: 0;
 }
 
 .sui-inbound-card__tag {
@@ -711,7 +773,7 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--sui-space-1, 4px);
 }
 
 .sui-protocol-chip {
@@ -722,17 +784,18 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
 
 .sui-inbound-card__switch {
   flex-shrink: 0;
-  margin-top: -4px;
+  margin-block-start: -4px;
 }
 
 .sui-inbound-card__body {
-  padding: 6px 16px 14px;
+  padding-block: 6px 14px;
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-status-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  inline-size: 8px;
+  block-size: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -754,25 +817,26 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
 }
 
 .sui-inbound-traffic {
-  padding-top: 10px;
-  border-top: 1px solid var(--sui-hairline);
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--sui-hairline);
 }
 
 .sui-inbound-traffic__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sui-space-2, 8px);
 }
 
 .sui-traffic-split {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sui-space-3, 12px);
 }
 
 .sui-card-actions {
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   gap: 2px;
 }
 
@@ -780,15 +844,16 @@ const cardStateClass = (item: any): Record<string, boolean> => ({
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  padding: 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
-  background: rgb(var(--v-theme-surface-light));
+  background-color: rgb(var(--v-theme-surface-light));
 }
 
-@media (max-width: 599.98px) {
+@media (width < 600px) {
   .sui-protocol-select {
-    width: 100%;
+    inline-size: 100%;
   }
 }
 </style>

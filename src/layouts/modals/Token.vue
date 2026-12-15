@@ -1,21 +1,34 @@
 <template>
-  <v-dialog transition="dialog-bottom-transition" width="100%" max-width="800">
+  <v-dialog
+    transition="dialog-bottom-transition"
+    width="100%"
+    max-width="800"
+    :model-value="isOpen"
+    @update:model-value="onDialogUpdate"
+  >
     <v-card class="sui-modal-card" :loading="loading">
       <div class="sui-modal-header">
         <div class="d-flex align-center ga-3 min-w-0">
           <v-avatar color="primary" variant="tonal" size="34" rounded="md" class="flex-shrink-0">
-            <v-icon icon="mdi-key-chain" size="18" />
+            <v-icon icon="mdi-key-chain" size="18" aria-hidden="true" />
           </v-avatar>
           <div class="d-flex align-center ga-2 min-w-0">
             <div class="text-subtitle-1 font-weight-semibold text-truncate">
               {{ $t('admin.api.title') }}
             </div>
-            <v-chip v-if="tokens.length > 0" size="small" color="primary" variant="tonal" class="sui-num">
+            <v-chip
+              v-if="tokens.length > 0"
+              size="small"
+              color="primary"
+              variant="tonal"
+              class="sui-num"
+            >
               {{ tokens.length }}
             </v-chip>
           </div>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -38,6 +51,7 @@
           <div class="sui-token-box">
             <code class="sui-mono sui-token-value" dir="ltr">{{ newToken.token }}</code>
             <v-btn
+              type="button"
               color="primary"
               variant="flat"
               size="small"
@@ -78,28 +92,45 @@
                     :close-on-content-click="false"
                     location="top end"
                   >
-                    <template v-slot:activator="{ props }">
+                    <template #activator="{ props: menuProps }">
                       <v-btn
+                        type="button"
                         icon="mdi-delete-outline"
                         variant="text"
                         color="error"
                         size="small"
-                        v-bind="props"
+                        v-bind="menuProps"
                         :aria-label="$t('actions.del')"
                       />
                     </template>
                     <v-card min-width="240" rounded="lg">
                       <div class="sui-modal-header py-3 px-4">
-                        <span class="text-subtitle-2 font-weight-semibold">{{ $t('actions.del') }}</span>
+                        <span class="text-subtitle-2 font-weight-semibold">
+                          {{ $t('actions.del') }}
+                        </span>
                       </div>
                       <v-divider />
                       <div class="px-4 py-3 text-body-2">{{ $t('confirm') }}</div>
                       <v-divider />
                       <div class="sui-modal-actions py-2 px-3">
-                        <v-btn variant="text" size="small" :disabled="loading" @click="delOverlay[index] = false">
+                        <v-btn
+                          type="button"
+                          variant="text"
+                          size="small"
+                          :disabled="loading"
+                          @click="delOverlay[index] = false"
+                        >
                           {{ $t('no') }}
                         </v-btn>
-                        <v-btn color="error" variant="flat" size="small" :loading="loading" :disabled="loading" @click="deleteToken(token.id)">
+                        <v-btn
+                          type="button"
+                          color="error"
+                          variant="flat"
+                          size="small"
+                          :loading="loading"
+                          :disabled="loading"
+                          @click="deleteToken(token.id)"
+                        >
                           {{ $t('yes') }}
                         </v-btn>
                       </div>
@@ -115,14 +146,21 @@
           <v-card class="sui-modal-card">
             <div class="sui-modal-header">
               <div class="d-flex align-center ga-3 min-w-0">
-                <v-avatar color="primary" variant="tonal" size="32" rounded="md" class="flex-shrink-0">
-                  <v-icon icon="mdi-key-plus" size="18" />
+                <v-avatar
+                  color="primary"
+                  variant="tonal"
+                  size="32"
+                  rounded="md"
+                  class="flex-shrink-0"
+                >
+                  <v-icon icon="mdi-key-plus" size="18" aria-hidden="true" />
                 </v-avatar>
                 <div class="text-subtitle-1 font-weight-semibold text-truncate">
                   {{ $t('actions.add') }} {{ $t('admin.api.token') }}
                 </div>
               </div>
               <v-btn
+                type="button"
                 icon="mdi-close"
                 variant="text"
                 size="small"
@@ -136,11 +174,7 @@
             <div class="sui-modal-body">
               <v-row>
                 <v-col cols="12">
-                  <v-text-field
-                    v-model="newToken.desc"
-                    :label="$t('client.desc')"
-                    hide-details
-                  />
+                  <v-text-field v-model="newToken.desc" :label="$t('client.desc')" hide-details />
                 </v-col>
                 <v-col cols="12">
                   <v-text-field
@@ -158,10 +192,17 @@
             <v-divider />
 
             <div class="sui-modal-actions">
-              <v-btn variant="text" :disabled="loading" @click="showNewToken = false">
+              <v-btn type="button" variant="text" :disabled="loading" @click="showNewToken = false">
                 {{ $t('actions.close') }}
               </v-btn>
-              <v-btn color="primary" variant="flat" :loading="loading" :disabled="loading" @click="addToken">
+              <v-btn
+                type="button"
+                color="primary"
+                variant="flat"
+                :loading="loading"
+                :disabled="loading"
+                @click="addToken"
+              >
                 {{ $t('actions.add') }}
               </v-btn>
             </div>
@@ -172,11 +213,17 @@
       <v-divider />
 
       <div class="sui-modal-actions">
-        <v-btn color="primary" variant="tonal" prepend-icon="mdi-plus" @click="showAddToken()">
+        <v-btn
+          type="button"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-plus"
+          @click="showAddToken"
+        >
           {{ $t('actions.add') }}
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="closeModal">
+        <v-btn type="button" variant="text" @click="closeModal">
           {{ $t('actions.close') }}
         </v-btn>
       </div>
@@ -184,127 +231,175 @@
   </v-dialog>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { i18n } from '@/locales'
-import HttpUtils from '@/plugins/httputil'
 import { copyToClipboard } from '@/plugins/copy'
+import { HttpUtils } from '@/plugins/httputil'
 
-export default {
-  props: ['visible', 'user'],
-  emits: ['close'],
-  data() {
-    return {
-      loading: false,
-      loadSeq: 0,
-      tokens: <any[]>[],
-      showNewToken: false,
-      newToken: {
-        desc: '',
-        token: '',
-        expiry: 0,
-      },
-      delOverlay: new Array<boolean>(0),
-    }
-  },
-  computed: {
-    locale() {
-      const l = i18n.global.locale.value
-      switch (l) {
-        case 'zhHans':
-          return 'zh-cn'
-        case 'zhHant':
-          return 'zh-tw'
-        default:
-          return l
-      }
-    },
-  },
-  methods: {
-    async loadData() {
-      const seq = ++this.loadSeq
-      this.loading = true
-      try {
-        const data = await HttpUtils.get('api/tokens')
-        if (seq !== this.loadSeq || !this.$props.visible) return
-        if (data.success) {
-          this.tokens = Array.isArray(data.obj) ? data.obj : []
-          this.delOverlay = new Array<boolean>(this.tokens.length).fill(false)
-        }
-      } finally {
-        if (seq === this.loadSeq) this.loading = false
-      }
-    },
-    resetNewToken() {
-      this.newToken = {
-        desc: '',
-        token: '',
-        expiry: 30,
-      }
-    },
-    showAddToken() {
-      this.resetNewToken()
-      this.showNewToken = true
-    },
-    async addToken() {
-      if (this.loading) return
-      this.loading = true
-      try {
-        const expiry = Number.isFinite(Number(this.newToken.expiry)) && Number(this.newToken.expiry) > 0
-          ? Math.floor(Number(this.newToken.expiry))
-          : 0
-        this.newToken.expiry = expiry
-        const response = await HttpUtils.post('api/addToken', { desc: this.newToken.desc, expiry })
-        if (response.success) {
-          this.newToken.token = String(response.obj ?? '')
-          this.showNewToken = false
-          await this.loadData()
-        }
-      } finally {
-        this.loading = false
-      }
-    },
-    async deleteToken(id: number) {
-      if (this.loading) return
-      this.delOverlay = this.delOverlay.map(() => false)
-      this.loading = true
-      try {
-        const response = await HttpUtils.post('api/deleteToken', { id: id })
-        if (response.success) {
-          await this.loadData()
-        }
-      } finally {
-        this.loading = false
-      }
-    },
-    dateFormatted(expiry: number) {
-      if (!expiry || !Number.isFinite(expiry)) return i18n.global.t('unlimited')
-      const date = new Date(expiry * 1000)
-      return date.toLocaleString(this.locale, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      })
-    },
-    copyToClipboard,
-    closeModal() {
-      this.$emit('close')
-    },
-  },
-  watch: {
-    visible(v) {
-      if (v) {
-        this.showNewToken = false
-        this.resetNewToken()
-        this.loadData()
-      } else {
-        this.loadSeq++
-        this.loading = false
-        this.showNewToken = false
-        this.resetNewToken()
-      }
-    },
-  },
+interface Props {
+  modelValue?: boolean
+  visible?: boolean
+  user?: unknown
 }
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  visible: false,
+  user: undefined,
+})
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  close: []
+}>()
+
+interface ApiToken {
+  id: number
+  token: string
+  desc: string
+  expiry: number
+}
+
+interface NewTokenForm {
+  desc: string
+  token: string
+  expiry: number
+}
+
+const loading = ref(false)
+let loadSeq = 0
+const tokens = ref<ApiToken[]>([])
+const showNewToken = ref(false)
+const newToken = ref<NewTokenForm>({
+  desc: '',
+  token: '',
+  expiry: 0,
+})
+const delOverlay = ref<boolean[]>([])
+
+const isOpen = computed<boolean>(() => props.modelValue ?? props.visible)
+
+const locale = computed<string>(() => {
+  const l = String(i18n.global.locale.value)
+  switch (l) {
+    case 'zhHans':
+      return 'zh-cn'
+    case 'zhHant':
+      return 'zh-tw'
+    default:
+      return l
+  }
+})
+
+const loadData = async (): Promise<void> => {
+  const seq = ++loadSeq
+  loading.value = true
+  try {
+    const data = await HttpUtils.get<ApiToken[]>('api/tokens')
+    if (seq !== loadSeq || !isOpen.value) {
+      return
+    }
+    if (data.success) {
+      tokens.value = Array.isArray(data.obj) ? data.obj : []
+      delOverlay.value = new Array<boolean>(tokens.value.length).fill(false)
+    }
+  } finally {
+    if (seq === loadSeq) {
+      loading.value = false
+    }
+  }
+}
+
+const resetNewToken = (): void => {
+  newToken.value = {
+    desc: '',
+    token: '',
+    expiry: 30,
+  }
+}
+
+const showAddToken = (): void => {
+  resetNewToken()
+  showNewToken.value = true
+}
+
+const addToken = async (): Promise<void> => {
+  if (loading.value) {
+    return
+  }
+  loading.value = true
+  try {
+    const rawExpiry = Number(newToken.value.expiry)
+    const expiry = Number.isFinite(rawExpiry) && rawExpiry > 0 ? Math.floor(rawExpiry) : 0
+    newToken.value.expiry = expiry
+    const response = await HttpUtils.post<string>('api/addToken', {
+      desc: newToken.value.desc,
+      expiry,
+    })
+    if (response.success) {
+      newToken.value.token = String(response.obj ?? '')
+      showNewToken.value = false
+      await loadData()
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const deleteToken = async (id: number): Promise<void> => {
+  if (loading.value) {
+    return
+  }
+  delOverlay.value = delOverlay.value.map(() => false)
+  loading.value = true
+  try {
+    const response = await HttpUtils.post('api/deleteToken', { id })
+    if (response.success) {
+      await loadData()
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const dateFormatted = (expiry: number): string => {
+  if (!expiry || !Number.isFinite(expiry)) {
+    return i18n.global.t('unlimited')
+  }
+  const date = new Date(expiry * 1000)
+  return date.toLocaleString(locale.value, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+}
+
+const closeModal = (): void => {
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const onDialogUpdate = (value: boolean): void => {
+  if (!value) {
+    closeModal()
+  } else {
+    emit('update:modelValue', true)
+  }
+}
+
+watch(isOpen, (open) => {
+  if (open) {
+    showNewToken.value = false
+    resetNewToken()
+    void loadData()
+  } else {
+    loadSeq++
+    loading.value = false
+    showNewToken.value = false
+    resetNewToken()
+  }
+})
 </script>
 
 <style scoped>
@@ -314,7 +409,8 @@ export default {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding-block: 10px;
+  padding-inline: 12px;
   border-radius: var(--sui-radius-sm);
   border: 1px solid var(--sui-hairline);
   background-color: rgb(var(--v-theme-surface));
@@ -323,8 +419,8 @@ export default {
 
 .sui-token-value {
   flex: 1 1 200px;
-  min-width: 0;
-  word-break: break-all;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
 }
 

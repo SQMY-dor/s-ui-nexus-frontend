@@ -1,10 +1,9 @@
 <template>
-  <v-main class="sui-main">
+  <v-main id="main-content" class="sui-main" tabindex="-1">
     <div class="sui-page-container">
       <router-view />
     </div>
   </v-main>
 </template>
 
-<script lang="ts" setup>
-</script>
+<script setup lang="ts"></script>
