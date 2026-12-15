@@ -2,7 +2,10 @@
  * src/styles/settings.scss
  *
  * Reserved strictly for Vuetify SASS variable overrides (@use 'vuetify/settings' with (...)).
- * Do NOT emit raw CSS rules here: vite-plugin-vuetify injects this file into every Vuetify
- * component stylesheet compilation, which would duplicate emitted CSS across the bundle.
- * Put all global tokens, fonts, and utility classes in src/styles/design-system.scss instead.
+ * Do NOT emit raw CSS rules or import token/a11y partials here: vite-plugin-vuetify injects
+ * this file into every Vuetify component stylesheet compilation, which would duplicate emitted
+ * CSS across the bundle.
+ *
+ * Global design tokens live in src/styles/_tokens.scss, accessibility rules live in
+ * src/styles/_a11y.scss, and both are imported once through src/styles/design-system.scss.
  */

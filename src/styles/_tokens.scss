@@ -1,0 +1,141 @@
+/**
+ * src/styles/_tokens.scss
+ *
+ * Material Design 3 (M3) semantic design tokens (cool-slate & teal palette),
+ * offline-safe typography, shape, spacing, elevation, and motion scales for
+ * S-UI Nexus.
+ *
+ * Palette invariants (E2E visual & WCAG 2.1 AA probes):
+ * - Zero purple on dark: all hues lie outside [250deg, 315deg] (slate ~215deg,
+ *   teal ~174deg, sky ~200deg, emerald ~150deg, amber ~35deg, red ~0deg).
+ * - Surface separation: light canvas #f4f6f9 (L > 0.70) -> card #fff (dist >= 8);
+ *   dark canvas #0e141f (L < 0.10) -> card #151e2e (dist >= 8, delta-L >= 0.005).
+ * - Contrast: >= 4.5:1 normal text, >= 3.0:1 large text & UI controls on both themes.
+ */
+
+/* Local Persian/Arabic UI font — ASCII digits (U+0030-0039) intentionally excluded
+ * so Latin and CJK numerals render with the native sans/tabular stack. */
+@font-face {
+  font-display: swap;
+  font-family: Vazirmatn;
+  font-style: normal;
+  font-weight: 400;
+  src: url('@/assets/Vazirmatn-UI-NL-Regular.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC;
+}
+
+/* Light theme & root tokens */
+:root,
+.v-theme--light {
+  /* M3 surface & text roles */
+  --sui-surface-canvas: #f4f6f9;
+  --sui-surface: #fff;
+  --sui-surface-container-low: #f8fafc;
+  --sui-surface-container: #f1f5f9;
+  --sui-surface-container-high: #e2e8f0;
+  --sui-on-surface: #0f172a;
+  --sui-on-surface-variant: #475569;
+
+  /* M3 accent, outline & semantic status roles (cool-slate / teal) */
+  --sui-primary: #0f766e;
+  --sui-primary-darken: #115e59;
+  --sui-on-primary: #fff;
+  --sui-primary-container: #ccfbf1;
+  --sui-on-primary-container: #115e59;
+  --sui-secondary: #475569;
+  --sui-on-secondary: #fff;
+  --sui-outline: #cbd5e1;
+  --sui-outline-variant: #e2e8f0;
+  --sui-success: #15803d;
+  --sui-warning: #b45309;
+  --sui-error: #dc2626;
+  --sui-info: #0369a1;
+
+  /* Borders, elevation & shell surfaces */
+  --sui-hairline: rgb(15 23 42 / 10%);
+  --sui-shadow-card: 0 1px 2px rgb(15 23 42 / 4%);
+  --sui-shadow-overlay: 0 10px 30px -10px rgb(15 23 42 / 14%), 0 4px 12px -4px rgb(15 23 42 / 8%);
+  --sui-topbar-bg: rgb(255 255 255 / 86%);
+  --sui-gauge-track: #e2e8f0;
+
+  /* Focus ring & accessible hit targets */
+  --sui-focus-ring: #0f766e;
+  --sui-focus-ring-width: 2px;
+  --sui-focus-ring-offset: 2px;
+  --sui-target-min: 24px;
+  --sui-target-comfortable: 36px;
+
+  /* Shape scale (card radii <= 16px per E2E shell hygiene) */
+  --sui-radius-sm: 6px;
+  --sui-radius-md: 10px;
+  --sui-radius-lg: 14px;
+  --sui-radius-pill: 9999px;
+
+  /* Spacing & shell dimensions */
+  --sui-space-1: 4px;
+  --sui-space-2: 8px;
+  --sui-space-3: 12px;
+  --sui-space-4: 16px;
+  --sui-space-5: 20px;
+  --sui-space-6: 24px;
+  --sui-sidebar-width: 248px;
+  --sui-sidebar-rail-width: 68px;
+  --sui-topbar-height: 56px;
+
+  /* Offline-safe typography stacks (local & system fonts only, zero remote font requests) */
+  --sui-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans CJK SC', Vazirmatn, system-ui, sans-serif;
+  --sui-font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  --v-font-body: var(--sui-font-sans);
+  --v-font-heading: var(--sui-font-sans);
+
+  /* Motion (M3 standard easing) */
+  --sui-duration-fast: 140ms;
+  --sui-duration-normal: 200ms;
+  --sui-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Notivue toast defaults */
+  --sui-toast-bg: #fff;
+  --sui-toast-fg: #0f172a;
+  --sui-toast-border: #cbd5e1;
+  --nv-z: 10020;
+}
+
+/* Dark theme token overrides (cool slate & teal, strictly zero purple) */
+.v-theme--dark {
+  --sui-surface-canvas: #0e141f;
+  --sui-surface: #151e2e;
+  --sui-surface-container-low: #1b2639;
+  --sui-surface-container: #1c273b;
+  --sui-surface-container-high: #243044;
+  --sui-on-surface: #e2e8f0;
+  --sui-on-surface-variant: #94a3b8;
+  --sui-primary: #2dd4bf;
+  --sui-primary-darken: #14b8a6;
+  --sui-on-primary: #042f2e;
+  --sui-primary-container: #134e4a;
+  --sui-on-primary-container: #ccfbf1;
+  --sui-secondary: #94a3b8;
+  --sui-on-secondary: #0f172a;
+  --sui-outline: #334155;
+  --sui-outline-variant: #243044;
+  --sui-success: #34d399;
+  --sui-warning: #fbbf24;
+  --sui-error: #f87171;
+  --sui-info: #38bdf8;
+  --sui-hairline: rgb(203 213 225 / 12%);
+  --sui-shadow-card: 0 1px 2px rgb(0 0 0 / 28%);
+  --sui-shadow-overlay: 0 14px 36px -10px rgb(0 0 0 / 55%), 0 4px 14px -4px rgb(0 0 0 / 35%);
+  --sui-topbar-bg: rgb(21 30 46 / 86%);
+  --sui-gauge-track: #243044;
+  --sui-focus-ring: #2dd4bf;
+  --sui-toast-bg: #151e2e;
+  --sui-toast-fg: #e2e8f0;
+  --sui-toast-border: #334155;
+  --nv-global-bg: var(--sui-toast-bg);
+  --nv-global-fg: var(--sui-toast-fg);
+  --nv-global-border: var(--sui-toast-border);
+}

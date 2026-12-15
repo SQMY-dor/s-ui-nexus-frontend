@@ -3,7 +3,9 @@
 function legacyCopy(text: string): boolean {
   const active = document.activeElement as HTMLElement | null
   const selection = window.getSelection()
-  const ranges = selection ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange()) : []
+  const ranges = selection
+    ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange())
+    : []
   const container = active?.closest('[role="dialog"], dialog, .v-overlay__content') ?? document.body
   const field = document.createElement('textarea')
   field.value = text
@@ -20,19 +22,27 @@ function legacyCopy(text: string): boolean {
     active?.focus({ preventScroll: true })
     if (selection) {
       selection.removeAllRanges()
-      ranges.forEach(range => selection.addRange(range))
+      ranges.forEach((range) => selection.addRange(range))
     }
   }
 }
 
+/**
+ * Copies text to the system clipboard using the native Clipboard API when
+ * available in a secure context, with an in-dialog textarea fallback for plain HTTP.
+ */
 export async function writeClipboard(text: string): Promise<boolean> {
-  if (!text) return false
+  if (!text) {
+    return false
+  }
   try {
     if (window.isSecureContext && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(text)
         return true
-      } catch { /* Fall back when browser permissions deny the modern API. */ }
+      } catch {
+        // Fall back when browser permissions deny the modern API.
+      }
     }
     return legacyCopy(text)
   } catch {
