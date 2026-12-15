@@ -4,37 +4,20 @@
  * Framework documentation: https://vuetifyjs.com
  */
 
-// Styles
 import '@mdi/font/css/materialdesignicons.css'
 import 'vuetify/styles/main.css'
 
-import { fa, en, vi, zhHans, zhHant, ru } from 'vuetify/locale'
-
-// Composables
 import { createVuetify } from 'vuetify'
+import { en, fa, fr, ja, ru, vi, zhHans, zhHant } from 'vuetify/locale'
+import { readStoredTheme } from '@/composables/useTheme'
+import { getInitialLocale } from '@/locales'
 
-const readStoredTheme = (): 'light' | 'dark' | 'system' => {
-  try {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
-      return stored
-    }
-  } catch {
-    // Ignore storage access failures in restricted contexts
-  }
-  return 'system'
-}
-
-const readStoredLocale = (): string => {
-  try {
-    return localStorage.getItem('locale') || 'en'
-  } catch {
-    return 'en'
-  }
-}
-
-// https://vuetifyjs.com/en/introduction/why-vuetify/#feature-guides
-export default createVuetify({
+/**
+ * Configured Vuetify instance harmonized with Material Design 3 cool-slate/teal
+ * semantic tokens (`src/styles/_tokens.scss`), WCAG 2.1 AA contrast, zero purple
+ * on dark mode, and all supported UI locales.
+ */
+export const vuetify = createVuetify({
   defaults: {
     VRow: { density: 'compact' },
     VCard: { elevation: 0, border: true, rounded: 'lg' },
@@ -83,7 +66,7 @@ export default createVuetify({
         },
         variables: {
           'border-color': '#0F172A',
-          'border-opacity': 0.10,
+          'border-opacity': 0.1,
           'medium-emphasis-opacity': 0.68,
           'hover-opacity': 0.05,
         },
@@ -128,8 +111,9 @@ export default createVuetify({
     },
   },
   locale: {
-    locale: readStoredLocale(),
+    locale: getInitialLocale(),
     fallback: 'en',
-    messages: { en, fa, vi, zhHans, zhHant, ru },
+    messages: { en, fa, fr, ja, ru, vi, zhHans, zhHant },
+    rtl: { fa: true },
   },
 })

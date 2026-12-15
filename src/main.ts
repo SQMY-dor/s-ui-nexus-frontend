@@ -1,61 +1,40 @@
 /**
  * main.ts
  *
- * Bootstraps Vuetify and other plugins then mounts the App`
+ * Preloads the active locale chunk when non-English, registers all core
+ * plugins, and mounts the root S-UI Nexus Vue application.
  */
 
-// Composables
-import { createApp, defineAsyncComponent, ref } from 'vue'
-
-// Components
-import App from './App.vue'
-
-// Use router
-import router from './router'
-
-// Store
-import store from './store'
-
-// Plugins
-import { registerPlugins } from '@/plugins'
-
-// Locale
-import { i18n } from '@/locales'
-import JsonObjectEditor from '@/components/JsonObjectEditor.vue'
-
-// Notivue
-import { createNotivue } from 'notivue'
 import 'notivue/notification.css'
 import 'notivue/animations.css'
 import '@/styles/design-system.scss'
-const notivue = createNotivue({
-  position: 'bottom-center',
-  limit: 4,
-  enqueue: false,
-  avoidDuplicates: true,
-  notifications: {
-    global: {
-      duration: 3000
-    }
-  },
-})
+
+import { createApp, defineAsyncComponent, ref } from 'vue'
+import JsonObjectEditor from '@/components/JsonObjectEditor.vue'
+import { DEFAULT_LOCALE, getInitialLocale, loadLocale } from '@/locales'
+import { registerPlugins } from '@/plugins'
+import App from './App.vue'
 
 // The date picker pulls in moment + moment-jalaali; load it only when a page
 // actually renders one so it stays out of the login bundle.
 const DatePicker = defineAsyncComponent(() => import('vue3-persian-datetime-picker'))
 
-const loading = ref(false)
+async function bootstrap(): Promise<void> {
+  const initialLocale = getInitialLocale()
+  if (initialLocale !== DEFAULT_LOCALE) {
+    await loadLocale(initialLocale)
+  }
 
-const app = createApp(App)
-app.provide('loading', loading)
+  const loading = ref<boolean>(false)
+  const app = createApp(App)
+  app.provide('loading', loading)
 
-registerPlugins(app)
+  registerPlugins(app)
 
-app
-  .use(router)
-  .use(store)
-  .use(i18n)
-  .use(notivue)
-  .component('DatePicker', DatePicker)
-  .component('JsonObjectEditor', JsonObjectEditor)
-  .mount('#app')
+  app
+    .component('DatePicker', DatePicker)
+    .component('JsonObjectEditor', JsonObjectEditor)
+    .mount('#app')
+}
+
+void bootstrap()

@@ -4,6 +4,7 @@
     max-width="440"
     :persistent="props.loading"
     role="alertdialog"
+    aria-modal="true"
     @update:model-value="onDialogUpdate"
   >
     <v-card class="sui-confirm-dialog">
@@ -17,11 +18,12 @@
             rounded="md"
             class="sui-confirm-dialog__icon"
           >
-            <v-icon :icon="props.icon" size="20" />
+            <v-icon :icon="props.icon" size="20" aria-hidden="true" />
           </v-avatar>
           <span class="sui-confirm-dialog__title">{{ props.title }}</span>
         </div>
         <v-btn
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -44,14 +46,11 @@
 
       <v-card-actions class="sui-modal-actions">
         <v-spacer />
-        <v-btn
-          variant="text"
-          :disabled="props.loading"
-          @click="onCancel"
-        >
+        <v-btn type="button" variant="text" :disabled="props.loading" @click="onCancel">
           {{ resolvedCancelText }}
         </v-btn>
         <v-btn
+          type="button"
           :color="props.confirmColor"
           variant="flat"
           :loading="props.loading"
@@ -96,23 +95,31 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const resolvedCancelText = computed(() => props.cancelText || t('ui.cancel'))
-const resolvedConfirmText = computed(() => props.confirmText || t('ui.confirm'))
+const resolvedCancelText = computed<string>(() => props.cancelText || t('ui.cancel'))
+const resolvedConfirmText = computed<string>(() => props.confirmText || t('ui.confirm'))
 
-const onDialogUpdate = (value: boolean) => {
-  if (!value && props.loading) return
+const onDialogUpdate = (value: boolean): void => {
+  if (!value && props.loading) {
+    return
+  }
   emit('update:modelValue', value)
-  if (!value) emit('cancel')
+  if (!value) {
+    emit('cancel')
+  }
 }
 
-const onCancel = () => {
-  if (props.loading) return
+const onCancel = (): void => {
+  if (props.loading) {
+    return
+  }
   emit('update:modelValue', false)
   emit('cancel')
 }
 
-const onConfirm = () => {
-  if (props.loading) return
+const onConfirm = (): void => {
+  if (props.loading) {
+    return
+  }
   emit('confirm')
 }
 </script>
@@ -122,15 +129,16 @@ const onConfirm = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
+  gap: var(--sui-space-3, 12px);
+  padding-block: var(--sui-space-4, 16px);
+  padding-inline: var(--sui-space-5, 20px);
 }
 
 .sui-confirm-dialog__title-wrap {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: var(--sui-space-3, 12px);
+  min-inline-size: 0;
 }
 
 .sui-confirm-dialog__icon {
@@ -146,7 +154,8 @@ const onConfirm = () => {
 }
 
 .sui-confirm-dialog__body {
-  padding: 16px 20px;
+  padding-block: var(--sui-space-4, 16px);
+  padding-inline: var(--sui-space-5, 20px);
   font-size: 0.9375rem;
   line-height: 1.55;
 }

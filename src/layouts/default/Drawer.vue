@@ -5,6 +5,7 @@
     :temporary="props.isMobile"
     :permanent="!props.isMobile"
     :rail="props.rail"
+    location="start"
     width="248"
     rail-width="68"
     class="sui-drawer"
@@ -23,6 +24,7 @@
         </router-link>
         <v-btn
           v-if="props.isMobile"
+          type="button"
           icon="mdi-close"
           variant="text"
           size="small"
@@ -72,11 +74,7 @@
     <template #append>
       <v-divider />
       <v-list density="compact" nav class="py-2">
-        <v-tooltip
-          :text="$t('menu.logout')"
-          location="end"
-          :disabled="!props.rail"
-        >
+        <v-tooltip :text="$t('menu.logout')" location="end" :disabled="!props.rail">
           <template #activator="{ props: tooltipProps }">
             <v-list-item
               v-bind="tooltipProps"
@@ -98,18 +96,20 @@
   </v-navigation-drawer>
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import BrandLogo from '@/components/ui/BrandLogo.vue'
 import { logout as logoutSession } from '@/plugins/httputil'
 import { NAV_GROUPS } from './navigation'
 
-const props = defineProps<{
+interface Props {
   isMobile: boolean
   open: boolean
   rail: boolean
-}>()
+}
+
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -118,8 +118,10 @@ const emit = defineEmits<{
 const route = useRoute()
 const loggingOut = ref(false)
 
-const logout = async () => {
-  if (loggingOut.value) return
+const logout = async (): Promise<void> => {
+  if (loggingOut.value) {
+    return
+  }
   loggingOut.value = true
   try {
     await logoutSession()
@@ -128,7 +130,7 @@ const logout = async () => {
   }
 }
 
-const onNavItemClick = () => {
+const onNavItemClick = (): void => {
   if (props.isMobile) {
     emit('update:open', false)
   }
@@ -144,9 +146,9 @@ const onNavItemClick = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: var(--sui-topbar-height, 56px);
-  padding-inline: 16px;
+  gap: var(--sui-space-2, 8px);
+  block-size: var(--sui-topbar-height, 56px);
+  padding-inline: var(--sui-space-4, 16px);
 }
 
 .sui-drawer-header--rail {
@@ -158,7 +160,7 @@ const onNavItemClick = () => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
+  min-inline-size: 0;
   color: rgb(var(--v-theme-on-surface));
   text-decoration: none;
 }
@@ -175,20 +177,23 @@ const onNavItemClick = () => {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  min-height: 28px;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  padding-inline: 12px;
+  min-block-size: 28px;
+  color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  padding-inline: var(--sui-space-3, 12px);
 }
 
 .sui-nav-item {
-  position: relative;
-  min-height: 38px;
   --v-list-prepend-gap: 12px;
-  transition: background-color 140ms ease, color 140ms ease;
+
+  position: relative;
+  min-block-size: 38px;
+  transition:
+    background-color var(--sui-duration-fast, 140ms) var(--sui-easing-standard, ease),
+    color var(--sui-duration-fast, 140ms) var(--sui-easing-standard, ease);
 }
 
 .sui-nav-item.v-list-item--active {
-  background-color: rgba(var(--v-theme-primary), 0.12);
+  background-color: rgb(var(--v-theme-primary), 0.12);
   font-weight: 600;
 }
 
@@ -204,9 +209,8 @@ const onNavItemClick = () => {
   content: '';
   position: absolute;
   inset-inline-start: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
+  inset-block: 6px;
+  inline-size: 3px;
   border-start-end-radius: 3px;
   border-end-end-radius: 3px;
   background-color: rgb(var(--v-theme-primary));

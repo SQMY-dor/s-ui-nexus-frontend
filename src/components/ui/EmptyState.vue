@@ -1,7 +1,7 @@
 <template>
   <div class="sui-empty-state">
     <div class="sui-empty-state__icon">
-      <v-icon :icon="props.icon" size="26" color="secondary" />
+      <v-icon :icon="props.icon" size="26" color="secondary" aria-hidden="true" />
     </div>
     <h2 class="sui-empty-state__title">{{ props.title }}</h2>
     <p v-if="props.description" class="sui-empty-state__description text-medium-emphasis">
@@ -11,6 +11,7 @@
       <slot name="action">
         <v-btn
           v-if="props.actionText"
+          type="button"
           color="primary"
           variant="flat"
           @click="emit('action')"
@@ -48,21 +49,22 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 40px 24px;
-  border: 1px dashed rgba(var(--v-border-color), calc(var(--v-border-opacity) * 1.6));
+  padding-block: 40px;
+  padding-inline: var(--sui-space-6, 24px);
+  border: 1px dashed rgb(var(--v-border-color), calc(var(--v-border-opacity) * 1.6));
   border-radius: var(--sui-radius-lg, 14px);
-  background: rgb(var(--v-theme-surface-light));
+  background-color: rgb(var(--v-theme-surface-light));
 }
 
 .sui-empty-state__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 14px;
+  inline-size: 52px;
+  block-size: 52px;
+  margin-block-end: 14px;
   border-radius: var(--sui-radius-md, 10px);
-  background: rgba(var(--v-theme-secondary), 0.10);
+  background-color: rgb(var(--v-theme-secondary), 0.1);
 }
 
 .sui-empty-state__title {
@@ -74,13 +76,14 @@ const emit = defineEmits<{
 }
 
 .sui-empty-state__description {
-  margin: 6px 0 0;
-  max-width: 420px;
+  margin-block: 6px 0;
+  margin-inline: 0;
+  max-inline-size: 420px;
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
 .sui-empty-state__action {
-  margin-top: 18px;
+  margin-block-start: 18px;
 }
 </style>

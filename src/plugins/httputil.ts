@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import { push } from 'notivue'
 import { i18n } from '@/locales'
-import router, { stopDataPolling } from '@/router'
+import { router, stopDataPolling } from '@/router'
 import { api } from './api'
 import { errorToMsg, isInvalidLogin, normalizeResponse, type Msg } from './response'
 
